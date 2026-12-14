@@ -1,4 +1,4 @@
-import {Injectable} from "@angular/core";
+import {inject, Injectable} from "@angular/core";
 import {HttpClient} from "@angular/common/http";
 import {map, Observable} from "rxjs";
 import {environment} from "../../environments/environment";
@@ -7,20 +7,23 @@ import {ISteamUserProfileDecoration} from "./types/steam-user-profile-decoration
 import {ISteamUserActivity} from "./types/steam-user-activity.type";
 import {ISteamOwnedGameStats} from "./types/steam-owned-game-stats.type";
 import {ISteamGameSummary} from "./types/steam-game-summary.type";
+import {
+    ISteamGameSummaryResponse,
+    ISteamOwnedGameStatsResponse,
+    ISteamUserActivityResponse,
+    ISteamUserProfileDecorationResponse,
+    ISteamUserProfileResponse
+} from "./types/steam-api-response.type";
 
 @Injectable()
 export class SteamApiService {
 
-    private _httpClient: HttpClient;
-
-    constructor(httpClient: HttpClient) {
-        this._httpClient = httpClient;
-    }
+    private readonly _httpClient: HttpClient = inject(HttpClient);
 
     public getUserProfile(steamId: string): Observable<ISteamUserProfile> {
-        return this._httpClient.get<any>(`${environment.apiBaseUrl}/api/steam/${steamId}`)
+        return this._httpClient.get<ISteamUserProfileResponse>(`${environment.apiBaseUrl}/api/steam/${steamId}`)
             .pipe(
-                map((response: any): ISteamUserProfile => {
+                map((response: ISteamUserProfileResponse): ISteamUserProfile => {
                     return {
                         avatarUrl: response.AvatarUrl,
                         lastOnline: response.LastOnline,
@@ -33,9 +36,9 @@ export class SteamApiService {
     }
 
     public getUserProfileDecoration(steamId: string): Observable<ISteamUserProfileDecoration> {
-        return this._httpClient.get<any>(`${environment.apiBaseUrl}/api/steam/${steamId}/decoration`)
+        return this._httpClient.get<ISteamUserProfileDecorationResponse>(`${environment.apiBaseUrl}/api/steam/${steamId}/decoration`)
             .pipe(
-                map((response: any): ISteamUserProfileDecoration => {
+                map((response: ISteamUserProfileDecorationResponse): ISteamUserProfileDecoration => {
                     return {
                         avatarBorder: response.AvatarBorder,
                         profileBackground: response.ProfileBackground
@@ -45,9 +48,9 @@ export class SteamApiService {
     }
 
     public getOwnedGameStats(steamId: string): Observable<ISteamOwnedGameStats> {
-        return this._httpClient.get<any>(`${environment.apiBaseUrl}/api/steam/${steamId}/stats`)
+        return this._httpClient.get<ISteamOwnedGameStatsResponse>(`${environment.apiBaseUrl}/api/steam/${steamId}/stats`)
             .pipe(
-                map((response: any): ISteamOwnedGameStats => {
+                map((response: ISteamOwnedGameStatsResponse): ISteamOwnedGameStats => {
                     return {
                         totalOwned: response.TotalOwned,
                         played: response.Played,
@@ -61,12 +64,12 @@ export class SteamApiService {
     }
 
     public getUserActivity(steamId: string): Observable<ISteamUserActivity> {
-        return this._httpClient.get<any>(`${environment.apiBaseUrl}/api/steam/${steamId}/activity`)
+        return this._httpClient.get<ISteamUserActivityResponse>(`${environment.apiBaseUrl}/api/steam/${steamId}/activity`)
             .pipe(
-                map((response: any): ISteamUserActivity => {
+                map((response: ISteamUserActivityResponse): ISteamUserActivity => {
                     return {
                         total: response.Total,
-                        games: response.Games.map(((game: any): ISteamGameSummary => {
+                        games: response.Games.map(((game: ISteamGameSummaryResponse): ISteamGameSummary => {
                             return {
                                 appId: game.AppId,
                                 iconUrl: game.IconUrl,

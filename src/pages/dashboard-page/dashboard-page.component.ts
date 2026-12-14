@@ -1,4 +1,4 @@
-import {Component, OnDestroy, OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {ChangeDetectionStrategy, Component, inject, OnDestroy, OnInit} from '@angular/core';
 import {Subject, takeUntil} from 'rxjs';
 import {SteamApiService} from "../../services/steam-api/steam-api.service";
 import {ISteamUserProfile} from "../../services/steam-api/types/steam-user-profile.type";
@@ -32,13 +32,8 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     private readonly _gameServersAddress: string = 'server.citr0s.com';
 
     private readonly _destroy: Subject<void> = new Subject();
-    private readonly _steamApiService: SteamApiService;
-    private readonly _uptimeKumaService: UptimeKumaService;
-
-    constructor(steamApiService: SteamApiService, uptimeKumaService: UptimeKumaService) {
-        this._steamApiService = steamApiService;
-        this._uptimeKumaService = uptimeKumaService;
-    }
+    private readonly _steamApiService: SteamApiService = inject(SteamApiService);
+    private readonly _uptimeKumaService: UptimeKumaService = inject(UptimeKumaService);
 
     public ngOnInit(): void {
         this.currentYear = new Date().getFullYear();
@@ -175,7 +170,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
             await navigator.clipboard.writeText(this._gameServersAddress);
             this.serverAddressCopied = true;
             window.setTimeout(() => this.serverAddressCopied = false, 1800);
-        } catch (_) {
+        } catch {
             this.serverAddressCopied = false;
         }
     }

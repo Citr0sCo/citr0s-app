@@ -28,7 +28,6 @@ export class UserError implements Error {
     }
 }
 
-// @ts-ignore
 export function mapNetworkError<T>(): OperatorFunction<T, T> {
     return catchError((data) => {
         if (data instanceof HttpErrorResponse) {

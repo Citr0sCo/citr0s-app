@@ -9,13 +9,11 @@ import { ISteamUserActivity } from '../../services/steam-api/types/steam-user-ac
 import { ISteamOwnedGameStats } from '../../services/steam-api/types/steam-owned-game-stats.type';
 import { IUptimeKumaStatus, IUptimeKumaMonitor } from '../../services/uptime-kuma/types/uptime-kuma-status.type';
 
-declare const jasmine: any;
-
 describe('DashboardPageComponent', () => {
     let component: DashboardPageComponent;
     let fixture: ComponentFixture<DashboardPageComponent>;
-    let mockSteamApiService: any;
-    let mockUptimeKumaService: any;
+    let mockSteamApiService: jasmine.SpyObj<SteamApiService>;
+    let mockUptimeKumaService: jasmine.SpyObj<UptimeKumaService>;
 
     const mockProfile: ISteamUserProfile = {
         avatarUrl: 'https://example.com/avatar.png',
@@ -100,8 +98,8 @@ describe('DashboardPageComponent', () => {
 
         fixture = TestBed.createComponent(DashboardPageComponent);
         component = fixture.componentInstance;
-        mockSteamApiService = TestBed.inject(SteamApiService) as any;
-        mockUptimeKumaService = TestBed.inject(UptimeKumaService) as any;
+        mockSteamApiService = TestBed.inject(SteamApiService) as jasmine.SpyObj<SteamApiService>;
+        mockUptimeKumaService = TestBed.inject(UptimeKumaService) as jasmine.SpyObj<UptimeKumaService>;
     });
 
     it('should create', () => {
@@ -190,7 +188,7 @@ describe('DashboardPageComponent', () => {
                 jasmine.stringContaining('Discord'),
                 jasmine.stringContaining('TeamSpeak 3'),
                 jasmine.stringContaining('Fluxer')
-            ] as any);
+            ]);
 
             const fluxerLink = links[2];
             expect(fluxerLink.getAttribute('href')).toBe('https://chat.citr0s.com/');
@@ -332,16 +330,16 @@ describe('DashboardPageComponent', () => {
         let originalWriteText: typeof navigator.clipboard.writeText;
 
         beforeEach(() => {
-            originalWriteText = navigator.clipboard.writeText;
+            originalWriteText = navigator.clipboard.writeText as typeof navigator.clipboard.writeText;
         });
 
         afterEach(() => {
-            (navigator.clipboard as any).writeText = originalWriteText;
+            Object.defineProperty(navigator, 'clipboard', { value: { writeText: originalWriteText }, configurable: true });
         });
 
         it('should copy server address to clipboard successfully', async () => {
             const mockWriteText = jasmine.createSpy().and.returnValue(Promise.resolve());
-            (navigator.clipboard as any).writeText = mockWriteText;
+            Object.defineProperty(navigator, 'clipboard', { value: { writeText: mockWriteText }, configurable: true });
 
             await component.copyServerAddress();
             

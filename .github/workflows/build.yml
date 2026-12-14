@@ -197,8 +197,8 @@ jobs:
         if: steps.modules.outputs.cache-hit != 'true'
         run: yarn --frozen-lockfile --prefer-offline --network-timeout 600000
 
-      # - name: Linting FE
-      #   run: npm run lint
+      - name: Linting FE
+        run: npm run lint
 
 
   docker-test:
