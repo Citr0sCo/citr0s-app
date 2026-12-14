@@ -9,8 +9,8 @@
     "test": "ng test",
     "format": "npm run lint-fix",
     "test-ci": "ng test --browsers=ChromeHeadlessNoSandbox --no-watch --coverage",
-    "lint": "eslint -c .eslintrc.js \"./src/**/*.ts\"",
-    "lint-fix": "eslint -c .eslintrc.js \"./src/**/*.ts\" --fix"
+    "lint": "eslint \"./src/**/*.ts\"",
+    "lint-fix": "eslint \"./src/**/*.ts\" --fix"
   },
   "private": true,
   "dependencies": {

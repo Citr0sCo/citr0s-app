@@ -115,8 +115,8 @@ jobs:
       - name: Install dependencies
         run: yarn --frozen-lockfile --prefer-offline
 
-      # - name: Linting FE
-      #   run: npm run lint
+      - name: Linting FE
+        run: npm run lint
 
 
   docker-test:
