@@ -168,6 +168,38 @@ describe('DashboardPageComponent', () => {
         });
     });
 
+    describe('Quick links', () => {
+        it('should render a Fluxer link in the same section as Discord and TeamSpeak', () => {
+            mockSteamApiService.getUserProfile.and.returnValue(of(mockProfile));
+            mockSteamApiService.getUserProfileDecoration.and.returnValue(
+                of({ avatarBorder: 'https://example.com/border.png', profileBackground: 'https://example.com/bg.png' })
+            );
+            mockSteamApiService.getUserActivity.and.returnValue(of(mockActivity));
+            mockSteamApiService.getOwnedGameStats.and.returnValue(of(mockOwnedGameStats));
+            mockUptimeKumaService.getStatus.and.returnValue(of(mockUptimeStatus));
+
+            component.ngOnInit();
+            fixture.detectChanges();
+
+            const quickLinkCards = fixture.nativeElement.querySelectorAll('.actions-card');
+            const links: HTMLAnchorElement[] = Array.from(quickLinkCards[0].querySelectorAll('.action-row'));
+
+            expect(links.map(link => link.textContent?.trim())).toEqual([
+                jasmine.stringContaining('Discord'),
+                jasmine.stringContaining('TeamSpeak 3'),
+                jasmine.stringContaining('Fluxer')
+            ] as any);
+
+            const fluxerLink = links[2];
+            expect(fluxerLink.getAttribute('href')).toBe('https://chat.citr0s.com/');
+            expect(fluxerLink.getAttribute('target')).toBe('_blank');
+            expect(fluxerLink.getAttribute('rel')).toBe('noopener noreferrer');
+
+            const fluxerIcon = fluxerLink.querySelector('img') as HTMLImageElement;
+            expect(fluxerIcon.getAttribute('src')).toBe('assets/apps/fluxer.png');
+        });
+    });
+
     describe('Steam Status Helper Methods', () => {
         it('should return the correct status class when profile exists', () => {
             component.profile = mockProfile;

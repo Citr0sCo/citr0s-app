@@ -2,6 +2,12 @@ name: Build
 
 on:
   pull_request:
+
+  # Runs on main save the caches every branch can restore.
+  push:
+    branches:
+      - main
+
   merge_group:
     types:
         - checks_requested
@@ -12,23 +18,81 @@ concurrency:
 
 jobs:
 
-  build-fe:
+  install-fe:
     runs-on: self-hosted
     container:
       image: node:22
     steps:
       - uses: actions/checkout@v4
 
-      - name: Cache node modules
-        uses: actions/cache@v4
+      - name: Check for node_modules cache
+        id: modules
+        uses: actions/cache/restore@v5
         with:
-          path: |
-            ~/.npm
-            node_modules
-          key: ${{ runner.os }}-node-${{ hashFiles('**/yarn.lock') }}
+          path: node_modules
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('yarn.lock') }}
+          lookup-only: true
+
+      - name: Get yarn cache directory
+        if: steps.modules.outputs.cache-hit != 'true'
+        id: yarn-cache
+        run: echo "dir=$(yarn cache dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Get cache month
+        if: steps.modules.outputs.cache-hit != 'true'
+        id: cache-month
+        run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore yarn cache
+        if: steps.modules.outputs.cache-hit != 'true'
+        id: yarn-restore
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ steps.yarn-cache.outputs.dir }}
+          key: ${{ runner.os }}-yarn-${{ steps.cache-month.outputs.month }}-${{ hashFiles('yarn.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-yarn-${{ steps.cache-month.outputs.month }}-
 
       - name: Install dependencies
-        run: yarn --frozen-lockfile --prefer-offline
+        if: steps.modules.outputs.cache-hit != 'true'
+        run: yarn --frozen-lockfile --prefer-offline --network-timeout 600000
+
+      - name: Save yarn cache
+        if: steps.modules.outputs.cache-hit != 'true' && steps.yarn-restore.outputs.cache-hit != 'true' && github.event_name != 'merge_group'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ steps.yarn-cache.outputs.dir }}
+          key: ${{ runner.os }}-yarn-${{ steps.cache-month.outputs.month }}-${{ hashFiles('yarn.lock') }}
+
+      # Saved from the merge queue too: when a PR changes the lockfile, the
+      # queue's own frontend jobs need it, and it is ~10x smaller than the
+      # yarn cache.
+      - name: Save node_modules
+        if: steps.modules.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('yarn.lock') }}
+
+
+  build-fe:
+    needs: install-fe
+    runs-on: self-hosted
+    container:
+      image: node:22
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore node_modules
+        id: modules
+        uses: actions/cache/restore@v5
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('yarn.lock') }}
+
+      - name: Install dependencies
+        if: steps.modules.outputs.cache-hit != 'true'
+        run: yarn --frozen-lockfile --prefer-offline --network-timeout 600000
 
       - name: Build FE
         run: npm run build
@@ -37,7 +101,7 @@ jobs:
   build-be:
     runs-on: self-hosted
     container:
-      image: mcr.microsoft.com/dotnet/sdk:10.0
+      image: mcr.microsoft.com/dotnet/sdk:11.0
 
     steps:
       - uses: actions/checkout@v4
@@ -47,6 +111,7 @@ jobs:
 
 
   test-fe:
+    needs: install-fe
     runs-on: self-hosted
     container:
       image: node:22
@@ -54,8 +119,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Restore node_modules
+        id: modules
+        uses: actions/cache/restore@v5
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('yarn.lock') }}
+
       - name: Install dependencies
-        run: yarn --frozen-lockfile --prefer-offline
+        if: steps.modules.outputs.cache-hit != 'true'
+        run: yarn --frozen-lockfile --prefer-offline --network-timeout 600000
 
       - name: Install Chromium
         run: |
@@ -95,7 +168,7 @@ jobs:
   test-be:
     runs-on: self-hosted
     container:
-      image: mcr.microsoft.com/dotnet/sdk:10.0
+      image: mcr.microsoft.com/dotnet/sdk:11.0
 
     steps:
       - uses: actions/checkout@v4
@@ -105,6 +178,7 @@ jobs:
 
 
   lint-fe:
+    needs: install-fe
     runs-on: self-hosted
     container:
       image: node:22
@@ -112,8 +186,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Restore node_modules
+        id: modules
+        uses: actions/cache/restore@v5
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('yarn.lock') }}
+
       - name: Install dependencies
-        run: yarn --frozen-lockfile --prefer-offline
+        if: steps.modules.outputs.cache-hit != 'true'
+        run: yarn --frozen-lockfile --prefer-offline --network-timeout 600000
 
       - name: Linting FE
         run: npm run lint
