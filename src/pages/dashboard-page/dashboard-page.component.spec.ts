@@ -188,7 +188,7 @@ describe('DashboardPageComponent', () => {
                 jasmine.stringContaining('Discord'),
                 jasmine.stringContaining('TeamSpeak 3'),
                 jasmine.stringContaining('Fluxer')
-            ] as any);
+            ]);
 
             const fluxerLink = links[2];
             expect(fluxerLink.getAttribute('href')).toBe('https://chat.citr0s.com/');
