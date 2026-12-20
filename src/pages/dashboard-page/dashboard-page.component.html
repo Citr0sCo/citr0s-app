@@ -136,10 +136,9 @@
                     </div>
                     @if (console.library.trophies; as trophies) {
                         <ul class="trophy-counts" aria-label="Trophies earned">
-                            <li class="trophy-count trophy-count--platinum"><i class="fas fa-trophy" aria-hidden="true"></i>{{ formatNumber(trophies.platinum) }} platinum</li>
-                            <li class="trophy-count trophy-count--gold"><i class="fas fa-trophy" aria-hidden="true"></i>{{ formatNumber(trophies.gold) }} gold</li>
-                            <li class="trophy-count trophy-count--silver"><i class="fas fa-trophy" aria-hidden="true"></i>{{ formatNumber(trophies.silver) }} silver</li>
-                            <li class="trophy-count trophy-count--bronze"><i class="fas fa-trophy" aria-hidden="true"></i>{{ formatNumber(trophies.bronze) }} bronze</li>
+                            @for (tier of trophyTiers; track tier.key) {
+                                <li><i class="fas fa-trophy" aria-hidden="true" [style.color]="tier.colour"></i> {{ formatNumber(trophies[tier.key]) }} {{ tier.key }}</li>
+                            }
                         </ul>
                     }
                     <p class="library-note">Consoles only report games that have been played, not every game owned.</p>

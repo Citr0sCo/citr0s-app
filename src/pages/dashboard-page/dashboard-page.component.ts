@@ -13,7 +13,8 @@ import {
     IActivityFeed,
     IActivityPlatformStatus,
     IPlatformLibrary,
-    IPlatformProfile
+    IPlatformProfile,
+    ITrophyCounts
 } from "../../services/activity/types/activity-feed.type";
 
 export interface IConsoleLibrary {
@@ -47,6 +48,13 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     public isUptimeKumaLoading: boolean = true;
     public serverAddressCopied: boolean = false;
     public SteamUserStatus = SteamUserStatus;
+    /** Trophy colours are data rather than CSS so the component stays inside its style budget. */
+    public readonly trophyTiers: { key: keyof ITrophyCounts, colour: string }[] = [
+        {key: 'platinum', colour: '#b9d3ee'},
+        {key: 'gold', colour: '#e6b74a'},
+        {key: 'silver', colour: '#c3c7cc'},
+        {key: 'bronze', colour: '#c98a5a'}
+    ];
 
     private readonly _gameServersAddress: string = 'server.citr0s.com';
     /** Entries whose cover candidates all failed to load: shown with the gamepad icon instead. */

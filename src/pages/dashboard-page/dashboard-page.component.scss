@@ -157,21 +157,21 @@
     line-height: 1.7;
 }
 
-.profile-links {
+.profile-links,
+.trophy-counts {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px 18px;
-    margin-top: 16px;
 }
 
-.profile-link i {
-    margin-right: 6px;
-    font-size: 0.85rem;
+.profile-links {
+    gap: 6px 18px;
+    margin-top: 16px;
 }
 
 .profile-link {
     display: inline-flex;
     align-items: center;
+    gap: 6px;
     color: #b697ff;
     font-size: 0.75rem;
     font-weight: 600;
@@ -254,39 +254,20 @@
     font-size: 0.63rem;
 }
 
-.trophy-counts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 16px;
+.trophy-counts,
+.library-note {
     margin: 12px 0 0;
+}
+
+.trophy-counts {
+    gap: 6px 16px;
     padding: 0;
     color: rgba(255, 255, 255, 0.7);
     font-size: 0.68rem;
     list-style: none;
 }
 
-.trophy-count i {
-    margin-right: 5px;
-}
-
-.trophy-count--platinum i {
-    color: #b9d3ee;
-}
-
-.trophy-count--gold i {
-    color: #e6b74a;
-}
-
-.trophy-count--silver i {
-    color: #c3c7cc;
-}
-
-.trophy-count--bronze i {
-    color: #c98a5a;
-}
-
 .library-note {
-    margin: 12px 0 0;
     color: rgba(255, 255, 255, 0.38);
     font-size: 0.62rem;
 }
@@ -382,10 +363,13 @@
     object-fit: cover;
 }
 
+.activity-cover-placeholder,
+.platform-badge {
+    display: grid;
+    place-items: center;
+}
+
 .activity-cover-placeholder {
-    display: flex;
-    align-items: center;
-    justify-content: center;
     width: 38px;
     height: 38px;
     color: rgba(182, 151, 255, 0.75);
@@ -398,9 +382,6 @@
     position: absolute;
     right: -6px;
     bottom: -5px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
     width: 16px;
     height: 16px;
     color: #fff;
