@@ -128,7 +128,7 @@ public sealed class ActivityPollerTests
         public string Platform => platform;
         public bool IsConfigured => Configured;
 
-        public Task<List<ActivityEntry>> GetRecentActivity(CancellationToken cancellationToken) => Task.FromResult(Next());
+        public Task<ActivityPollResult> Poll(CancellationToken cancellationToken) => Task.FromResult(new ActivityPollResult { Entries = Next() });
     }
 
     private sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider

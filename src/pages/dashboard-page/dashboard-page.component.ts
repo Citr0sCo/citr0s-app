@@ -7,7 +7,24 @@ import {ISteamOwnedGameStats} from "../../services/steam-api/types/steam-owned-g
 import {SteamUserStatus} from "../../services/steam-api/types/steam-user-status.type";
 import {UptimeKumaService} from "../../services/uptime-kuma/uptime-kuma.service";
 import {ActivityService} from "../../services/activity/activity.service";
-import {ActivityPlatform, IActivityEntry, IActivityFeed} from "../../services/activity/types/activity-feed.type";
+import {
+    ActivityPlatform,
+    IActivityEntry,
+    IActivityFeed,
+    IActivityPlatformStatus,
+    IPlatformLibrary,
+    IPlatformProfile
+} from "../../services/activity/types/activity-feed.type";
+
+export interface IConsoleLibrary {
+    platform: ActivityPlatform;
+    library: IPlatformLibrary;
+}
+
+export interface ILibraryStat {
+    value: string;
+    label: string;
+}
 import {IUptimeKumaMonitor, IUptimeKumaStatus} from "../../services/uptime-kuma/types/uptime-kuma-status.type";
 
 @Component({
@@ -31,14 +48,17 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     public serverAddressCopied: boolean = false;
     public SteamUserStatus = SteamUserStatus;
 
-    public readonly gameCoverPlaceholder: string = 'assets/game-placeholder.svg';
-
     private readonly _gameServersAddress: string = 'server.citr0s.com';
-    private readonly _platformLabels: Record<ActivityPlatform, { name: string, badge: string }> = {
-        steam: {name: 'Steam', badge: 'Steam'},
-        psn: {name: 'PlayStation', badge: 'PS'},
-        xbox: {name: 'Xbox', badge: 'Xbox'}
+    /** Entries whose cover candidates all failed to load: shown with the gamepad icon instead. */
+    private readonly _failedCovers: Set<string> = new Set();
+    private readonly _platformLabels: Record<ActivityPlatform, { name: string, icon: string }> = {
+        steam: {name: 'Steam', icon: 'fab fa-steam-symbol'},
+        psn: {name: 'PlayStation', icon: 'fab fa-playstation'},
+        xbox: {name: 'Xbox', icon: 'fab fa-xbox'}
     };
+    /** Steam's profile link and library card come from /api/steam, so only the consoles are listed here. */
+    private readonly _consolePlatforms: ActivityPlatform[] = ['psn', 'xbox'];
+    private readonly _numberFormat: Intl.NumberFormat = new Intl.NumberFormat('en-GB');
 
     private readonly _destroy: Subject<void> = new Subject();
     private readonly _steamApiService: SteamApiService = inject(SteamApiService);
@@ -134,8 +154,43 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
         return this._platformLabels[platform]?.name ?? platform;
     }
 
-    public getPlatformBadge(platform: ActivityPlatform): string {
-        return this._platformLabels[platform]?.badge ?? platform;
+    public getPlatformIcon(platform: ActivityPlatform): string {
+        return this._platformLabels[platform]?.icon ?? 'fas fa-gamepad';
+    }
+
+    public getConsoleProfiles(): { platform: ActivityPlatform, profile: IPlatformProfile }[] {
+        return this.getConsoleStatuses()
+            .filter((status) => status.profile !== null)
+            .map((status) => ({platform: status.platform, profile: status.profile as IPlatformProfile}));
+    }
+
+    public getConsoleLibraries(): IConsoleLibrary[] {
+        return this.getConsoleStatuses()
+            .filter((status) => status.library !== null)
+            .map((status) => ({platform: status.platform, library: status.library as IPlatformLibrary}));
+    }
+
+    /** The four tiles of a console library card; which ones depends on what the platform reports. */
+    public getLibraryStats(library: IPlatformLibrary): ILibraryStat[] {
+        const stats: ILibraryStat[] = [
+            {value: this.formatNumber(library.playedCount), label: 'Played'},
+            {value: this.formatNumber(library.recentlyActiveCount), label: 'Active recently'}
+        ];
+
+        if (library.totalPlaytimeMinutes !== null)
+            stats.push({value: `${this.formatNumber(Math.round(library.totalPlaytimeMinutes / 60))}h`, label: 'Total playtime'});
+        if (library.trophyLevel !== null)
+            stats.push({value: this.formatNumber(library.trophyLevel), label: 'Trophy level'});
+        if (library.gamerscore !== null)
+            stats.push({value: this.formatNumber(library.gamerscore), label: 'Gamerscore'});
+        if (library.achievementsUnlocked !== null)
+            stats.push({value: this.formatNumber(library.achievementsUnlocked), label: 'Achievements'});
+
+        return stats;
+    }
+
+    public formatNumber(value: number): string {
+        return this._numberFormat.format(value);
     }
 
     public getEntryRecentLabel(entry: IActivityEntry): string | null {
@@ -146,11 +201,26 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
         return `${this.displayTimeFrom(entry.recentMinutes)} ${period}`;
     }
 
-    public getCoverUrl(entry: IActivityEntry): string {
-        return entry.imageUrls[0] ?? this.gameCoverPlaceholder;
+    private getConsoleStatuses(): IActivityPlatformStatus[] {
+        const statuses = this.activityFeed?.platforms ?? [];
+        return this._consolePlatforms
+            .map((platform) => statuses.find((status) => status.platform === platform))
+            .filter((status): status is IActivityPlatformStatus => status !== undefined);
     }
 
-    /** Walks the entry's remaining cover candidates, then the local placeholder, then stops. */
+    public getEntryKey(entry: IActivityEntry): string {
+        return `${entry.platform}:${entry.titleId}`;
+    }
+
+    public hasCover(entry: IActivityEntry): boolean {
+        return entry.imageUrls.length > 0 && !this._failedCovers.has(this.getEntryKey(entry));
+    }
+
+    public getCoverUrl(entry: IActivityEntry): string {
+        return entry.imageUrls[0];
+    }
+
+    /** Walks the entry's remaining cover candidates; once all have failed, the view shows the gamepad icon. */
     public onCoverError(event: Event, entry: IActivityEntry): void {
         const image = event.target as HTMLImageElement;
         const attempt = Number(image.dataset['fallback'] ?? 0) + 1;
@@ -158,8 +228,8 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
 
         if (attempt < entry.imageUrls.length)
             image.src = entry.imageUrls[attempt];
-        else if (attempt === entry.imageUrls.length)
-            image.src = this.gameCoverPlaceholder;
+        else
+            this._failedCovers.add(this.getEntryKey(entry));
     }
 
     public getUptimeGroups(): string[] {

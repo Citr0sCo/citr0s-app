@@ -63,10 +63,10 @@ public sealed class ActivityPoller : BackgroundService
 
     private async Task PollProvider(IActivityProvider provider, CancellationToken cancellationToken)
     {
-        List<ActivityEntry> entries;
+        ActivityPollResult result;
         try
         {
-            entries = await provider.GetRecentActivity(cancellationToken).ConfigureAwait(false);
+            result = await provider.Poll(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
@@ -82,14 +82,14 @@ public sealed class ActivityPoller : BackgroundService
         {
             using var scope = _scopeFactory.CreateScope();
             var store = new PlaytimeSnapshotStore(scope.ServiceProvider.GetRequiredService<DatabaseContext>());
-            await store.Record(entries, now, cancellationToken).ConfigureAwait(false);
-            await store.FillDerivedRecentMinutes(entries, now, cancellationToken).ConfigureAwait(false);
+            await store.Record(result.Entries, now, cancellationToken).ConfigureAwait(false);
+            await store.FillDerivedRecentMinutes(result.Entries, now, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning(exception, "Recording {Platform} playtime snapshots failed.", provider.Platform);
         }
 
-        _cache.Update(provider.Platform, entries, now);
+        _cache.Update(provider.Platform, result, now);
     }
 }

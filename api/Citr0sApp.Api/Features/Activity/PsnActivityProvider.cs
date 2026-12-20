@@ -7,23 +7,30 @@ using System.Xml;
 namespace Citr0sApp.Api.Features.Activity;
 
 /// <summary>
-/// Reads the owner's recently played PS4/PS5 games from the PlayStation app's game list endpoint.
-/// It reports lifetime play duration per title (PS3/Vita are not covered); two-week minutes are
-/// derived from playtime snapshots.
+/// Reads the owner's PS4/PS5 games from the PlayStation app's game list endpoint. It reports
+/// lifetime play duration per title (PS3/Vita are not covered); two-week minutes are derived
+/// from playtime snapshots. Each poll pages through the whole list (200 per request) for the
+/// library stats and reads the trophy summary; the online ID for the profile link is looked
+/// up once.
 /// </summary>
 public sealed class PsnActivityProvider : IActivityProvider
 {
-    private const string TitlesUrl = "https://m.np.playstation.com/api/gamelist/v2/users/me/titles?categories=ps4_game,ps5_native_game&limit=50&offset=0";
+    private const string ApiBaseUrl = "https://m.np.playstation.com/api";
+    private const int PageSize = 200;
+    private const int MaxPages = 10;
     private const int MaxTitles = 10;
 
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly PsnAuthClient _auth;
+    private readonly ILogger<PsnActivityProvider> _logger;
     private readonly TimeProvider _timeProvider;
+    private PlatformProfile? _profile;
 
-    public PsnActivityProvider(IHttpClientFactory httpClientFactory, PsnAuthClient auth, TimeProvider timeProvider)
+    public PsnActivityProvider(IHttpClientFactory httpClientFactory, PsnAuthClient auth, ILogger<PsnActivityProvider> logger, TimeProvider timeProvider)
     {
         _httpClientFactory = httpClientFactory;
         _auth = auth;
+        _logger = logger;
         _timeProvider = timeProvider;
     }
 
@@ -31,33 +38,114 @@ public sealed class PsnActivityProvider : IActivityProvider
 
     public bool IsConfigured => _auth.IsConfigured;
 
-    public async Task<List<ActivityEntry>> GetRecentActivity(CancellationToken cancellationToken)
-    {
-        var body = await GetTitles(cancellationToken).ConfigureAwait(false);
-        using var document = JsonDocument.Parse(body);
-
-        if (!document.RootElement.TryGetProperty("titles", out var titles) || titles.ValueKind != JsonValueKind.Array)
-            throw new InvalidOperationException("PSN did not return a titles list.");
-
-        var since = _timeProvider.GetUtcNow().UtcDateTime - RecentPlaytimeCalculator.Window;
-        return titles.EnumerateArray()
-            .Select(ToEntry)
-            .OfType<ActivityEntry>()
-            .Where(entry => entry.LastPlayed >= since)
-            .OrderByDescending(entry => entry.LastPlayed)
-            .Take(MaxTitles)
-            .ToList();
-    }
-
-    private async Task<string> GetTitles(CancellationToken cancellationToken)
+    public async Task<ActivityPollResult> Poll(CancellationToken cancellationToken)
     {
         using var client = _httpClientFactory.CreateClient();
         client.Timeout = TimeSpan.FromSeconds(20);
 
-        // A cached access token can be revoked early: on 401, sign in again once and retry.
+        var games = await GetAllGames(client, cancellationToken).ConfigureAwait(false);
+        var since = _timeProvider.GetUtcNow().UtcDateTime - RecentPlaytimeCalculator.Window;
+        var library = new PlatformLibrary
+        {
+            PlayedCount = games.Count,
+            RecentlyActiveCount = games.Count(game => game.LastPlayed >= since),
+            TotalPlaytimeMinutes = games.Sum(game => game.LifetimeMinutes ?? 0)
+        };
+
+        var accountId = await ReadTrophySummary(client, library, cancellationToken).ConfigureAwait(false);
+        if (_profile == null && accountId != null)
+            _profile = await ReadProfile(client, accountId, cancellationToken).ConfigureAwait(false);
+
+        return new ActivityPollResult
+        {
+            Entries = games
+                .Where(game => game.LastPlayed >= since)
+                .OrderByDescending(game => game.LastPlayed)
+                .Take(MaxTitles)
+                .ToList(),
+            Library = library,
+            Profile = _profile
+        };
+    }
+
+    private async Task<List<ActivityEntry>> GetAllGames(HttpClient client, CancellationToken cancellationToken)
+    {
+        var games = new List<ActivityEntry>();
+        for (int page = 0, offset = 0; page < MaxPages; page++)
+        {
+            var body = await GetJson(client, $"{ApiBaseUrl}/gamelist/v2/users/me/titles?categories=ps4_game,ps5_native_game&limit={PageSize}&offset={offset}", cancellationToken).ConfigureAwait(false);
+            using var document = JsonDocument.Parse(body);
+            var root = document.RootElement;
+
+            if (!root.TryGetProperty("titles", out var titles) || titles.ValueKind != JsonValueKind.Array)
+                throw new InvalidOperationException("PSN did not return a titles list.");
+
+            games.AddRange(titles.EnumerateArray().Select(ToEntry).OfType<ActivityEntry>());
+
+            var nextOffset = root.TryGetProperty("nextOffset", out var next) && next.ValueKind == JsonValueKind.Number ? next.GetInt32() : (int?)null;
+            var total = root.TryGetProperty("totalItemCount", out var count) && count.ValueKind == JsonValueKind.Number ? count.GetInt32() : 0;
+            if (titles.GetArrayLength() == 0 || nextOffset == null || nextOffset <= offset || nextOffset >= total)
+                break;
+
+            offset = nextOffset.Value;
+        }
+
+        return games;
+    }
+
+    /// <summary>Fills the trophy level and counts and returns the account ID. A failure is logged and leaves them unknown.</summary>
+    private async Task<string?> ReadTrophySummary(HttpClient client, PlatformLibrary library, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(await GetJson(client, $"{ApiBaseUrl}/trophy/v1/users/me/trophySummary", cancellationToken).ConfigureAwait(false));
+            var root = document.RootElement;
+
+            library.TrophyLevel = root.TryGetProperty("trophyLevel", out var level) && level.ValueKind == JsonValueKind.Number ? level.GetInt32() : null;
+            if (root.TryGetProperty("earnedTrophies", out var earned) && earned.ValueKind == JsonValueKind.Object)
+            {
+                library.Trophies = new TrophyCounts
+                {
+                    Platinum = GetInt(earned, "platinum"),
+                    Gold = GetInt(earned, "gold"),
+                    Silver = GetInt(earned, "silver"),
+                    Bronze = GetInt(earned, "bronze")
+                };
+            }
+
+            return GetString(root, "accountId");
+        }
+        catch (Exception exception) when ((exception is HttpRequestException or JsonException or TaskCanceledException or PsnAuthException) && !cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(exception, "Reading the PSN trophy summary failed; trophy stats keep their last known values.");
+            return null;
+        }
+    }
+
+    private async Task<PlatformProfile?> ReadProfile(HttpClient client, string accountId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(await GetJson(client, $"{ApiBaseUrl}/userProfile/v1/internal/users/{Uri.EscapeDataString(accountId)}/profiles", cancellationToken).ConfigureAwait(false));
+            var onlineId = GetString(document.RootElement, "onlineId");
+            if (string.IsNullOrWhiteSpace(onlineId))
+                return null;
+
+            return new PlatformProfile { Name = onlineId, Url = $"https://profile.playstation.com/{Uri.EscapeDataString(onlineId)}" };
+        }
+        catch (Exception exception) when ((exception is HttpRequestException or JsonException or TaskCanceledException or PsnAuthException) && !cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(exception, "Reading the PSN profile failed; the profile link is retried on the next poll.");
+            return null;
+        }
+    }
+
+    /// <summary>GETs a PSN API URL. A cached access token can be revoked early: on 401, sign in again once and retry.</summary>
+    private async Task<string> GetJson(HttpClient client, string url, CancellationToken cancellationToken)
+    {
         for (var attempt = 1; ; attempt++)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, TitlesUrl);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await _auth.GetAccessToken(cancellationToken).ConfigureAwait(false));
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
@@ -127,6 +215,11 @@ public sealed class PsnActivityProvider : IActivityProvider
         {
             return null;
         }
+    }
+
+    private static int GetInt(JsonElement element, string name)
+    {
+        return element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetInt32() : 0;
     }
 
     private static string? GetString(JsonElement element, string name)

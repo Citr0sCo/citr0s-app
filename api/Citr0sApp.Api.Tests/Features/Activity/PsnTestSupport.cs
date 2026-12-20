@@ -17,6 +17,16 @@ internal sealed class FakePsn : HttpMessageHandler
     public Func<string, HttpResponseMessage> Token { get; set; } = _ => Json(HttpStatusCode.OK, TokenResponse);
     public Func<HttpResponseMessage> Titles { get; set; } = () => Json(HttpStatusCode.OK, """{"titles":[]}""");
 
+    // Shapes from real responses (December 2026); the account and online IDs are fake.
+    public Func<HttpResponseMessage> TrophySummary { get; set; } = () => Json(HttpStatusCode.OK, """
+        {"accountId":"1234567890123456789","trophyLevel":294,"trophyPoint":57345,"trophyLevelBasePoint":57240,"trophyLevelNextPoint":57690,
+         "progress":23,"tier":3,"earnedTrophies":{"bronze":2157,"silver":439,"gold":98,"platinum":10}}
+        """);
+
+    public Func<HttpResponseMessage> Profile { get; set; } = () => Json(HttpStatusCode.OK, """
+        {"onlineId":"Citr0s_Test","aboutMe":"","avatars":[],"languages":["en-GB"],"isPlus":true,"isOfficiallyVerified":false,"isMe":true}
+        """);
+
     public IEnumerable<string?> TokenGrantTypes => Requests
         .Where(request => request.Url.EndsWith("/oauth/token", StringComparison.Ordinal))
         .Select(request => request.Body?.Split('&').FirstOrDefault(part => part.StartsWith("grant_type=", StringComparison.Ordinal)));
@@ -44,6 +54,10 @@ internal sealed class FakePsn : HttpMessageHandler
             return Token(body ?? "");
         if (url.Contains("/gamelist/v2/users/me/titles", StringComparison.Ordinal))
             return Titles();
+        if (url.EndsWith("/trophy/v1/users/me/trophySummary", StringComparison.Ordinal))
+            return TrophySummary();
+        if (url.EndsWith("/userProfile/v1/internal/users/1234567890123456789/profiles", StringComparison.Ordinal))
+            return Profile();
 
         return new HttpResponseMessage(HttpStatusCode.NotFound);
     }

@@ -15,10 +15,35 @@ export interface IActivityEntry {
     recentIsPartial: boolean;
 }
 
+export interface IPlatformProfile {
+    name: string;
+    url: string;
+}
+
+export interface ITrophyCounts {
+    platinum: number;
+    gold: number;
+    silver: number;
+    bronze: number;
+}
+
+/** Console collection stats: played titles only (consoles never report owned games). Unreported fields are null. */
+export interface IPlatformLibrary {
+    playedCount: number;
+    recentlyActiveCount: number;
+    totalPlaytimeMinutes: number | null;
+    gamerscore: number | null;
+    achievementsUnlocked: number | null;
+    trophyLevel: number | null;
+    trophies: ITrophyCounts | null;
+}
+
 export interface IActivityPlatformStatus {
     platform: ActivityPlatform;
     lastUpdatedAt: Date | null;
     isStale: boolean;
+    profile: IPlatformProfile | null;
+    library: IPlatformLibrary | null;
 }
 
 export interface IActivityFeed {

@@ -26,7 +26,8 @@ public sealed class SteamActivityProvider : IActivityProvider
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(_apiKey);
 
-    public async Task<List<ActivityEntry>> GetRecentActivity(CancellationToken cancellationToken)
+    /// <summary>Steam's profile and library stats keep coming from /api/steam, so only entries are returned here.</summary>
+    public async Task<ActivityPollResult> Poll(CancellationToken cancellationToken)
     {
         using var client = _httpClientFactory.CreateClient();
         client.Timeout = TimeSpan.FromSeconds(20);
@@ -42,12 +43,15 @@ public sealed class SteamActivityProvider : IActivityProvider
         var games = parsed?.Response?.Games
             ?? throw new InvalidOperationException("Steam did not return an owned games list.");
 
-        return games
-            .Where(game => game.Playtime2weeks > 0 && game.RtimeLastPlayed > 0)
-            .OrderByDescending(game => game.RtimeLastPlayed)
-            .Take(MaxTitles)
-            .Select(ToEntry)
-            .ToList();
+        return new ActivityPollResult
+        {
+            Entries = games
+                .Where(game => game.Playtime2weeks > 0 && game.RtimeLastPlayed > 0)
+                .OrderByDescending(game => game.RtimeLastPlayed)
+                .Take(MaxTitles)
+                .Select(ToEntry)
+                .ToList()
+        };
     }
 
     private static ActivityEntry ToEntry(SteamApiUserOwnedGamesResponse.Game game)
