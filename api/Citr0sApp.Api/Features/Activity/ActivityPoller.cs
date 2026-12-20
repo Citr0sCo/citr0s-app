@@ -130,9 +130,12 @@ public sealed class ActivityPoller : BackgroundService
         {
             using var scope = _scopeFactory.CreateScope();
             var store = new PlaytimeSnapshotStore(scope.ServiceProvider.GetRequiredService<DatabaseContext>());
-            await store.Record(result.Played.Count > 0 ? result.Played : result.Entries, now, cancellationToken).ConfigureAwait(false);
+            // The feed reaches back past two weeks; older games have no recent playtime to record or derive.
+            var windowStart = now - RecentPlaytimeCalculator.Window;
+            var recentEntries = result.Entries.Where(entry => entry.LastPlayed >= windowStart).ToList();
+            await store.Record(result.Played.Count > 0 ? result.Played : recentEntries, now, cancellationToken).ConfigureAwait(false);
             await store.RecordTitles(result.Titles, now, cancellationToken).ConfigureAwait(false);
-            await store.FillDerivedRecentMinutes(result.Entries, now, cancellationToken).ConfigureAwait(false);
+            await store.FillDerivedRecentMinutes(recentEntries, now, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {

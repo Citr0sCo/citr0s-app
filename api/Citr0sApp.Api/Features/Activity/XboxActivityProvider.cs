@@ -59,14 +59,18 @@ public sealed class XboxActivityProvider : IActivityProvider, IAchievementReader
             .Select(ToEntry)
             .OfType<ActivityEntry>()
             .ToList();
-        var played = games
-            .Where(entry => entry.LastPlayed >= since)
+        var newest = games
+            .Where(entry => entry.LastPlayed.HasValue)
             .OrderByDescending(entry => entry.LastPlayed)
             .ToList();
+        var played = newest.Where(entry => entry.LastPlayed >= since).ToList();
+        // The newest games however long ago they were played; playtime history only needs the last two weeks'.
+        var entries = newest.Take(MaxTitles).ToList();
 
-        // One stats request covers every recently played title, so history is not limited to the feed.
-        if (played.Count > 0 && !string.IsNullOrWhiteSpace(xuid))
-            await FillLifetimeMinutes(client, xuid, played, cancellationToken).ConfigureAwait(false);
+        // One stats request covers the feed and every recently played title, so history is not limited to the feed.
+        var withMinutes = entries.Union(played).ToList();
+        if (withMinutes.Count > 0 && !string.IsNullOrWhiteSpace(xuid))
+            await FillLifetimeMinutes(client, xuid, withMinutes, cancellationToken).ConfigureAwait(false);
 
         var account = await GetAccount(client, cancellationToken).ConfigureAwait(false);
         var profile = account?.Profile;
@@ -81,7 +85,7 @@ public sealed class XboxActivityProvider : IActivityProvider, IAchievementReader
 
         return new ActivityPollResult
         {
-            Entries = played.Take(MaxTitles).ToList(),
+            Entries = entries,
             Played = played,
             Titles = games.Where(game => game.LastPlayed >= historyStart).ToList(),
             AchievementTitles = titles.EnumerateArray().Select(ToAchievementTitle).OfType<AchievementTitle>().ToList(),

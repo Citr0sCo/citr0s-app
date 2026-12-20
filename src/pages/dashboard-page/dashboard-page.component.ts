@@ -23,6 +23,14 @@ export interface IConsoleLibrary {
     library: IPlatformLibrary;
 }
 
+/** One platform's part of the recent activity card. */
+export interface IActivityGroup {
+    platform: ActivityPlatform;
+    entries: IActivityEntry[];
+    /** How many recent games the platform reported; its own page lists them all. */
+    total: number;
+}
+
 export interface ILibraryStat {
     value: string;
     label: string;
@@ -65,6 +73,9 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
         psn: {name: 'PlayStation', icon: 'fab fa-playstation'},
         xbox: {name: 'Xbox', icon: 'fab fa-xbox'}
     };
+    /** Recent activity shows each platform's newest games, in the library cards' order. */
+    private readonly _activityPlatforms: ActivityPlatform[] = ['steam', 'psn', 'xbox'];
+    private readonly _gamesPerPlatform: number = 3;
     /** Steam's profile link and library card come from /api/steam, so only the consoles are listed here. */
     private readonly _consolePlatforms: ActivityPlatform[] = ['psn', 'xbox'];
     private readonly _numberFormat: Intl.NumberFormat = new Intl.NumberFormat('en-GB');
@@ -216,8 +227,24 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
         return this._numberFormat.format(value);
     }
 
+    /** Each platform with recent games, with its newest few; the feed is already newest first. */
+    public getActivityGroups(): IActivityGroup[] {
+        const entries = this.activityFeed?.entries ?? [];
+        return this._activityPlatforms
+            .map((platform) => {
+                const played = entries.filter((entry) => entry.platform === platform);
+                return {platform, entries: played.slice(0, this._gamesPerPlatform), total: played.length};
+            })
+            .filter((group) => group.total > 0);
+    }
+
+    public getActivityGameCount(): number {
+        return this.getActivityGroups().reduce((count, group) => count + group.entries.length, 0);
+    }
+
+    /** Null when the game was not played in the last two weeks, so the view shows when it was last played. */
     public getEntryRecentLabel(entry: IActivityEntry): string | null {
-        if (entry.recentMinutes === null)
+        if (!entry.recentMinutes)
             return null;
 
         return `${this.displayTimeFrom(entry.recentMinutes)} in the last two weeks`;

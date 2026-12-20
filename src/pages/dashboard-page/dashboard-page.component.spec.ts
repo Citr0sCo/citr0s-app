@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { provideRouter, RouterModule } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { DashboardPageComponent } from './dashboard-page.component';
 import { SteamApiService } from '../../services/steam-api/steam-api.service';
@@ -162,9 +163,10 @@ describe('DashboardPageComponent', () => {
         yearReviewSpy.getYears.and.returnValue(throwError(() => new Error('offline')));
 
         await TestBed.configureTestingModule({
-            imports: [HttpClientTestingModule],
+            imports: [HttpClientTestingModule, RouterModule],
             declarations: [DashboardPageComponent, YearSoFarCardComponent],
             providers: [
+                provideRouter([]),
                 { provide: SteamApiService, useValue: steamApiSpy },
                 { provide: UptimeKumaService, useValue: uptimeKumaSpy },
                 { provide: ActivityService, useValue: activitySpy },
@@ -290,25 +292,29 @@ describe('DashboardPageComponent', () => {
     });
 
     describe('Recent activity', () => {
-        const renderDashboard = (): HTMLElement => {
+        const renderDashboard = (feed: IActivityFeed = mockActivity): HTMLElement => {
             mockSteamApiService.getUserProfile.and.returnValue(of(mockProfile));
             mockSteamApiService.getUserProfileDecoration.and.returnValue(
                 of({ avatarBorder: 'https://example.com/border.png', profileBackground: 'https://example.com/bg.png' })
             );
-            mockActivityService.getActivity.and.returnValue(of(mockActivity));
+            mockActivityService.getActivity.and.returnValue(of(feed));
 
             component.ngOnInit();
             fixture.detectChanges();
             return fixture.nativeElement as HTMLElement;
         };
 
-        it('should render every platform in one list with a brand icon badge on each cover', () => {
-            const rows = Array.from(renderDashboard().querySelectorAll('.activity-list__row'));
+        it('should group recent games by platform, each with a link to its own page', () => {
+            const groups = Array.from(renderDashboard().querySelectorAll('.activity-group'));
 
-            expect(rows.length).toBe(3);
-            const iconClasses = (row: Element) => Array.from(row.querySelector('.platform-badge i')?.classList ?? []).sort().join(' ');
-            expect(rows.map(iconClasses)).toEqual(['fa-steam-symbol fab', 'fa-xbox fab', 'fa-playstation fab']);
-            expect(rows.map(row => row.querySelector('.platform-badge')?.getAttribute('aria-label'))).toEqual(['Steam', 'Xbox', 'PlayStation']);
+            expect(groups.map(group => group.querySelector('.activity-group__name')?.textContent?.trim())).toEqual(['Steam', 'PlayStation', 'Xbox']);
+            const iconClasses = (group: Element) => Array.from(group.querySelector('.activity-group__icon')?.classList ?? []).sort().join(' ');
+            expect(groups.map(iconClasses)).toEqual(['activity-group__icon fa-steam-symbol fab', 'activity-group__icon fa-playstation fab', 'activity-group__icon fa-xbox fab']);
+            expect(groups.map(group => group.querySelector('.activity-group__link')?.getAttribute('href'))).toEqual(['/activity/steam', '/activity/psn', '/activity/xbox']);
+            expect(groups.map(group => group.querySelectorAll('.activity-list__row').length)).toEqual([1, 1, 1]);
+            expect(groups[0].querySelector('.activity-group__link')?.textContent).toContain('Details');
+
+            const rows = Array.from(fixture.nativeElement.querySelectorAll('.activity-list__row')) as Element[];
             expect(rows[0].getAttribute('href')).toBe('https://store.steampowered.com/app/1');
             expect(rows[0].textContent).toContain('1h 0m in the last two weeks');
             expect(rows[0].textContent).toContain('1h 40m');
@@ -386,7 +392,7 @@ describe('DashboardPageComponent', () => {
         });
 
         it('should show last played instead of playtime when minutes are unknown', () => {
-            const xboxRow = renderDashboard().querySelectorAll('.activity-list__row')[1];
+            const xboxRow = renderDashboard().querySelectorAll('.activity-list__row')[2];
 
             expect(xboxRow.textContent).toContain('Last played Dec 18, 2026');
             expect(xboxRow.querySelector('.activity-list__total')).toBeNull();
@@ -395,8 +401,26 @@ describe('DashboardPageComponent', () => {
             expect(xboxRow.querySelector('.activity-list__cover-placeholder .fas.fa-gamepad')).not.toBeNull();
         });
 
+        it('should show each platform\'s newest three games and link to the rest', () => {
+            const steamGames: IActivityEntry[] = [1, 2, 3, 4, 5].map(index => ({ ...steamEntry, titleId: `s${index}`, title: `Steam ${index}` }));
+            const steamGroup = renderDashboard({ ...mockActivity, entries: [...steamGames, xboxEntry] }).querySelector('.activity-group--steam') as HTMLElement;
+
+            expect(Array.from(steamGroup.querySelectorAll('.activity-list__title')).map(title => title.textContent)).toEqual(['Steam 1', 'Steam 2', 'Steam 3']);
+            expect(steamGroup.querySelector('.activity-group__link')?.textContent).toContain('See all 5');
+            expect((fixture.nativeElement as HTMLElement).querySelector('.activity-group--psn')).toBeNull();
+            expect(component.getActivityGameCount()).toBe(4);
+            expect((fixture.nativeElement as HTMLElement).querySelector('.dashboard-card--activity .card-heading__count')?.textContent).toContain('4 games');
+        });
+
+        it('should show when a game was last played once it has no playtime in the last two weeks', () => {
+            const row = renderDashboard({ ...mockActivity, entries: [{ ...steamEntry, recentMinutes: 0 }] }).querySelector('.activity-list__row') as HTMLElement;
+
+            expect(row.textContent).toContain('Last played Dec 19, 2026');
+            expect(row.textContent).not.toContain('in the last two weeks');
+        });
+
         it('should label recent playtime as the last two weeks even when tracking is newer', () => {
-            const psnRow = renderDashboard().querySelectorAll('.activity-list__row')[2];
+            const psnRow = renderDashboard().querySelectorAll('.activity-list__row')[1];
 
             expect(psnRow.textContent).toContain('2h 0m in the last two weeks');
             expect(renderDashboard().textContent).not.toContain('since tracking began');

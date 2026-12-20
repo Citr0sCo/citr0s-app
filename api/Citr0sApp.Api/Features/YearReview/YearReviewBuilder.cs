@@ -125,9 +125,9 @@ public static class YearReviewBuilder
         // Trophy sets have their own IDs (NPWR...), not the game's (PPSA...): match them to a played game by name.
         foreach (var unlock in unlocks)
         {
-            var name = MatchName(unlock.TitleName);
+            var name = TitleNames.ForMatching(unlock.TitleName);
             var game = games.GetValueOrDefault((unlock.Platform, unlock.TitleId))
-                ?? games.Values.FirstOrDefault(game => game.Platform == unlock.Platform && name.Length > 0 && MatchName(game.Title) == name)
+                ?? games.Values.FirstOrDefault(game => game.Platform == unlock.Platform && name.Length > 0 && TitleNames.ForMatching(game.Title) == name)
                 ?? Game(unlock.Platform, unlock.TitleId, unlock.TitleName);
             game.Unlocks++;
         }
@@ -195,7 +195,7 @@ public static class YearReviewBuilder
         // A game can have several trophy sets (PS4 and PS5): the one played most stands for it.
         var setsByName = sets
             .Where(set => !string.IsNullOrEmpty(set.TitleName))
-            .GroupBy(set => (set.Platform, Name: MatchName(set.TitleName!)))
+            .GroupBy(set => (set.Platform, Name: TitleNames.ForMatching(set.TitleName!)))
             .Where(group => group.Key.Name.Length > 0)
             .ToDictionary(group => group.Key, group => group.OrderByDescending(set => set.UnlockedCount).First());
 
@@ -203,7 +203,7 @@ public static class YearReviewBuilder
         foreach (var game in games)
         {
             var set = setsById.GetValueOrDefault((game.Platform, game.TitleId))
-                ?? setsByName.GetValueOrDefault((game.Platform, MatchName(game.Title)));
+                ?? setsByName.GetValueOrDefault((game.Platform, TitleNames.ForMatching(game.Title)));
             titles.TryGetValue((game.Platform, game.TitleId), out var title);
             var hasPlaytime = title?.CommunityAverageMinutes is > 0
                 && community.LifetimeMinutes.TryGetValue((game.Platform, game.TitleId), out var lifetime) && lifetime > 0;
@@ -435,10 +435,6 @@ public static class YearReviewBuilder
             Gamerscore = unlocks.Where(item => item.Unlock.Platform == ActivityPlatform.Xbox).Sum(item => item.Unlock.Gamerscore ?? 0)
         };
     }
-
-    /// <summary>Letters and digits only, lower case: "Grand Theft Auto® VI" and "grand theft auto VI" match.</summary>
-    private static string MatchName(string title) =>
-        new(title.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
 
     private static int Round(double minutes) => (int)Math.Round(minutes, MidpointRounding.AwayFromZero);
 }

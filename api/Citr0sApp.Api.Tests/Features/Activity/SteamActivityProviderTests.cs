@@ -141,11 +141,15 @@ public sealed class SteamActivityProviderTests
         var handler = new StubHandler(HttpStatusCode.OK, body);
         var provider = new SteamActivityProvider(new StubHttpClientFactory(new HttpClient(handler)));
 
-        var entries = (await provider.Poll(CancellationToken.None)).Entries;
+        var result = await provider.Poll(CancellationToken.None);
+        var entries = result.Entries;
 
         Assert.That(provider.IsConfigured, Is.True);
         Assert.That(handler.RequestedUrl, Does.Contain($"steamid={SteamActivityProvider.DefaultSteamId}"));
-        Assert.That(entries.Select(entry => entry.Title), Is.EqualTo(new[] { "Dirt Town", "Older" }));
+        // "Not recent" has no playtime in the last two weeks: in the feed, but not in the playtime history.
+        Assert.That(entries.Select(entry => entry.Title), Is.EqualTo(new[] { "Dirt Town", "Older", "Not recent" }));
+        Assert.That(result.Played.Select(entry => entry.Title), Is.EqualTo(new[] { "Dirt Town", "Older" }));
+        Assert.That(entries[2].RecentMinutes, Is.EqualTo(0));
 
         var dirtTown = entries[0];
         Assert.That(dirtTown.Platform, Is.EqualTo(ActivityPlatform.Steam));

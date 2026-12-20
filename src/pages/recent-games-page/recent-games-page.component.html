@@ -1,0 +1,213 @@
+<main [class]="'recent-games recent-games--' + (platform ?? 'unknown')">
+    <header class="recent-games__hero">
+        @if (getHeroArt().length > 0) {
+            <div class="recent-games__hero-art" aria-hidden="true">
+                @for (artUrl of getHeroArt(); track artUrl) {
+                    <img class="recent-games__hero-art-image" [src]="artUrl" alt="" (error)="$any($event.target).hidden = true">
+                }
+            </div>
+        }
+        <div class="recent-games__hero-copy">
+            <a class="recent-games__back-link" routerLink="/welcome"><i class="fas fa-arrow-left" aria-hidden="true"></i> Dashboard</a>
+            @if (platform) {
+                <span class="recent-games__eyebrow"><i [class]="getPlatformIcon(platform)" aria-hidden="true"></i> {{ getPlatformName(platform) }}</span>
+                <h1 class="recent-games__title">Recently played</h1>
+                <p class="recent-games__note">
+                    @if (recentGames?.games?.length) {
+                        Your last {{ recentGames!.games.length }} {{ getPlatformName(platform) }} games, with your {{ getUnlockNoun() }} against the average player's.
+                    }
+                    @if (recentGames?.status; as status) {
+                        @if (status.isStale) {
+                            <span class="recent-games__stale">{{ getPlatformName(platform) }} couldn't be reached on the last check, so this may be out of date.</span>
+                        } @else if (status.lastUpdatedAt) {
+                            Updated {{ status.lastUpdatedAt | date : 'MMM d, HH:mm' }}.
+                        }
+                    }
+                </p>
+            } @else {
+                <h1 class="recent-games__title">Recently played</h1>
+            }
+        </div>
+        <div class="recent-games__hero-side">
+            <nav class="platform-tabs" aria-label="Platforms">
+                @for (option of platforms; track option) {
+                    <a class="platform-tabs__tab" [class.platform-tabs__tab--active]="option === platform" [routerLink]="['/activity', option]" [attr.aria-current]="option === platform ? 'page' : null">
+                        <i [class]="getPlatformIcon(option)" aria-hidden="true"></i> {{ getPlatformName(option) }}
+                    </a>
+                }
+            </nav>
+            @if (getRecentMinutes(); as minutes) {
+                <div class="hero-figure">
+                    <strong class="hero-figure__value">{{ formatMinutes(minutes) }}</strong>
+                    <span class="hero-figure__caption">played in the last two weeks</span>
+                </div>
+            }
+        </div>
+    </header>
+
+    @if (isLoading) {
+        <p class="recent-games__message"><span class="recent-games__pulse"></span> Loading recent games…</p>
+    } @else if (hasError || !recentGames) {
+        <p class="recent-games__message">{{ platform ? 'Recent ' + getPlatformName(platform) + ' games couldn\'t be loaded. Try again in a moment.' : 'There is no such platform.' }}</p>
+    } @else if (recentGames.games.length === 0) {
+        <p class="recent-games__message">No recent {{ getPlatformName(recentGames.platform) }} games yet.</p>
+    } @else {
+        @if (getCommunitySummary(); as summary) {
+            @if (summary.completionCompared > 0 || summary.playtimeCompared > 0) {
+                <section class="stat-grid" aria-label="Compared with other players">
+                    @if (summary.completionCompared > 0) {
+                        <div class="stat-tile">
+                            <small class="stat-tile__label">Beat the average completion</small>
+                            <strong class="stat-tile__value">{{ summary.completionAboveAverage }} of {{ summary.completionCompared }}</strong>
+                            <span class="stat-tile__detail">games where you've unlocked more than the average player</span>
+                        </div>
+                    }
+                    @if (summary.playtimeCompared > 0) {
+                        <div class="stat-tile">
+                            <small class="stat-tile__label">Played longer than average</small>
+                            <strong class="stat-tile__value">{{ summary.playtimeAboveAverage }} of {{ summary.playtimeCompared }}</strong>
+                            <span class="stat-tile__detail">games, against the average owner's lifetime playtime</span>
+                        </div>
+                    }
+                </section>
+            }
+        }
+
+        <div class="compare-legend" aria-hidden="true">
+            <span class="compare-legend__key compare-legend__key--you">You</span>
+            <span class="compare-legend__key compare-legend__key--average">Average player</span>
+        </div>
+
+        <ol class="game-list">
+            @for (game of recentGames.games; track getGameKey(game)) {
+                <li class="game-card">
+                    <div class="game-card__header">
+                        <span class="game-card__cover">
+                            @if (hasCover(game)) {
+                                <img class="game-card__cover-image" [src]="game.imageUrls[0]" [alt]="game.title + ' cover'" loading="lazy" (error)="onCoverError($event, game)">
+                            } @else {
+                                <span class="game-card__cover-placeholder" role="img" [attr.aria-label]="game.title + ' cover unavailable'"><i class="fas fa-gamepad" aria-hidden="true"></i></span>
+                            }
+                        </span>
+                        <div class="game-card__heading">
+                            <h2 class="game-card__title">
+                                @if (game.storeUrl) {
+                                    <a class="game-card__store-link" [href]="game.storeUrl" target="_blank" rel="noopener noreferrer">{{ game.title }}</a>
+                                } @else {
+                                    {{ game.title }}
+                                }
+                            </h2>
+                            @if (getGameDetail(game); as detail) {
+                                <small class="game-card__genres">{{ detail }}</small>
+                            }
+                        </div>
+                        <dl class="game-card__facts">
+                            @if (game.lastPlayed) {
+                                <div class="game-card__fact">
+                                    <dt class="game-card__fact-label">Last played</dt>
+                                    <dd class="game-card__fact-value">{{ game.lastPlayed | date : 'MMM d, y' }}</dd>
+                                </div>
+                            }
+                            @if (game.recentMinutes) {
+                                <div class="game-card__fact">
+                                    <dt class="game-card__fact-label">Two weeks</dt>
+                                    <dd class="game-card__fact-value">{{ formatMinutes(game.recentMinutes) }}{{ game.recentIsPartial ? '+' : '' }}</dd>
+                                </div>
+                            }
+                            @if (game.lifetimeMinutes !== null) {
+                                <div class="game-card__fact">
+                                    <dt class="game-card__fact-label">Lifetime</dt>
+                                    <dd class="game-card__fact-value">{{ formatMinutes(game.lifetimeMinutes) }}</dd>
+                                </div>
+                            }
+                        </dl>
+                    </div>
+
+                    <div class="game-card__body">
+                        <div class="game-card__charts">
+                            @if (game.achievements; as achievements) {
+                                <div class="comparison" role="img" [attr.aria-label]="hasCompletionComparison(game) ? getCompletionSummary(game) : 'Completion: ' + formatPercent(achievements.completion)">
+                                    <span class="comparison__heading">
+                                        <small class="comparison__label">Completion</small>
+                                        @if (hasCompletionComparison(game)) {
+                                            <small class="comparison__verdict">{{ getCompletionVerdict(game) }}</small>
+                                        }
+                                    </span>
+                                    <span class="comparison__row">
+                                        <span class="comparison__track"><span class="comparison__bar comparison__bar--you" [style.width.%]="achievements.completion"></span></span>
+                                        <span class="comparison__value">{{ formatPercent(achievements.completion) }}</span>
+                                    </span>
+                                    @if (achievements.averageCompletion !== null) {
+                                        <span class="comparison__row">
+                                            <span class="comparison__track"><span class="comparison__bar comparison__bar--average" [style.width.%]="achievements.averageCompletion"></span></span>
+                                            <span class="comparison__value">{{ formatPercent(achievements.averageCompletion) }}</span>
+                                        </span>
+                                    }
+                                    <small class="comparison__detail">{{ formatNumber(achievements.unlocked) }} of {{ formatNumber(achievements.total) }} {{ getUnlockNoun() }} unlocked</small>
+                                </div>
+                            } @else {
+                                <p class="game-card__empty">No {{ getUnlockNoun() }} read for this game yet.</p>
+                            }
+                            @if (hasPlaytimeComparison(game) && game.community; as community) {
+                                <div class="comparison" role="img" [attr.aria-label]="getPlaytimeSummary(game)">
+                                    <span class="comparison__heading">
+                                        <small class="comparison__label">Lifetime playtime</small>
+                                        <small class="comparison__verdict">{{ getPlaytimeVerdict(game) }}</small>
+                                    </span>
+                                    <span class="comparison__row">
+                                        <span class="comparison__track"><span class="comparison__bar comparison__bar--you" [style.width.%]="getPlaytimeWidth(game, game.lifetimeMinutes ?? 0)"></span></span>
+                                        <span class="comparison__value">{{ formatMinutes(game.lifetimeMinutes ?? 0) }}</span>
+                                    </span>
+                                    <span class="comparison__row">
+                                        <span class="comparison__track"><span class="comparison__bar comparison__bar--average" [style.width.%]="getPlaytimeWidth(game, community.averageMinutes)"></span></span>
+                                        <span class="comparison__value">{{ formatMinutes(community.averageMinutes) }}</span>
+                                    </span>
+                                    @if (community.medianMinutes !== null) {
+                                        <small class="comparison__detail">Half of owners play under {{ formatMinutes(community.medianMinutes) }}</small>
+                                    }
+                                </div>
+                            }
+                        </div>
+
+                        @if (game.achievements; as achievements) {
+                            @if (achievements.latestUnlocks.length > 0) {
+                                <div class="unlock-list">
+                                    <h3 class="unlock-list__title">Latest {{ getUnlockNoun() }}</h3>
+                                    <ul class="unlock-list__items">
+                                        @for (unlock of achievements.latestUnlocks; track $index) {
+                                            <li class="unlock-list__item" [class.unlock-list__item--rare]="isRare(unlock)">
+                                                @if (unlock.iconUrl) {
+                                                    <img class="unlock-list__icon" [src]="unlock.iconUrl" alt="" loading="lazy">
+                                                } @else {
+                                                    <span class="unlock-list__icon unlock-list__icon--placeholder"><i class="fas fa-trophy" aria-hidden="true"></i></span>
+                                                }
+                                                <span class="unlock-list__text">
+                                                    <strong class="unlock-list__name">{{ unlock.name ?? 'Hidden' }}</strong>
+                                                    <small class="unlock-list__detail">{{ unlock.unlockedAt | date : 'MMM d, y' }}{{ getUnlockDetail(unlock) ? ' · ' + getUnlockDetail(unlock) : '' }}</small>
+                                                </span>
+                                            </li>
+                                        }
+                                    </ul>
+                                    @if (getRarestUnlock(game); as rarest) {
+                                        <p class="unlock-list__rarest">
+                                            <i class="fas fa-gem" aria-hidden="true"></i>
+                                            Rarest: <strong>{{ rarest.name ?? 'Hidden' }}</strong>, {{ formatRarity(rarest.rarityPercent ?? 0) }} of players
+                                        </p>
+                                    }
+                                </div>
+                            }
+                        }
+                    </div>
+                </li>
+            }
+        </ol>
+
+        <p class="recent-games__footnote">
+            Average completion comes from each platform's global unlock rates.
+            @if (recentGames.platform === 'steam') {
+                Average playtime is SteamSpy's estimate for all owners.
+            }
+            Only {{ getUnlockNoun() }} since 1 January last year are listed.
+        </p>
+    }
+</main>

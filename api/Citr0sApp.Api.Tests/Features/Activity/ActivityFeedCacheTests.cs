@@ -74,6 +74,21 @@ public sealed class ActivityFeedCacheTests
         Assert.That(status.LastUpdatedAt, Is.EqualTo(Now.AddMinutes(10)));
     }
 
+    [Test]
+    public void ServesOnePlatformMostRecentlyPlayedFirst()
+    {
+        var cache = new ActivityFeedCache();
+        cache.Update(ActivityPlatform.Steam, Result(Entry(ActivityPlatform.Steam, "a", null), Entry(ActivityPlatform.Steam, "b", Now)), Now);
+        cache.Update(ActivityPlatform.Xbox, Result(Entry(ActivityPlatform.Xbox, "c", Now)), Now);
+
+        var (entries, status) = cache.GetPlatform(ActivityPlatform.Steam)!.Value;
+
+        Assert.That(entries.Select(entry => entry.TitleId), Is.EqualTo(new[] { "b", "a" }));
+        Assert.That(status.Platform, Is.EqualTo(ActivityPlatform.Steam));
+        Assert.That(status.LastUpdatedAt, Is.EqualTo(Now));
+        Assert.That(cache.GetPlatform(ActivityPlatform.Psn), Is.Null);
+    }
+
     private static ActivityPollResult Result(params ActivityEntry[] entries) => new() { Entries = entries.ToList() };
 
     private static ActivityEntry Entry(string platform, string titleId, DateTime? lastPlayed) => new()

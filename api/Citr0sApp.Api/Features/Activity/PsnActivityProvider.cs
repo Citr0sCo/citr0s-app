@@ -71,14 +71,16 @@ public sealed class PsnActivityProvider : IActivityProvider, IAchievementReader
         }
 
         var historyStart = AchievementSync.HistoryStart(_timeProvider.GetUtcNow().UtcDateTime);
-        var played = games
-            .Where(game => game.LastPlayed >= since)
+        var newest = games
+            .Where(game => game.LastPlayed.HasValue)
             .OrderByDescending(game => game.LastPlayed)
             .ToList();
+        var played = newest.Where(game => game.LastPlayed >= since).ToList();
 
         return new ActivityPollResult
         {
-            Entries = played.Take(MaxTitles).ToList(),
+            // The newest games however long ago they were played; playtime history only needs the last two weeks'.
+            Entries = newest.Take(MaxTitles).ToList(),
             Played = played,
             Titles = games.Where(game => game.LastPlayed >= historyStart).ToList(),
             AchievementTitles = await ReadTrophyTitles(client, cancellationToken).ConfigureAwait(false),

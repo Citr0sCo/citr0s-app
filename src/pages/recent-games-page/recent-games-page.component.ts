@@ -1,0 +1,227 @@
+import {ChangeDetectionStrategy, Component, inject, OnDestroy, OnInit} from '@angular/core';
+import {ActivatedRoute} from "@angular/router";
+import {catchError, map, of, Subject, switchMap, takeUntil} from 'rxjs';
+import {ActivityService} from "../../services/activity/activity.service";
+import {
+    ActivityPlatform,
+    IRecentGame,
+    IRecentGames,
+    IRecentUnlock
+} from "../../services/activity/types/activity-feed.type";
+
+const PLATFORMS: Record<ActivityPlatform, { name: string, icon: string, unlockNoun: string }> = {
+    steam: {name: 'Steam', icon: 'fab fa-steam-symbol', unlockNoun: 'achievements'},
+    psn: {name: 'PlayStation', icon: 'fab fa-playstation', unlockNoun: 'trophies'},
+    xbox: {name: 'Xbox', icon: 'fab fa-xbox', unlockNoun: 'achievements'}
+};
+const PLATFORM_ORDER: ActivityPlatform[] = ['steam', 'psn', 'xbox'];
+const HERO_ART = 3;
+
+export interface ICommunitySummary {
+    completionCompared: number;
+    completionAboveAverage: number;
+    playtimeCompared: number;
+    playtimeAboveAverage: number;
+}
+
+@Component({
+    selector: 'recent-games-page',
+    templateUrl: './recent-games-page.component.html',
+    styleUrls: ['./recent-games-page.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
+})
+export class RecentGamesPageComponent implements OnInit, OnDestroy {
+
+    public readonly platforms: ActivityPlatform[] = PLATFORM_ORDER;
+    public platform: ActivityPlatform | null = null;
+    public recentGames: IRecentGames | null = null;
+    public isLoading: boolean = true;
+    public hasError: boolean = false;
+
+    private readonly _failedCovers: Set<string> = new Set();
+    private readonly _numberFormat: Intl.NumberFormat = new Intl.NumberFormat('en-GB');
+    private readonly _destroy: Subject<void> = new Subject();
+    private readonly _service: ActivityService = inject(ActivityService);
+    private readonly _route: ActivatedRoute = inject(ActivatedRoute);
+
+    public ngOnInit(): void {
+        this._route.paramMap
+            .pipe(
+                map((params) => params.get('platform')),
+                switchMap((requested) => {
+                    const platform = PLATFORM_ORDER.find((known) => known === requested) ?? null;
+                    this.platform = platform;
+                    this.recentGames = null;
+                    this.hasError = platform === null;
+                    this.isLoading = platform !== null;
+                    if (platform === null)
+                        return of(null);
+
+                    return this._service.getRecentGames(platform).pipe(catchError(() => {
+                        this.hasError = true;
+                        return of(null);
+                    }));
+                }),
+                takeUntil(this._destroy)
+            )
+            .subscribe((recentGames) => {
+                this.recentGames = recentGames;
+                this.isLoading = false;
+            });
+    }
+
+    public ngOnDestroy(): void {
+        this._destroy.next();
+        this._destroy.complete();
+    }
+
+    public getPlatformName(platform: ActivityPlatform): string {
+        return PLATFORMS[platform]?.name ?? platform;
+    }
+
+    public getPlatformIcon(platform: ActivityPlatform): string {
+        return PLATFORMS[platform]?.icon ?? 'fas fa-gamepad';
+    }
+
+    /** "trophies" on PlayStation, "achievements" elsewhere. */
+    public getUnlockNoun(): string {
+        return this.platform ? PLATFORMS[this.platform].unlockNoun : 'achievements';
+    }
+
+    public getHeroArt(): string[] {
+        return (this.recentGames?.games ?? [])
+            .map((game) => game.artUrl)
+            .filter((artUrl): artUrl is string => !!artUrl)
+            .slice(0, HERO_ART);
+    }
+
+    /** Minutes across the games in the last two weeks, or null when the platform reports none. */
+    public getRecentMinutes(): number | null {
+        const reported = (this.recentGames?.games ?? []).filter((game) => game.recentMinutes !== null);
+        return reported.length > 0 ? reported.reduce((total, game) => total + (game.recentMinutes ?? 0), 0) : null;
+    }
+
+    public getCommunitySummary(): ICommunitySummary {
+        const games = this.recentGames?.games ?? [];
+        const completion = games.filter((game) => this.hasCompletionComparison(game));
+        const playtime = games.filter((game) => this.hasPlaytimeComparison(game));
+        return {
+            completionCompared: completion.length,
+            completionAboveAverage: completion.filter((game) => game.achievements!.completion > game.achievements!.averageCompletion!).length,
+            playtimeCompared: playtime.length,
+            playtimeAboveAverage: playtime.filter((game) => game.lifetimeMinutes! > game.community!.averageMinutes).length
+        };
+    }
+
+    public hasCompletionComparison(game: IRecentGame): boolean {
+        return game.achievements !== null && game.achievements.averageCompletion !== null;
+    }
+
+    public hasPlaytimeComparison(game: IRecentGame): boolean {
+        return game.community !== null && game.lifetimeMinutes !== null && game.lifetimeMinutes > 0;
+    }
+
+    /** How the game's completion compares, in words, for the comparison's label. */
+    public getCompletionVerdict(game: IRecentGame): string {
+        const achievements = game.achievements!;
+        const difference = achievements.completion - (achievements.averageCompletion ?? 0);
+        if (Math.abs(difference) < 1)
+            return 'About average';
+        return `${this.formatPercent(Math.abs(difference))} ${difference > 0 ? 'above' : 'below'} average`;
+    }
+
+    /** How the game's lifetime playtime compares with the average owner's, in words. */
+    public getPlaytimeVerdict(game: IRecentGame): string {
+        const ratio = (game.lifetimeMinutes ?? 0) / game.community!.averageMinutes;
+        if (ratio >= 0.9 && ratio <= 1.1)
+            return 'About average';
+        return ratio > 1 ? `${this.formatRatio(ratio)} the average` : `${this.formatPercent(ratio * 100)} of the average`;
+    }
+
+    public getCompletionSummary(game: IRecentGame): string {
+        return `Completion: you ${this.formatPercent(game.achievements?.completion ?? 0)}, the average player ${this.formatPercent(game.achievements?.averageCompletion ?? 0)}`;
+    }
+
+    public getPlaytimeSummary(game: IRecentGame): string {
+        return `Lifetime playtime: you ${this.formatMinutes(game.lifetimeMinutes ?? 0)}, the average owner ${this.formatMinutes(game.community?.averageMinutes ?? 0)}`;
+    }
+
+    /** Bar width as a share of the longer of the two playtimes, so both bars use the same scale. */
+    public getPlaytimeWidth(game: IRecentGame, minutes: number): number {
+        const longest = Math.max(game.lifetimeMinutes ?? 0, game.community?.averageMinutes ?? 0);
+        return longest > 0 ? minutes / longest * 100 : 0;
+    }
+
+    public getGameDetail(game: IRecentGame): string {
+        return game.genres.slice(0, 3).join(' · ');
+    }
+
+    public getUnlockDetail(unlock: IRecentUnlock): string {
+        const parts: string[] = [];
+        if (unlock.trophyType)
+            parts.push(unlock.trophyType.charAt(0).toUpperCase() + unlock.trophyType.slice(1));
+        if (unlock.gamerscore)
+            parts.push(`${unlock.gamerscore}G`);
+        if (unlock.rarityPercent !== null)
+            parts.push(`${this.formatRarity(unlock.rarityPercent)} of players`);
+        return parts.join(' · ');
+    }
+
+    /** The rarest unlock is shown on its own unless it is already among the latest. */
+    public getRarestUnlock(game: IRecentGame): IRecentUnlock | null {
+        const rarest = game.achievements?.rarestUnlock ?? null;
+        if (!rarest)
+            return null;
+        const isLatest = game.achievements!.latestUnlocks.some((unlock) =>
+            unlock.name === rarest.name && unlock.unlockedAt.getTime() === rarest.unlockedAt.getTime());
+        return isLatest ? null : rarest;
+    }
+
+    public isRare(unlock: IRecentUnlock): boolean {
+        return unlock.rarityPercent !== null && unlock.rarityPercent < 10;
+    }
+
+    public getGameKey(game: IRecentGame): string {
+        return `${game.platform}:${game.titleId}`;
+    }
+
+    public hasCover(game: IRecentGame): boolean {
+        return game.imageUrls.length > 0 && !this._failedCovers.has(this.getGameKey(game));
+    }
+
+    /** Walks the game's remaining cover candidates; once all have failed, the view shows the gamepad icon. */
+    public onCoverError(event: Event, game: IRecentGame): void {
+        const image = event.target as HTMLImageElement;
+        const attempt = Number(image.dataset['fallback'] ?? 0) + 1;
+        image.dataset['fallback'] = String(attempt);
+
+        if (attempt < game.imageUrls.length)
+            image.src = game.imageUrls[attempt];
+        else
+            this._failedCovers.add(this.getGameKey(game));
+    }
+
+    public formatMinutes(minutes: number): string {
+        if (minutes < 60)
+            return `${Math.round(minutes)}m`;
+        const hours = minutes / 60;
+        return hours < 10 ? `${Math.round(hours * 10) / 10}h` : `${this.formatNumber(Math.round(hours))}h`;
+    }
+
+    public formatNumber(value: number): string {
+        return this._numberFormat.format(value);
+    }
+
+    public formatPercent(percent: number): string {
+        return percent < 10 && percent > 0 ? `${Math.round(percent * 10) / 10}%` : `${Math.round(percent)}%`;
+    }
+
+    public formatRarity(percent: number): string {
+        return percent < 1 ? `${Math.round(percent * 100) / 100}%` : `${Math.round(percent * 10) / 10}%`;
+    }
+
+    private formatRatio(ratio: number): string {
+        return ratio < 10 ? `${Math.round(ratio * 10) / 10}×` : `${Math.round(ratio)}×`;
+    }
+}

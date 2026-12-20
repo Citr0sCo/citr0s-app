@@ -83,11 +83,14 @@ public sealed class PsnActivityProviderTests
     }
 
     [Test]
-    public async Task ReturnsGamesPlayedInTheLastTwoWeeksWithLifetimeMinutes()
+    public async Task ReturnsTheNewestGamesWithLifetimeMinutes()
     {
-        var entries = (await CreateProvider().Poll(CancellationToken.None)).Entries;
+        var result = await CreateProvider().Poll(CancellationToken.None);
+        var entries = result.Entries;
 
-        Assert.That(entries.Select(entry => entry.Title), Is.EqualTo(new[] { "Grand Theft Auto VI", "ARC Raiders" }));
+        // Crimson Desert is older than two weeks: in the feed, but not in the playtime history.
+        Assert.That(entries.Select(entry => entry.Title), Is.EqualTo(new[] { "Grand Theft Auto VI", "ARC Raiders", "Crimson Desert Enhanced" }));
+        Assert.That(result.Played.Select(entry => entry.Title), Is.EqualTo(new[] { "Grand Theft Auto VI", "ARC Raiders" }));
 
         var gta = entries[0];
         Assert.That(gta.Platform, Is.EqualTo(ActivityPlatform.Psn));
@@ -125,7 +128,7 @@ public sealed class PsnActivityProviderTests
 
         var entries = (await CreateProvider().Poll(CancellationToken.None)).Entries;
 
-        Assert.That(entries, Has.Count.EqualTo(2));
+        Assert.That(entries, Has.Count.EqualTo(3));
         Assert.That(calls, Is.EqualTo(2));
         Assert.That(_psn.TokenGrantTypes, Is.EqualTo(new[] { "grant_type=authorization_code", "grant_type=refresh_token" }));
     }
@@ -237,7 +240,8 @@ public sealed class PsnActivityProviderTests
         Assert.That(pages[1], Does.Contain("limit=200&offset=200"));
         Assert.That(result.Library!.PlayedCount, Is.EqualTo(2));
         Assert.That(result.Library.TotalPlaytimeMinutes, Is.EqualTo(180));
-        Assert.That(result.Entries.Select(entry => entry.TitleId), Is.EqualTo(new[] { "A" }));
+        Assert.That(result.Entries.Select(entry => entry.TitleId), Is.EqualTo(new[] { "A", "B" }));
+        Assert.That(result.Played.Select(entry => entry.TitleId), Is.EqualTo(new[] { "A" }));
     }
 
     [Test]
@@ -247,7 +251,7 @@ public sealed class PsnActivityProviderTests
 
         var result = await CreateProvider().Poll(CancellationToken.None);
 
-        Assert.That(result.Entries, Has.Count.EqualTo(2));
+        Assert.That(result.Entries, Has.Count.EqualTo(3));
         Assert.That(result.Library!.Trophies, Is.Null);
         Assert.That(result.Profile, Is.Null);
     }
@@ -283,7 +287,7 @@ public sealed class PsnActivityProviderTests
 
         var result = await CreateProvider().Poll(CancellationToken.None);
 
-        Assert.That(result.Entries, Has.Count.EqualTo(2));
+        Assert.That(result.Entries, Has.Count.EqualTo(3));
         Assert.That(result.AchievementTitles, Is.Empty);
     }
 
