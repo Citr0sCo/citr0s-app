@@ -21,6 +21,7 @@ public class DatabaseContext : DbContext
     public DbSet<AchievementSyncRecord> AchievementSyncs => Set<AchievementSyncRecord>();
     public DbSet<YearReviewRecord> YearReviews => Set<YearReviewRecord>();
     public DbSet<TitlePlayYearRecord> TitlePlayYears => Set<TitlePlayYearRecord>();
+    public DbSet<PlatformProfileRecord> PlatformProfiles => Set<PlatformProfileRecord>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -108,6 +109,15 @@ public class DatabaseContext : DbContext
             entity.Property(row => row.Platform).HasMaxLength(16);
             entity.Property(row => row.TitleId).HasMaxLength(64);
             entity.HasIndex(row => row.Year);
+        });
+
+        modelBuilder.Entity<PlatformProfileRecord>(entity =>
+        {
+            entity.ToTable("platform_profiles");
+            entity.HasKey(profile => profile.Platform);
+            entity.Property(profile => profile.Platform).HasMaxLength(16);
+            entity.Property(profile => profile.Name).IsRequired();
+            entity.Property(profile => profile.Url).IsRequired();
         });
     }
 }

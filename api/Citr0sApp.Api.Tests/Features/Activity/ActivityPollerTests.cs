@@ -126,6 +126,67 @@ public sealed class ActivityPollerTests
     }
 
     [Test]
+    public async Task RestoresTheLastKnownProfileAndGamerscoreAfterARestart()
+    {
+        var provider = new FakeProvider(ActivityPlatform.Xbox, () => new List<ActivityEntry> { Entry(ActivityPlatform.Xbox, "1", 60, null) })
+        {
+            Profile = () => new PlatformProfile { Name = "Citr0s", Url = "https://www.xbox.com/en-US/play/user/Citr0s", AvatarUrl = "https://example.com/pic.png", Status = PresenceStatus.Online },
+            Library = () => new PlatformLibrary { PlayedCount = 10, Gamerscore = 45120 }
+        };
+        await CreatePoller(new ActivityFeedCache(), provider).PollOnce(CancellationToken.None);
+
+        // A new cache is a restart; Xbox Live now throttles the account lookup.
+        provider.Profile = () => null;
+        provider.Library = () => new PlatformLibrary { PlayedCount = 11, Gamerscore = null };
+        var cache = new ActivityFeedCache();
+        await CreatePoller(cache, provider).PollOnce(CancellationToken.None);
+
+        var status = cache.GetFeed().Platforms.Single();
+        Assert.That(status.Profile!.Name, Is.EqualTo("Citr0s"));
+        Assert.That(status.Profile.Url, Is.EqualTo("https://www.xbox.com/en-US/play/user/Citr0s"));
+        Assert.That(status.Profile.AvatarUrl, Is.EqualTo("https://example.com/pic.png"));
+        Assert.That(status.Profile.Status, Is.Null);
+        Assert.That(status.Profile.LastOnline, Is.EqualTo(new DateTime(2026, 12, 19, 21, 0, 0, DateTimeKind.Utc)));
+        Assert.That(status.Library!.PlayedCount, Is.EqualTo(11));
+        Assert.That(status.Library.Gamerscore, Is.EqualTo(45120));
+    }
+
+    [Test]
+    public async Task KeepsTheSavedProfileCurrent()
+    {
+        var name = "Citr0s";
+        var gamerscore = (int?)100;
+        var provider = new FakeProvider(ActivityPlatform.Xbox, () => new List<ActivityEntry>())
+        {
+            Profile = () => new PlatformProfile { Name = name, Url = "https://example.com/" + name },
+            Library = () => new PlatformLibrary { Gamerscore = gamerscore }
+        };
+        var poller = CreatePoller(new ActivityFeedCache(), provider);
+
+        await poller.PollOnce(CancellationToken.None);
+        name = "Citr0s2";
+        gamerscore = null;
+        await poller.PollOnce(CancellationToken.None);
+
+        var saved = Query(context => context.PlatformProfiles.Single());
+        Assert.That(saved.Name, Is.EqualTo("Citr0s2"));
+        Assert.That(saved.Url, Is.EqualTo("https://example.com/Citr0s2"));
+        Assert.That(saved.Gamerscore, Is.EqualTo(100));
+    }
+
+    [Test]
+    public async Task LeavesTheProfileEmptyWhenNoneWasEverRead()
+    {
+        var provider = new FakeProvider(ActivityPlatform.Psn, () => new List<ActivityEntry> { Entry(ActivityPlatform.Psn, "1", 60, null) });
+        var cache = new ActivityFeedCache();
+
+        await CreatePoller(cache, provider).PollOnce(CancellationToken.None);
+
+        Assert.That(cache.GetFeed().Platforms.Single().Profile, Is.Null);
+        Assert.That(Query(context => context.PlatformProfiles.Count()), Is.EqualTo(0));
+    }
+
+    [Test]
     public async Task RecordsHourlyPlaytimeFromTheMinutesGainedBetweenPolls()
     {
         var lifetime = 600;
@@ -412,6 +473,8 @@ public sealed class ActivityPollerTests
         public Func<List<ActivityEntry>> Next { get; set; } = next;
         public Func<List<ActivityEntry>>? Played { get; init; }
         public Func<List<ActivityEntry>>? Titles { get; init; }
+        public Func<PlatformProfile?>? Profile { get; set; }
+        public Func<PlatformLibrary?>? Library { get; set; }
         public bool Configured { get; init; } = true;
         public string Platform => platform;
         public bool IsConfigured => Configured;
@@ -421,7 +484,9 @@ public sealed class ActivityPollerTests
             {
                 Entries = Next(),
                 Played = Played?.Invoke() ?? new List<ActivityEntry>(),
-                Titles = Titles?.Invoke() ?? new List<ActivityEntry>()
+                Titles = Titles?.Invoke() ?? new List<ActivityEntry>(),
+                Profile = Profile?.Invoke(),
+                Library = Library?.Invoke()
             });
     }
 
