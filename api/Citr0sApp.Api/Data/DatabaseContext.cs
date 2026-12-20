@@ -15,6 +15,8 @@ public class DatabaseContext : DbContext
     }
 
     public DbSet<PlaytimeSnapshotRecord> PlaytimeSnapshots => Set<PlaytimeSnapshotRecord>();
+    public DbSet<PlaytimeHourRecord> PlaytimeHours => Set<PlaytimeHourRecord>();
+    public DbSet<GameTitleRecord> GameTitles => Set<GameTitleRecord>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -45,6 +47,25 @@ public class DatabaseContext : DbContext
             entity.Property(snapshot => snapshot.TitleId).IsRequired().HasMaxLength(64);
             entity.Property(snapshot => snapshot.Title).IsRequired();
             entity.HasIndex(snapshot => new { snapshot.Platform, snapshot.TitleId, snapshot.CapturedAt });
+        });
+
+        modelBuilder.Entity<PlaytimeHourRecord>(entity =>
+        {
+            entity.ToTable("playtime_hours");
+            entity.HasKey(hour => hour.Id);
+            entity.Property(hour => hour.Platform).IsRequired().HasMaxLength(16);
+            entity.Property(hour => hour.TitleId).IsRequired().HasMaxLength(64);
+            entity.HasIndex(hour => new { hour.Platform, hour.TitleId, hour.HourStart }).IsUnique();
+            entity.HasIndex(hour => hour.HourStart);
+        });
+
+        modelBuilder.Entity<GameTitleRecord>(entity =>
+        {
+            entity.ToTable("game_titles");
+            entity.HasKey(title => new { title.Platform, title.TitleId });
+            entity.Property(title => title.Platform).HasMaxLength(16);
+            entity.Property(title => title.TitleId).HasMaxLength(64);
+            entity.Property(title => title.Title).IsRequired();
         });
     }
 }

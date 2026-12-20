@@ -15,12 +15,78 @@ partial class DatabaseContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220094145_AddPlaytimeSnapshots";
+    public override string LastMigrationId => "20261220110039_AddYearReviewData";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder.HasAnnotation("ProductVersion", "11.0.1");
+
+        modelBuilder.Entity("Citr0sApp.Api.Data.Records.GameTitleRecord", b =>
+            {
+                b.Property<string>("Platform")
+                    .HasMaxLength(16)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("TitleId")
+                    .HasMaxLength(64)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("FirstSeenAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Genres")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("GenresCheckedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ImageUrl")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("LastSeenAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Platform", "TitleId");
+
+                b.ToTable("game_titles");
+            });
+
+        modelBuilder.Entity("Citr0sApp.Api.Data.Records.PlaytimeHourRecord", b =>
+            {
+                b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime>("HourStart")
+                    .HasColumnType("TEXT");
+
+                b.Property<double>("Minutes")
+                    .HasColumnType("REAL");
+
+                b.Property<string>("Platform")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("TitleId")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("HourStart");
+
+                b.HasIndex("Platform", "TitleId", "HourStart")
+                    .IsUnique();
+
+                b.ToTable("playtime_hours");
+            });
 
         modelBuilder.Entity("Citr0sApp.Api.Data.Records.PlaytimeSnapshotRecord", b =>
             {

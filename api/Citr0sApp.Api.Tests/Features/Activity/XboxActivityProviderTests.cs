@@ -206,6 +206,21 @@ public sealed class XboxActivityProviderTests
     }
 
     [Test]
+    public async Task TreatsAnXboxLiveThrottleReplyAsAMissingAccount()
+    {
+        var handler = new StubHandler(TitleHistory, HttpStatusCode.OK, Stats, HttpStatusCode.OK)
+        {
+            AccountBody = """{"content":{"version":1,"currentRequests":11,"maxRequests":10,"periodInSeconds":15,"limitType":"Rate"},"code":200}"""
+        };
+
+        var result = await CreateProvider(handler).Poll(CancellationToken.None);
+
+        Assert.That(result.Profile, Is.Null);
+        Assert.That(result.Library!.Gamerscore, Is.Null);
+        Assert.That(result.Entries, Has.Count.EqualTo(3));
+    }
+
+    [Test]
     public async Task StillReturnsGamesWhenTheAccountCannotBeRead()
     {
         var handler = new StubHandler(TitleHistory, HttpStatusCode.OK, Stats, HttpStatusCode.OK) { AccountStatus = HttpStatusCode.ServiceUnavailable };
@@ -304,6 +319,8 @@ public sealed class XboxActivityProviderTests
 
         public HttpStatusCode AccountStatus { get; init; } = HttpStatusCode.OK;
 
+        public string? AccountBody { get; init; }
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var url = request.RequestUri!.ToString();
@@ -312,7 +329,7 @@ public sealed class XboxActivityProviderTests
             Requests.Add((url, apiKey, body));
 
             if (url.EndsWith("/account", StringComparison.Ordinal))
-                return new HttpResponseMessage(AccountStatus) { Content = new StringContent(Account, Encoding.UTF8, "application/json") };
+                return new HttpResponseMessage(AccountStatus) { Content = new StringContent(AccountBody ?? Account, Encoding.UTF8, "application/json") };
 
             var isStats = url.EndsWith("/player/stats", StringComparison.Ordinal);
             return new HttpResponseMessage(isStats ? statsStatus : historyStatus)

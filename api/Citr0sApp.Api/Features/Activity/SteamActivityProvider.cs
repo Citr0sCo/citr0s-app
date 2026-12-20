@@ -43,14 +43,16 @@ public sealed class SteamActivityProvider : IActivityProvider
         var games = parsed?.Response?.Games
             ?? throw new InvalidOperationException("Steam did not return an owned games list.");
 
+        var played = games
+            .Where(game => game.Playtime2weeks > 0 && game.RtimeLastPlayed > 0)
+            .OrderByDescending(game => game.RtimeLastPlayed)
+            .Select(ToEntry)
+            .ToList();
+
         return new ActivityPollResult
         {
-            Entries = games
-                .Where(game => game.Playtime2weeks > 0 && game.RtimeLastPlayed > 0)
-                .OrderByDescending(game => game.RtimeLastPlayed)
-                .Take(MaxTitles)
-                .Select(ToEntry)
-                .ToList()
+            Entries = played.Take(MaxTitles).ToList(),
+            Played = played
         };
     }
 

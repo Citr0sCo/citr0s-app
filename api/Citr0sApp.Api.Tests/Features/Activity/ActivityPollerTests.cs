@@ -1,4 +1,7 @@
+using System.Net;
+using System.Text;
 using Citr0sApp.Api.Data;
+using Citr0sApp.Api.Data.Records;
 using Citr0sApp.Api.Features.Activity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +17,7 @@ public sealed class ActivityPollerTests
     private SqliteConnection _connection = null!;
     private ServiceProvider _services = null!;
     private ManualTimeProvider _time = null!;
+    private StoreStub _stores = null!;
 
     [SetUp]
     public void SetUp()
@@ -29,6 +33,7 @@ public sealed class ActivityPollerTests
         scope.ServiceProvider.GetRequiredService<DatabaseContext>().Database.EnsureCreated();
 
         _time = new ManualTimeProvider(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
+        _stores = new StoreStub();
     }
 
     [TearDown]
@@ -105,18 +110,151 @@ public sealed class ActivityPollerTests
         Assert.That(entry.RecentIsPartial, Is.True);
     }
 
-    private ActivityPoller CreatePoller(ActivityFeedCache cache, params IActivityProvider[] providers)
+    [Test]
+    public async Task RecordsHourlyPlaytimeFromTheMinutesGainedBetweenPolls()
     {
-        return new ActivityPoller(providers, cache, _services.GetRequiredService<IServiceScopeFactory>(), NullLogger<ActivityPoller>.Instance, _time);
+        var lifetime = 600;
+        var lastPlayed = new DateTime(2026, 12, 20, 11, 0, 0, DateTimeKind.Utc);
+        var provider = new FakeProvider(ActivityPlatform.Psn, () => new List<ActivityEntry> { Entry(ActivityPlatform.Psn, "ppsa1", lifetime, null, lastPlayed) });
+        var poller = CreatePoller(new ActivityFeedCache(), provider);
+
+        await poller.PollOnce(CancellationToken.None);
+        _time.Advance(TimeSpan.FromHours(3));
+        lifetime = 690;
+        lastPlayed = new DateTime(2026, 12, 20, 14, 30, 0, DateTimeKind.Utc);
+        await poller.PollOnce(CancellationToken.None);
+
+        var hours = Query(context => context.PlaytimeHours.OrderBy(hour => hour.HourStart).ToList());
+        Assert.That(hours.Select(hour => (hour.HourStart.Hour, hour.Minutes)), Is.EqualTo(new[] { (13, 60.0), (14, 30.0) }));
     }
 
-    private static ActivityEntry Entry(string platform, string titleId, int lifetime, int? recent) => new()
+    [Test]
+    public async Task RecordsEveryPlayedTitleNotJustTheFeed()
+    {
+        var feed = Entry(ActivityPlatform.Steam, "1", 600, 60);
+        var older = Entry(ActivityPlatform.Steam, "2", 300, 30);
+        var provider = new FakeProvider(ActivityPlatform.Steam, () => new List<ActivityEntry> { feed }) { Played = () => new List<ActivityEntry> { feed, older } };
+        var cache = new ActivityFeedCache();
+
+        await CreatePoller(cache, provider).PollOnce(CancellationToken.None);
+
+        Assert.That(cache.GetFeed().Entries.Select(entry => entry.TitleId), Is.EqualTo(new[] { "1" }));
+        Assert.That(Query(context => context.PlaytimeSnapshots.Select(snapshot => snapshot.TitleId).OrderBy(id => id).ToList()), Is.EqualTo(new[] { "1", "2" }));
+        Assert.That(Query(context => context.GameTitles.Select(title => title.TitleId).OrderBy(id => id).ToList()), Is.EqualTo(new[] { "1", "2" }));
+    }
+
+    [Test]
+    public async Task StoresGenresFromThePollAndLooksUpTheRest()
+    {
+        var psn = Entry(ActivityPlatform.Psn, "ppsa1", 100, null);
+        psn.Genres = new List<string> { "ACTION", "ADVENTURE" };
+        _stores.Steam = """{"20":{"success":true,"data":{"genres":[{"id":"1","description":"Action"},{"id":"3","description":"RPG"}]}}}""";
+        _stores.Xbox = """{"Products":[{"Properties":{"Category":"Shooter","Categories":["Shooter","Action & adventure"]}}]}""";
+
+        await CreatePoller(new ActivityFeedCache(),
+            new FakeProvider(ActivityPlatform.Psn, () => new List<ActivityEntry> { psn }),
+            new FakeProvider(ActivityPlatform.Steam, () => new List<ActivityEntry> { Entry(ActivityPlatform.Steam, "20", 50, 5) }),
+            new FakeProvider(ActivityPlatform.Xbox, () => new List<ActivityEntry> { Entry(ActivityPlatform.Xbox, "1234", 70, null) })).PollOnce(CancellationToken.None);
+
+        var genres = Query(context => context.GameTitles.ToDictionary(title => title.Platform, title => title.Genres));
+        Assert.That(genres[ActivityPlatform.Psn], Is.EqualTo("ACTION|ADVENTURE"));
+        Assert.That(genres[ActivityPlatform.Steam], Is.EqualTo("Action|RPG"));
+        Assert.That(genres[ActivityPlatform.Xbox], Is.EqualTo("Shooter|Action & adventure"));
+        Assert.That(_stores.Requests, Has.Some.Contains("appids=20&filters=genres"));
+        Assert.That(_stores.Requests, Has.Some.Contains("value=1234&alternateId=XboxTitleId"));
+    }
+
+    [Test]
+    public async Task RetriesAFailedGenreLookupOnlyAfterAWeek()
+    {
+        _stores.Steam = null;
+        var poller = CreatePoller(new ActivityFeedCache(), new FakeProvider(ActivityPlatform.Steam, () => new List<ActivityEntry> { Entry(ActivityPlatform.Steam, "20", 50, 5) }));
+
+        await poller.PollOnce(CancellationToken.None);
+        _time.Advance(TimeSpan.FromDays(1));
+        await poller.PollOnce(CancellationToken.None);
+        Assert.That(_stores.Requests, Has.Count.EqualTo(1));
+
+        _time.Advance(TimeSpan.FromDays(7));
+        await poller.PollOnce(CancellationToken.None);
+        Assert.That(_stores.Requests, Has.Count.EqualTo(2));
+    }
+
+    [Test]
+    public async Task PrunesOldRowsButKeepsEachTitlesBaselineSnapshot()
+    {
+        var now = _time.GetUtcNow().UtcDateTime;
+        Query(context =>
+        {
+            context.PlaytimeSnapshots.AddRange(
+                Snapshot("old", 10, now.AddDays(-50)),
+                Snapshot("old", 20, now.AddDays(-40)),
+                Snapshot("old", 30, now.AddDays(-5)),
+                Snapshot("idle", 99, now.AddDays(-90)));
+            context.PlaytimeHours.AddRange(
+                new PlaytimeHourRecord { Platform = ActivityPlatform.Steam, TitleId = "old", HourStart = now.AddDays(-401), Minutes = 30 },
+                new PlaytimeHourRecord { Platform = ActivityPlatform.Steam, TitleId = "old", HourStart = now.AddDays(-399), Minutes = 30 });
+            context.GameTitles.AddRange(
+                new GameTitleRecord { Platform = ActivityPlatform.Steam, TitleId = "gone", Title = "Gone", FirstSeenAt = now.AddDays(-500), LastSeenAt = now.AddDays(-450) },
+                new GameTitleRecord { Platform = ActivityPlatform.Steam, TitleId = "old", Title = "Old", FirstSeenAt = now.AddDays(-500), LastSeenAt = now.AddDays(-450) });
+            context.SaveChanges();
+            return 0;
+        });
+
+        await CreatePoller(new ActivityFeedCache()).PollOnce(CancellationToken.None);
+
+        Assert.That(Query(context => context.PlaytimeSnapshots.OrderBy(snapshot => snapshot.CapturedAt).Select(snapshot => snapshot.TitleId + ":" + snapshot.LifetimeMinutes).ToList()),
+            Is.EqualTo(new[] { "idle:99", "old:20", "old:30" }));
+        Assert.That(Query(context => context.PlaytimeHours.Count()), Is.EqualTo(1));
+        Assert.That(Query(context => context.GameTitles.Select(title => title.TitleId).ToList()), Is.EqualTo(new[] { "old" }));
+    }
+
+    private T Query<T>(Func<DatabaseContext, T> query)
+    {
+        using var scope = _services.CreateScope();
+        return query(scope.ServiceProvider.GetRequiredService<DatabaseContext>());
+    }
+
+    private static PlaytimeSnapshotRecord Snapshot(string titleId, int lifetime, DateTime capturedAt) => new()
+    {
+        Platform = ActivityPlatform.Steam,
+        TitleId = titleId,
+        Title = titleId,
+        LifetimeMinutes = lifetime,
+        CapturedAt = capturedAt
+    };
+
+    private ActivityPoller CreatePoller(ActivityFeedCache cache, params IActivityProvider[] providers)
+    {
+        var genres = new GenreLookup(new FakePsnHttpClientFactory(_stores), NullLogger<GenreLookup>.Instance);
+        return new ActivityPoller(providers, cache, _services.GetRequiredService<IServiceScopeFactory>(), NullLogger<ActivityPoller>.Instance, _time, genres);
+    }
+
+    /// <summary>Answers the Steam store and Microsoft catalogue genre lookups; a null body is a 404.</summary>
+    private sealed class StoreStub : HttpMessageHandler
+    {
+        public string? Steam { get; set; }
+        public string? Xbox { get; set; }
+        public List<string> Requests { get; } = new();
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var url = request.RequestUri!.ToString();
+            Requests.Add(url);
+            var body = url.Contains("store.steampowered.com", StringComparison.Ordinal) ? Steam : Xbox;
+            return Task.FromResult(body == null
+                ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
+        }
+    }
+
+    private static ActivityEntry Entry(string platform, string titleId, int lifetime, int? recent, DateTime? lastPlayed = null) => new()
     {
         Platform = platform,
         TitleId = titleId,
         Title = "Title " + titleId,
         ImageUrls = new List<string> { "https://example.com/" + titleId + ".jpg" },
-        LastPlayed = new DateTime(2026, 12, 19, 21, 0, 0, DateTimeKind.Utc),
+        LastPlayed = lastPlayed ?? new DateTime(2026, 12, 19, 21, 0, 0, DateTimeKind.Utc),
         LifetimeMinutes = lifetime,
         RecentMinutes = recent
     };
@@ -124,11 +262,13 @@ public sealed class ActivityPollerTests
     private sealed class FakeProvider(string platform, Func<List<ActivityEntry>> next) : IActivityProvider
     {
         public Func<List<ActivityEntry>> Next { get; set; } = next;
+        public Func<List<ActivityEntry>>? Played { get; init; }
         public bool Configured { get; init; } = true;
         public string Platform => platform;
         public bool IsConfigured => Configured;
 
-        public Task<ActivityPollResult> Poll(CancellationToken cancellationToken) => Task.FromResult(new ActivityPollResult { Entries = Next() });
+        public Task<ActivityPollResult> Poll(CancellationToken cancellationToken) =>
+            Task.FromResult(new ActivityPollResult { Entries = Next(), Played = Played?.Invoke() ?? new List<ActivityEntry>() });
     }
 
     private sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider

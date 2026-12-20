@@ -3,7 +3,15 @@ namespace Citr0sApp.Api.Features.Activity;
 /// <summary>Everything one poll of a platform produced.</summary>
 public class ActivityPollResult
 {
+    /// <summary>The newest titles, shown in the dashboard feed.</summary>
     public List<ActivityEntry> Entries { get; set; } = new();
+
+    /// <summary>
+    /// Every title played in the last two weeks; Entries is the newest few of these. Playtime
+    /// history is recorded for all of them, so the year in review is not limited to the feed.
+    /// Empty means "same as Entries".
+    /// </summary>
+    public List<ActivityEntry> Played { get; set; } = new();
 
     /// <summary>Null when the platform has no profile to link or it could not be read this poll.</summary>
     public PlatformProfile? Profile { get; set; }

@@ -13,11 +13,16 @@ public sealed class PlaytimeSnapshotStore
         _context = context;
     }
 
-    /// <summary>Writes a snapshot for each entry whose playtime or last-played time changed since its latest snapshot.</summary>
+    /// <summary>
+    /// Writes a snapshot for each entry whose playtime or last-played time changed since its latest
+    /// snapshot, adds the minutes gained to the hourly playtime, and keeps the title list current.
+    /// </summary>
     public async Task Record(IEnumerable<ActivityEntry> entries, DateTime capturedAt, CancellationToken cancellationToken)
     {
         foreach (var entry in entries)
         {
+            await UpsertTitle(entry, capturedAt, cancellationToken).ConfigureAwait(false);
+
             var latest = await _context.PlaytimeSnapshots
                 .Where(snapshot => snapshot.Platform == entry.Platform && snapshot.TitleId == entry.TitleId)
                 .OrderByDescending(snapshot => snapshot.CapturedAt)
@@ -37,10 +42,66 @@ public sealed class PlaytimeSnapshotStore
                 LastPlayedAt = entry.LastPlayed,
                 CapturedAt = capturedAt
             });
+
+            if (latest != null)
+            {
+                var slices = PlaytimeAttribution.Split(
+                    new PlaytimeAttribution.Observation(latest.LifetimeMinutes, AsUtc(latest.LastPlayedAt), AsUtc(latest.CapturedAt)),
+                    new PlaytimeAttribution.Observation(entry.LifetimeMinutes, entry.LastPlayed, capturedAt));
+                await AddHours(entry, slices, cancellationToken).ConfigureAwait(false);
+            }
         }
 
         await _context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
+
+    private async Task AddHours(ActivityEntry entry, List<(DateTime HourStart, double Minutes)> slices, CancellationToken cancellationToken)
+    {
+        if (slices.Count == 0)
+            return;
+
+        var first = slices[0].HourStart;
+        var last = slices[^1].HourStart;
+        var existing = await _context.PlaytimeHours
+            .Where(hour => hour.Platform == entry.Platform && hour.TitleId == entry.TitleId && hour.HourStart >= first && hour.HourStart <= last)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        foreach (var (hourStart, minutes) in slices)
+        {
+            var row = existing.FirstOrDefault(hour => hour.HourStart == hourStart);
+            if (row != null)
+                row.Minutes += minutes;
+            else
+                _context.PlaytimeHours.Add(new PlaytimeHourRecord { Platform = entry.Platform, TitleId = entry.TitleId, HourStart = hourStart, Minutes = minutes });
+        }
+    }
+
+    private async Task UpsertTitle(ActivityEntry entry, DateTime seenAt, CancellationToken cancellationToken)
+    {
+        var title = await _context.GameTitles.FindAsync(new object[] { entry.Platform, entry.TitleId }, cancellationToken).ConfigureAwait(false);
+        if (title == null)
+        {
+            title = new GameTitleRecord { Platform = entry.Platform, TitleId = entry.TitleId, FirstSeenAt = seenAt };
+            _context.GameTitles.Add(title);
+        }
+
+        title.Title = entry.Title;
+        title.ImageUrl = entry.ImageUrls.FirstOrDefault() ?? title.ImageUrl;
+        title.LastSeenAt = seenAt;
+        if (entry.Genres is { Count: > 0 })
+        {
+            title.Genres = string.Join(GenreSeparator, entry.Genres);
+            title.GenresCheckedAt = seenAt;
+        }
+    }
+
+    public const string GenreSeparator = "|";
+
+    /// <summary>SQLite hands dates back unspecified; every stored date is UTC.</summary>
+    private static DateTime? AsUtc(DateTime? value) => value.HasValue ? AsUtc(value.Value) : null;
+
+    private static DateTime AsUtc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
 
     /// <summary>Fills RecentMinutes from snapshot history for entries whose platform does not report it.</summary>
     public async Task FillDerivedRecentMinutes(IEnumerable<ActivityEntry> entries, DateTime now, CancellationToken cancellationToken)

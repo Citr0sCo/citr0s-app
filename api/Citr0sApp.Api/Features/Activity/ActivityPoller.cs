@@ -3,8 +3,9 @@ using Citr0sApp.Api.Data;
 namespace Citr0sApp.Api.Features.Activity;
 
 /// <summary>
-/// Polls every configured platform on a fixed interval, records playtime snapshots and
-/// refreshes the in-memory feed. A failing platform keeps serving its last good entries.
+/// Polls every configured platform on a fixed interval, records playtime snapshots and hourly
+/// playtime, and refreshes the in-memory feed. A failing platform keeps serving its last good
+/// entries. After each round it looks up a few missing genres, and once a day prunes old rows.
 /// </summary>
 public sealed class ActivityPoller : BackgroundService
 {
@@ -15,19 +16,23 @@ public sealed class ActivityPoller : BackgroundService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<ActivityPoller> _logger;
     private readonly TimeProvider _timeProvider;
+    private readonly GenreLookup _genreLookup;
+    private DateTime? _lastPrunedAt;
 
     public ActivityPoller(
         IEnumerable<IActivityProvider> providers,
         ActivityFeedCache cache,
         IServiceScopeFactory scopeFactory,
         ILogger<ActivityPoller> logger,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        GenreLookup genreLookup)
     {
         _providers = providers.ToList();
         _cache = cache;
         _scopeFactory = scopeFactory;
         _logger = logger;
         _timeProvider = timeProvider;
+        _genreLookup = genreLookup;
     }
 
     public static TimeSpan GetInterval()
@@ -59,6 +64,33 @@ public sealed class ActivityPoller : BackgroundService
     {
         foreach (var provider in _providers.Where(provider => provider.IsConfigured))
             await PollProvider(provider, cancellationToken).ConfigureAwait(false);
+
+        await Maintain(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Genre lookups and pruning only support the year in review: failures are logged and never stop polling.</summary>
+    private async Task Maintain(CancellationToken cancellationToken)
+    {
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var context = scope.ServiceProvider.GetRequiredService<DatabaseContext>();
+
+            await _genreLookup.FillMissing(context, now, cancellationToken).ConfigureAwait(false);
+
+            if (_lastPrunedAt == null || now - _lastPrunedAt >= TimeSpan.FromDays(1))
+            {
+                var (snapshots, hours, titles) = await ActivityRetention.Prune(context, now, cancellationToken).ConfigureAwait(false);
+                _lastPrunedAt = now;
+                if (snapshots + hours + titles > 0)
+                    _logger.LogInformation("Pruned {Snapshots} old snapshots, {Hours} hourly playtime rows and {Titles} titles.", snapshots, hours, titles);
+            }
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(exception, "Activity maintenance (genre lookups, pruning) failed; it is retried after the next poll.");
+        }
     }
 
     private async Task PollProvider(IActivityProvider provider, CancellationToken cancellationToken)
@@ -82,7 +114,7 @@ public sealed class ActivityPoller : BackgroundService
         {
             using var scope = _scopeFactory.CreateScope();
             var store = new PlaytimeSnapshotStore(scope.ServiceProvider.GetRequiredService<DatabaseContext>());
-            await store.Record(result.Entries, now, cancellationToken).ConfigureAwait(false);
+            await store.Record(result.Played.Count > 0 ? result.Played : result.Entries, now, cancellationToken).ConfigureAwait(false);
             await store.FillDerivedRecentMinutes(result.Entries, now, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
