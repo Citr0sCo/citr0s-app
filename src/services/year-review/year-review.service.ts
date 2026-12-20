@@ -3,7 +3,7 @@ import {HttpClient} from "@angular/common/http";
 import {map, Observable} from "rxjs";
 import {environment} from "../../environments/environment";
 import {ActivityPlatform} from "../activity/types/activity-feed.type";
-import {IAchievementSummary, IGameMinutes, IGameSummary, IPlaytimeSummary, IYearReview, IYearReviewYears, Weekday} from "./types/year-review.type";
+import {IAchievementSummary, ICommunitySummary, IGameMinutes, IGameSummary, IPlaytimeSummary, IYearReview, IYearReviewYears, Weekday} from "./types/year-review.type";
 
 /* The API keeps .NET's PascalCase names; these are its shapes, loosely typed and mapped below. */
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -32,7 +32,35 @@ export class YearReviewService {
             timeZone: review['TimeZone'],
             playtime: review['Playtime'] ? YearReviewService.mapPlaytime(review['Playtime']) : null,
             achievements: review['Achievements'] ? YearReviewService.mapAchievements(review['Achievements']) : null,
-            games: review['Games'] ? YearReviewService.mapGames(review['Games']) : null
+            games: review['Games'] ? YearReviewService.mapGames(review['Games']) : null,
+            community: review['Community'] ? YearReviewService.mapCommunity(review['Community']) : null
+        };
+    }
+
+    private static mapCommunity(community: Json): ICommunitySummary {
+        return {
+            games: (community['Games'] ?? []).map((game: Json) => ({
+                platform: game['Platform'] as ActivityPlatform,
+                titleId: game['TitleId'],
+                title: game['Title'],
+                imageUrl: game['ImageUrl'] ?? null,
+                artUrl: game['ArtUrl'] ?? null,
+                unlocked: game['Unlocked'] ?? null,
+                achievementCount: game['AchievementCount'] ?? null,
+                completion: game['Completion'] ?? null,
+                averageCompletion: game['AverageCompletion'] ?? null,
+                lifetimeMinutes: game['LifetimeMinutes'] ?? null,
+                averageMinutes: game['AverageMinutes'] ?? null,
+                medianMinutes: game['MedianMinutes'] ?? null
+            })),
+            completionCompared: community['CompletionCompared'] ?? 0,
+            completionAboveAverage: community['CompletionAboveAverage'] ?? 0,
+            playtimeCompared: community['PlaytimeCompared'] ?? 0,
+            playtimeAboveAverage: community['PlaytimeAboveAverage'] ?? 0,
+            unlocksWithRarity: community['UnlocksWithRarity'] ?? 0,
+            rareUnlocks: community['RareUnlocks'] ?? 0,
+            rareBelowPercent: community['RareBelowPercent'] ?? 10,
+            averageUnlockRarity: community['AverageUnlockRarity'] ?? null
         };
     }
 

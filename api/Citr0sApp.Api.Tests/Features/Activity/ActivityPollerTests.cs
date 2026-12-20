@@ -169,6 +169,46 @@ public sealed class ActivityPollerTests
     }
 
     [Test]
+    public async Task LooksUpHowLongSteamOwnersPlayEachPlayedSteamGameMonthly()
+    {
+        _stores.SteamSpy = """{"appid":20,"name":"Dirt","average_forever":600,"median_forever":240}""";
+        var poller = CreatePoller(new ActivityFeedCache(),
+            new FakeProvider(ActivityPlatform.Steam, () => new List<ActivityEntry>()) { Titles = () => new List<ActivityEntry> { Entry(ActivityPlatform.Steam, "20", 70, 10) } });
+
+        await poller.PollOnce(CancellationToken.None);
+        await poller.PollOnce(CancellationToken.None);
+
+        var title = Query(context => context.GameTitles.Single());
+        Assert.That((title.CommunityAverageMinutes, title.CommunityMedianMinutes), Is.EqualTo(((int?)600, (int?)240)));
+        Assert.That(_stores.Requests.Count(url => url.Contains("steamspy.com", StringComparison.Ordinal)), Is.EqualTo(1), "Looked up once a month.");
+        Assert.That(_stores.Requests.Single(url => url.Contains("steamspy.com", StringComparison.Ordinal)), Does.EndWith("api.php?request=appdetails&appid=20"));
+    }
+
+    [Test]
+    public async Task KeepsSteamSpyZerosAsUnknownAndRetriesAFailedLookupTheNextDay()
+    {
+        _stores.SteamSpy = """{"appid":20,"average_forever":0,"median_forever":0}""";
+        await CreatePoller(new ActivityFeedCache(),
+            new FakeProvider(ActivityPlatform.Steam, () => new List<ActivityEntry>()) { Titles = () => new List<ActivityEntry> { Entry(ActivityPlatform.Steam, "20", 70, 10) } }).PollOnce(CancellationToken.None);
+        var now = _time.GetUtcNow().UtcDateTime;
+
+        var title = Query(context => context.GameTitles.Single());
+        Assert.That((title.CommunityAverageMinutes, title.CommunityMedianMinutes), Is.EqualTo(((int?)null, (int?)null)));
+        Assert.That(title.CommunityCheckedAt, Is.EqualTo(now));
+
+        _stores.SteamSpy = null;
+        Query(context =>
+        {
+            context.GameTitles.Single().CommunityCheckedAt = null;
+            return context.SaveChanges();
+        });
+        await CreatePoller(new ActivityFeedCache()).PollOnce(CancellationToken.None);
+
+        title = Query(context => context.GameTitles.Single());
+        Assert.That(title.CommunityCheckedAt, Is.EqualTo(now - CommunityPlaytimeLookup.RefreshAfter + CommunityPlaytimeLookup.RetryAfterFailure));
+    }
+
+    [Test]
     public async Task LooksUpXboxArtworkWithTheGenres()
     {
         _stores.Xbox = """
@@ -315,7 +355,8 @@ public sealed class ActivityPollerTests
     private ActivityPoller CreatePoller(ActivityFeedCache cache, params IActivityProvider[] providers)
     {
         var genres = new GenreLookup(new FakePsnHttpClientFactory(_stores), NullLogger<GenreLookup>.Instance);
-        return new ActivityPoller(providers, cache, _services.GetRequiredService<IServiceScopeFactory>(), NullLogger<ActivityPoller>.Instance, _time, genres,
+        var community = new CommunityPlaytimeLookup(new FakePsnHttpClientFactory(_stores), NullLogger<CommunityPlaytimeLookup>.Instance) { RequestGap = TimeSpan.Zero };
+        return new ActivityPoller(providers, cache, _services.GetRequiredService<IServiceScopeFactory>(), NullLogger<ActivityPoller>.Instance, _time, genres, community,
             new Citr0sApp.Api.Features.YearReview.YearReviewSettings(TimeZoneInfo.Utc));
     }
 
@@ -324,13 +365,16 @@ public sealed class ActivityPollerTests
     {
         public string? Steam { get; set; }
         public string? Xbox { get; set; }
+        public string? SteamSpy { get; set; }
         public List<string> Requests { get; } = new();
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var url = request.RequestUri!.ToString();
             Requests.Add(url);
-            var body = url.Contains("store.steampowered.com", StringComparison.Ordinal) ? Steam : Xbox;
+            var body = url.Contains("store.steampowered.com", StringComparison.Ordinal) ? Steam
+                : url.Contains("steamspy.com", StringComparison.Ordinal) ? SteamSpy
+                : Xbox;
             return Task.FromResult(body == null
                 ? new HttpResponseMessage(HttpStatusCode.NotFound)
                 : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") });

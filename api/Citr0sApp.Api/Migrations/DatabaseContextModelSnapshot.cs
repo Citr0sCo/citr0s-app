@@ -15,7 +15,7 @@ partial class DatabaseContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220120733_AddTitleArtAndPlayYears";
+    public override string LastMigrationId => "20261220125409_AddCommunityStats";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -32,6 +32,12 @@ partial class DatabaseContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(64)
                     .HasColumnType("TEXT");
 
+                b.Property<int?>("AchievementCount")
+                    .HasColumnType("INTEGER");
+
+                b.Property<double?>("AverageCompletion")
+                    .HasColumnType("REAL");
+
                 b.Property<string>("Marker")
                     .IsRequired()
                     .HasColumnType("TEXT");
@@ -41,6 +47,12 @@ partial class DatabaseContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTime>("SyncedAt")
                     .HasColumnType("TEXT");
+
+                b.Property<string>("TitleName")
+                    .HasColumnType("TEXT");
+
+                b.Property<int?>("UnlockedCount")
+                    .HasColumnType("INTEGER");
 
                 b.HasKey("Platform", "TitleId");
 
@@ -112,6 +124,15 @@ partial class DatabaseContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("ArtUrl")
                     .HasColumnType("TEXT");
+
+                b.Property<int?>("CommunityAverageMinutes")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime?>("CommunityCheckedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<int?>("CommunityMedianMinutes")
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime>("FirstSeenAt")
                     .HasColumnType("TEXT");

@@ -27,6 +27,7 @@ builder.Services.AddHttpClient(PsnAuthClient.HttpClientName)
 builder.Services.AddSingleton<PsnAuthClient>();
 builder.Services.AddSingleton<IActivityProvider, PsnActivityProvider>();
 builder.Services.AddSingleton<GenreLookup>();
+builder.Services.AddSingleton<CommunityPlaytimeLookup>();
 builder.Services.AddSingleton(services => YearReviewSettings.FromEnvironment(services.GetRequiredService<ILoggerFactory>().CreateLogger<YearReviewSettings>()));
 builder.Services.AddScoped<YearReviews>();
 builder.Services.AddHttpClient(GameImageController.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(15))

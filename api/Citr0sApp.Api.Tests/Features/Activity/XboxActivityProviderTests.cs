@@ -283,7 +283,11 @@ public sealed class XboxActivityProviderTests
         var provider = CreateProvider(handler);
         var title = (await provider.Poll(CancellationToken.None)).AchievementTitles.Single();
 
-        var unlocks = await provider.GetUnlocks(title, CancellationToken.None);
+        var set = await provider.GetAchievements(title, CancellationToken.None);
+        var unlocks = set.Unlocks;
+
+        Assert.That((set.Total, set.Unlocked), Is.EqualTo(((int?)2, 1)));
+        Assert.That(set.AverageCompletion, Is.EqualTo((11.08 + 2.5) / 2).Within(1e-9));
 
         Assert.That(handler.Requests.Last().Url, Is.EqualTo("https://xbl.io/api/v2/achievements/player/2535400000000001/2041941014"));
         var unlock = unlocks.Single();
@@ -305,7 +309,7 @@ public sealed class XboxActivityProviderTests
         var provider = CreateProvider(handler);
         var title = (await provider.Poll(CancellationToken.None)).AchievementTitles.Single();
 
-        Assert.ThrowsAsync<HttpRequestException>(() => provider.GetUnlocks(title, CancellationToken.None));
+        Assert.ThrowsAsync<HttpRequestException>(() => provider.GetAchievements(title, CancellationToken.None));
     }
 
     [Test]

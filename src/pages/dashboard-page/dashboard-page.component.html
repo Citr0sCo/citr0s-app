@@ -114,7 +114,8 @@
             </ng-template>
             </article>
 
-            <article class="dashboard-card dashboard-card--library" aria-labelledby="library-stats-heading">
+            <article class="dashboard-card dashboard-card--library dashboard-card--steam" aria-labelledby="library-stats-heading">
+                <i class="library-logo fab fa-steam" aria-hidden="true"></i>
                 <div class="card-heading">
                     <div>
                         <span class="eyebrow card-heading__eyebrow">Steam library</span>
@@ -146,7 +147,8 @@
             </article>
 
             @for (console of getConsoleLibraries(); track console.platform) {
-                <article class="dashboard-card dashboard-card--library" [attr.aria-labelledby]="console.platform + '-library-heading'">
+                <article class="dashboard-card dashboard-card--library dashboard-card--{{ console.platform }}" [attr.aria-labelledby]="console.platform + '-library-heading'">
+                    <i class="library-logo {{ getPlatformIcon(console.platform) }}" aria-hidden="true"></i>
                     <div class="card-heading">
                         <div>
                             <span class="eyebrow card-heading__eyebrow">{{ getPlatformName(console.platform) }} library</span>

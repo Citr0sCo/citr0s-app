@@ -92,6 +92,7 @@ describe('YearReviewService', () => {
         expect(review?.playtime).toBeNull();
         expect(review?.achievements).toBeNull();
         expect(review?.games).toBeNull();
+        expect(review?.community).toBeNull();
         expect(review?.isSaved).toBeTrue();
     });
 
@@ -123,6 +124,50 @@ describe('YearReviewService', () => {
                 {platform: 'psn', titleId: 'p2', title: 'GT7', imageUrl: null, artUrl: null, genres: [], minutes: 0, unlocks: 0, lastPlayed: null}
             ],
             genres: [{genre: 'Platformer', games: 1, share: 1}]
+        });
+    });
+
+    it('should map the comparison with other players', () => {
+        let review: IYearReview | undefined;
+        service.getReview(2026).subscribe((result) => review = result);
+
+        httpTesting.expectOne(`${environment.apiBaseUrl}/api/year-review/2026`).flush({
+            HasError: false,
+            Review: {
+                Year: 2026, IsPartial: true, IsSaved: false, GeneratedAt: '2026-12-20T12:00:00Z', TimeZone: 'UTC', Playtime: null, Achievements: null, Games: null,
+                Community: {
+                    Games: [
+                        {Platform: 'steam', TitleId: '1', Title: 'Hades II', ImageUrl: 'https://img/h.png', ArtUrl: null, Unlocked: 32, AchievementCount: 50, Completion: 64, AverageCompletion: 18.4, LifetimeMinutes: 1500, AverageMinutes: 6000, MedianMinutes: 2400},
+                        {Platform: 'psn', TitleId: 'NPWR1', Title: 'Astro Bot'}
+                    ],
+                    CompletionCompared: 2, CompletionAboveAverage: 1, PlaytimeCompared: 1, PlaytimeAboveAverage: 0,
+                    UnlocksWithRarity: 13, RareUnlocks: 4, RareBelowPercent: 10, AverageUnlockRarity: 21.37
+                }
+            }
+        });
+
+        expect(review?.community).toEqual({
+            games: [
+                {platform: 'steam', titleId: '1', title: 'Hades II', imageUrl: 'https://img/h.png', artUrl: null, unlocked: 32, achievementCount: 50, completion: 64, averageCompletion: 18.4, lifetimeMinutes: 1500, averageMinutes: 6000, medianMinutes: 2400},
+                {platform: 'psn', titleId: 'NPWR1', title: 'Astro Bot', imageUrl: null, artUrl: null, unlocked: null, achievementCount: null, completion: null, averageCompletion: null, lifetimeMinutes: null, averageMinutes: null, medianMinutes: null}
+            ],
+            completionCompared: 2, completionAboveAverage: 1, playtimeCompared: 1, playtimeAboveAverage: 0,
+            unlocksWithRarity: 13, rareUnlocks: 4, rareBelowPercent: 10, averageUnlockRarity: 21.37
+        });
+    });
+
+    it('should default the comparison counts when they are missing', () => {
+        let review: IYearReview | undefined;
+        service.getReview(2026).subscribe((result) => review = result);
+
+        httpTesting.expectOne(`${environment.apiBaseUrl}/api/year-review/2026`).flush({
+            HasError: false,
+            Review: {Year: 2026, IsPartial: true, IsSaved: false, GeneratedAt: '2026-12-20T12:00:00Z', TimeZone: 'UTC', Community: {}}
+        });
+
+        expect(review?.community).toEqual({
+            games: [], completionCompared: 0, completionAboveAverage: 0, playtimeCompared: 0, playtimeAboveAverage: 0,
+            unlocksWithRarity: 0, rareUnlocks: 0, rareBelowPercent: 10, averageUnlockRarity: null
         });
     });
 });

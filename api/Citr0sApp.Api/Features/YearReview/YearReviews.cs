@@ -103,7 +103,22 @@ public sealed class YearReviews
             .Where(row => row.Year == year)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
-        return YearReviewBuilder.Build(year, _timeZone, hours, titles, unlocks, now, plays);
+        var sets = await _context.AchievementSyncs.AsNoTracking()
+            .Where(set => set.AchievementCount > 0)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        // Only Steam has community playtime to compare with; lifetime minutes only ever grow.
+        var lifetime = await _context.PlaytimeSnapshots.AsNoTracking()
+            .Where(snapshot => snapshot.Platform == ActivityPlatform.Steam && snapshot.LifetimeMinutes != null)
+            .GroupBy(snapshot => snapshot.TitleId)
+            .Select(group => new { TitleId = group.Key, Minutes = group.Max(snapshot => snapshot.LifetimeMinutes)!.Value })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var community = new CommunityData
+        {
+            AchievementSets = sets,
+            LifetimeMinutes = lifetime.ToDictionary(item => (ActivityPlatform.Steam, item.TitleId), item => item.Minutes)
+        };
+
+        return YearReviewBuilder.Build(year, _timeZone, hours, titles, unlocks, now, plays, community);
     }
 
     private static bool IsEmpty(Types.YearReview review) => review.Playtime == null && review.Achievements == null && review.Games == null;

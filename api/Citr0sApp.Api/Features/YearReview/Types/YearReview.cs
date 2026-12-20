@@ -28,6 +28,56 @@ public class YearReview
     /// dates, so it exists even before hourly playtime does. Null when no game is known.
     /// </summary>
     public GameSummary? Games { get; set; }
+
+    /// <summary>The year's games and unlocks against other players. Null when nothing can be compared.</summary>
+    public CommunitySummary? Community { get; set; }
+}
+
+/// <summary>
+/// How the owner compares with other players. Completion comes from the platforms' global unlock
+/// rates (Steam, Xbox, PlayStation); playtime from SteamSpy's estimates, for Steam games only.
+/// </summary>
+public class CommunitySummary
+{
+    /// <summary>The year's games with a comparison, in the order of <see cref="GameSummary.Games"/>.</summary>
+    public List<CommunityGame> Games { get; set; } = new();
+    /// <summary>Games played in the year with a completion comparison.</summary>
+    public int CompletionCompared { get; set; }
+    /// <summary>Of those, the games where the owner has unlocked more than the average player.</summary>
+    public int CompletionAboveAverage { get; set; }
+    /// <summary>Steam games played in the year with a lifetime playtime comparison.</summary>
+    public int PlaytimeCompared { get; set; }
+    /// <summary>Of those, the games the owner has played for longer than the average owner.</summary>
+    public int PlaytimeAboveAverage { get; set; }
+    /// <summary>The year's unlocks whose global rate is known.</summary>
+    public int UnlocksWithRarity { get; set; }
+    /// <summary>The year's unlocks that fewer than <see cref="RareBelowPercent"/>% of players have.</summary>
+    public int RareUnlocks { get; set; }
+    public double RareBelowPercent { get; set; }
+    /// <summary>On average, the share of players who have each of the year's unlocks, 0-100.</summary>
+    public double? AverageUnlockRarity { get; set; }
+}
+
+public class CommunityGame
+{
+    public string Platform { get; set; } = string.Empty;
+    public string TitleId { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string? ImageUrl { get; set; }
+    public string? ArtUrl { get; set; }
+    /// <summary>Achievements the owner has unlocked, ever, of <see cref="AchievementCount"/>; null without a completion comparison.</summary>
+    public int? Unlocked { get; set; }
+    public int? AchievementCount { get; set; }
+    /// <summary>The owner's share of the set, 0-100.</summary>
+    public double? Completion { get; set; }
+    /// <summary>The average player's share of the set, 0-100.</summary>
+    public double? AverageCompletion { get; set; }
+    /// <summary>The owner's lifetime minutes; null without a playtime comparison.</summary>
+    public int? LifetimeMinutes { get; set; }
+    /// <summary>The average Steam owner's lifetime minutes.</summary>
+    public int? AverageMinutes { get; set; }
+    /// <summary>The median Steam owner's lifetime minutes, when known.</summary>
+    public int? MedianMinutes { get; set; }
 }
 
 public class GameSummary

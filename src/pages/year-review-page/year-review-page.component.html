@@ -259,5 +259,99 @@
                 </section>
             </div>
         }
+
+        <!-- Against other players: completion from the platforms' global unlock rates, Steam playtime from SteamSpy. -->
+        @if (review.community; as community) {
+            <section class="stat-grid" aria-label="Compared with other players">
+                @if (community.completionCompared > 0) {
+                    <div class="stat-tile">
+                        <small class="stat-tile__label">Beat the average completion</small>
+                        <strong class="stat-tile__value">{{ community.completionAboveAverage }} of {{ community.completionCompared }}</strong>
+                        <span class="stat-tile__detail">games where you've unlocked more than the average player</span>
+                    </div>
+                }
+                @if (community.playtimeCompared > 0) {
+                    <div class="stat-tile">
+                        <small class="stat-tile__label">Played longer than average</small>
+                        <strong class="stat-tile__value">{{ community.playtimeAboveAverage }} of {{ community.playtimeCompared }}</strong>
+                        <span class="stat-tile__detail">Steam games, against the average owner's lifetime playtime</span>
+                    </div>
+                }
+                @if (community.unlocksWithRarity > 0) {
+                    <div class="stat-tile">
+                        <small class="stat-tile__label">Rare unlocks</small>
+                        <strong class="stat-tile__value">{{ formatNumber(community.rareUnlocks) }}</strong>
+                        <span class="stat-tile__detail">earned by under {{ community.rareBelowPercent }}% of players</span>
+                    </div>
+                }
+                @if (community.averageUnlockRarity !== null) {
+                    <div class="stat-tile">
+                        <small class="stat-tile__label">Your typical unlock</small>
+                        <strong class="stat-tile__value">{{ formatRarity(community.averageUnlockRarity) }}</strong>
+                        <span class="stat-tile__detail">of players have each of this year's unlocks, on average</span>
+                    </div>
+                }
+            </section>
+
+            @if (community.games.length > 0) {
+                <section class="review-card" aria-labelledby="community-heading">
+                    <h2 class="review-card__title" id="community-heading">You vs the average player</h2>
+                    <p class="review-card__lead">How much of each game you've completed, from each platform's global unlock rates, and lifetime Steam playtime from SteamSpy's estimates.</p>
+                    <div class="compare-legend" aria-hidden="true">
+                        <span class="compare-legend__key compare-legend__key--you">You</span>
+                        <span class="compare-legend__key compare-legend__key--average">Average player</span>
+                    </div>
+                    <ul class="compare-list">
+                        @for (game of community.games; track game.platform + game.titleId) {
+                            <li class="compare-list__item">
+                                <div class="compare-list__game">
+                                    @if (game.imageUrl) {
+                                        <img class="compare-list__cover" [src]="game.imageUrl" alt="" loading="lazy">
+                                    } @else {
+                                        <span class="compare-list__cover compare-list__cover--placeholder"><i class="fas fa-gamepad" aria-hidden="true"></i></span>
+                                    }
+                                    <span class="compare-list__name">
+                                        <strong class="compare-list__title">{{ game.title }}</strong>
+                                        <small class="compare-list__meta"><i [class]="getPlatformIcon(game.platform)" aria-hidden="true"></i> {{ getPlatformName(game.platform) }}</small>
+                                    </span>
+                                </div>
+                                <div class="compare-list__charts">
+                                    @if (game.completion !== null && game.averageCompletion !== null) {
+                                        <div class="comparison" role="img" [attr.aria-label]="getCompletionSummary(game)">
+                                            <small class="comparison__label">Completion</small>
+                                            <span class="comparison__row">
+                                                <span class="comparison__track"><span class="comparison__bar comparison__bar--you" [style.width.%]="game.completion"></span></span>
+                                                <span class="comparison__value">{{ formatPercent(game.completion) }}</span>
+                                            </span>
+                                            <span class="comparison__row">
+                                                <span class="comparison__track"><span class="comparison__bar comparison__bar--average" [style.width.%]="game.averageCompletion"></span></span>
+                                                <span class="comparison__value">{{ formatPercent(game.averageCompletion) }}</span>
+                                            </span>
+                                            <small class="comparison__detail">{{ formatNumber(game.unlocked ?? 0) }} of {{ formatNumber(game.achievementCount ?? 0) }} unlocked</small>
+                                        </div>
+                                    }
+                                    @if (game.lifetimeMinutes !== null && game.averageMinutes !== null) {
+                                        <div class="comparison" role="img" [attr.aria-label]="getPlaytimeSummary(game)">
+                                            <small class="comparison__label">Lifetime playtime</small>
+                                            <span class="comparison__row">
+                                                <span class="comparison__track"><span class="comparison__bar comparison__bar--you" [style.width.%]="getPlaytimeWidth(game, game.lifetimeMinutes)"></span></span>
+                                                <span class="comparison__value">{{ formatMinutes(game.lifetimeMinutes) }}</span>
+                                            </span>
+                                            <span class="comparison__row">
+                                                <span class="comparison__track"><span class="comparison__bar comparison__bar--average" [style.width.%]="getPlaytimeWidth(game, game.averageMinutes)"></span></span>
+                                                <span class="comparison__value">{{ formatMinutes(game.averageMinutes) }}</span>
+                                            </span>
+                                            @if (game.medianMinutes !== null) {
+                                                <small class="comparison__detail">Half of owners play under {{ formatMinutes(game.medianMinutes) }}</small>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+        }
     }
 </main>

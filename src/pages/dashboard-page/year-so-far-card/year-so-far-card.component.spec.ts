@@ -32,7 +32,8 @@ describe('YearSoFarCardComponent', () => {
                 {genre: 'Action', games: 3, share: 0.5}, {genre: 'RPG', games: 1, share: 0.2}, {genre: 'Indie', games: 1, share: 0.1},
                 {genre: 'Puzzle', games: 1, share: 0.1}, {genre: 'Racing', games: 1, share: 0.1}
             ]
-        }
+        },
+        community: null
     };
 
     async function create(shown: IYearReview | null, accent: string = 'hsl(20, 80%, 68%)'): Promise<HTMLElement> {
@@ -112,6 +113,33 @@ describe('YearSoFarCardComponent', () => {
         const card = await create(review, FALLBACK_ART_COLOUR);
 
         expect((card.querySelector('.year-card') as HTMLElement).style.getPropertyValue('--year-accent-2')).toBe(FALLBACK_ART_COLOUR);
+    });
+
+    it('should fall back from the wide art to the cover, then hide the image', async () => {
+        const card = await create(review);
+        const image = card.querySelector('.year-games__art-image') as HTMLImageElement;
+
+        image.dispatchEvent(new Event('error'));
+        expect(image.getAttribute('src')).toBe('https://img/a.png');
+        expect(image.hidden).toBeFalse();
+
+        image.dispatchEvent(new Event('error'));
+        expect(image.hidden).toBeTrue();
+    });
+
+    it('should hide art without a cover to fall back to', async () => {
+        const component = (await create(review), fixture.componentInstance);
+        const image = document.createElement('img');
+
+        component.onArtError({target: image} as unknown as Event, {...review.games!.games[0], imageUrl: null});
+
+        expect(image.hidden).toBeTrue();
+    });
+
+    it('should say a game was played when nothing more is known', async () => {
+        await create(review);
+
+        expect(fixture.componentInstance.getGameDetail(review.games!.games[4])).toBe('Played');
     });
 
     it('should stay hidden when the year cannot be loaded or has no data', async () => {

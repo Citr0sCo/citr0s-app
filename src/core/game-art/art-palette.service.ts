@@ -41,7 +41,7 @@ export class ArtPaletteService {
 
     private readAccent(url: string): Promise<string> {
         return new Promise((resolve, reject) => {
-            const image = new Image();
+            const image = this.createImage();
             image.crossOrigin = 'anonymous';
             image.decoding = 'async';
             image.onload = () => {
@@ -54,6 +54,11 @@ export class ArtPaletteService {
             image.onerror = () => reject(new Error('The artwork could not be loaded.'));
             image.src = proxiedImageUrl(url);
         });
+    }
+
+    /** Separate so that tests can answer the passthrough request locally. */
+    protected createImage(): HTMLImageElement {
+        return new Image();
     }
 
     private static sample(image: HTMLImageElement): Uint8ClampedArray {

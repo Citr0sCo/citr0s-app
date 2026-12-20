@@ -52,8 +52,12 @@ public static class AchievementSync
 
             try
             {
-                var unlocks = await reader.GetUnlocks(title, cancellationToken).ConfigureAwait(false);
-                await Store(context, platform, title, unlocks.Where(unlock => unlock.UnlockedAt >= historyStart).ToList(), cancellationToken).ConfigureAwait(false);
+                var set = await reader.GetAchievements(title, cancellationToken).ConfigureAwait(false);
+                await Store(context, platform, title, set.Unlocks.Where(unlock => unlock.UnlockedAt >= historyStart).ToList(), cancellationToken).ConfigureAwait(false);
+                sync.TitleName = title.TitleName;
+                sync.AchievementCount = set.Total;
+                sync.UnlockedCount = set.Total == null ? null : set.Unlocked;
+                sync.AverageCompletion = set.Total == null ? null : set.AverageCompletion;
                 sync.Marker = title.Marker;
                 sync.SyncedAt = now;
                 sync.RetryAfter = null;

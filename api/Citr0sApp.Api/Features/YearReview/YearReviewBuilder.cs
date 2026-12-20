@@ -12,6 +12,9 @@ public static class YearReviewBuilder
     public const int RarestCount = 5;
     public const int TopUnlockGameCount = 5;
     public const int PlayedGameCount = 24;
+    public const int CommunityGameCount = 12;
+    /// <summary>Unlocks fewer than this share of players have count as rare.</summary>
+    public const double RareBelowPercent = 10;
 
     private static readonly (string Label, int From, int To)[] TimesOfDay =
     {
@@ -40,7 +43,8 @@ public static class YearReviewBuilder
         IReadOnlyDictionary<(string Platform, string TitleId), GameTitleRecord> titles,
         IEnumerable<AchievementUnlockRecord> unlocks,
         DateTime now,
-        IEnumerable<TitlePlayYearRecord>? playYears = null)
+        IEnumerable<TitlePlayYearRecord>? playYears = null,
+        CommunityData? community = null)
     {
         DateTime Local(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), timeZone);
 
@@ -56,6 +60,7 @@ public static class YearReviewBuilder
             .Where(row => row.Year == year)
             .ToList();
         var playtime = localHours.Count == 0 ? null : BuildPlaytime(localHours, titles);
+        var games = BuildGames(localHours.Select(item => item.Hour), localUnlocks.Select(item => item.Unlock), localPlays, titles);
 
         return new Types.YearReview
         {
@@ -65,7 +70,8 @@ public static class YearReviewBuilder
             TimeZone = timeZone.Id,
             Playtime = playtime,
             Achievements = localUnlocks.Count == 0 ? null : BuildAchievements(localUnlocks),
-            Games = BuildGames(localHours.Select(item => item.Hour), localUnlocks.Select(item => item.Unlock), localPlays, titles)
+            Games = games.Summary,
+            Community = BuildCommunity(games.All, localUnlocks.Select(item => item.Unlock), titles, community ?? new CommunityData())
         };
     }
 
@@ -73,7 +79,7 @@ public static class YearReviewBuilder
     /// Every title with tracked minutes, an unlock or a reported play in the year. Minutes rank first
     /// because they are the truest measure; unlocks and recency order the games without them.
     /// </summary>
-    private static GameSummary? BuildGames(
+    private static (GameSummary? Summary, List<PlayedGame> All) BuildGames(
         IEnumerable<PlaytimeHourRecord> hours,
         IEnumerable<AchievementUnlockRecord> unlocks,
         IEnumerable<TitlePlayYearRecord> plays,
@@ -129,7 +135,7 @@ public static class YearReviewBuilder
         // A title known only by ID (its title row was cleaned up) has nothing to show.
         var known = games.Values.Where(game => game.Title != game.TitleId || game.ImageUrl != null).ToList();
         if (known.Count == 0)
-            return null;
+            return (null, known);
 
         foreach (var game in known)
             game.Minutes = Round(minutes.GetValueOrDefault((game.Platform, game.TitleId)));
@@ -152,7 +158,7 @@ public static class YearReviewBuilder
         }
 
         var classified = byGenre.Values.Sum(value => value.Weight);
-        return new GameSummary
+        var summary = new GameSummary
         {
             GamesPlayed = ordered.Count,
             Platforms = ordered
@@ -168,6 +174,83 @@ public static class YearReviewBuilder
                 .Take(TopGenreCount)
                 .Select(pair => new GenreGames { Genre = pair.Key, Games = pair.Value.Games, Share = classified > 0 ? pair.Value.Weight / classified : 0 })
                 .ToList()
+        };
+        return (summary, ordered);
+    }
+
+    /// <summary>
+    /// Sets each game played in the year against other players: its completion against the average
+    /// player's (every platform), and its lifetime playtime against the average Steam owner's.
+    /// </summary>
+    private static CommunitySummary? BuildCommunity(
+        List<PlayedGame> games,
+        IEnumerable<AchievementUnlockRecord> unlocks,
+        IReadOnlyDictionary<(string, string), GameTitleRecord> titles,
+        CommunityData community)
+    {
+        var sets = community.AchievementSets
+            .Where(set => set.AchievementCount > 0 && set.UnlockedCount != null && set.AverageCompletion != null)
+            .ToList();
+        var setsById = sets.ToDictionary(set => (set.Platform, set.TitleId));
+        // A game can have several trophy sets (PS4 and PS5): the one played most stands for it.
+        var setsByName = sets
+            .Where(set => !string.IsNullOrEmpty(set.TitleName))
+            .GroupBy(set => (set.Platform, Name: MatchName(set.TitleName!)))
+            .Where(group => group.Key.Name.Length > 0)
+            .ToDictionary(group => group.Key, group => group.OrderByDescending(set => set.UnlockedCount).First());
+
+        var compared = new List<CommunityGame>();
+        foreach (var game in games)
+        {
+            var set = setsById.GetValueOrDefault((game.Platform, game.TitleId))
+                ?? setsByName.GetValueOrDefault((game.Platform, MatchName(game.Title)));
+            titles.TryGetValue((game.Platform, game.TitleId), out var title);
+            var hasPlaytime = title?.CommunityAverageMinutes is > 0
+                && community.LifetimeMinutes.TryGetValue((game.Platform, game.TitleId), out var lifetime) && lifetime > 0;
+            if (set == null && !hasPlaytime)
+                continue;
+
+            var item = new CommunityGame
+            {
+                Platform = game.Platform,
+                TitleId = game.TitleId,
+                Title = game.Title,
+                ImageUrl = game.ImageUrl,
+                ArtUrl = game.ArtUrl
+            };
+            if (set != null)
+            {
+                item.Unlocked = set.UnlockedCount;
+                item.AchievementCount = set.AchievementCount;
+                item.Completion = Math.Min(100, 100.0 * set.UnlockedCount!.Value / set.AchievementCount!.Value);
+                item.AverageCompletion = set.AverageCompletion;
+            }
+            if (hasPlaytime)
+            {
+                item.LifetimeMinutes = community.LifetimeMinutes[(game.Platform, game.TitleId)];
+                item.AverageMinutes = title!.CommunityAverageMinutes;
+                item.MedianMinutes = title.CommunityMedianMinutes;
+            }
+            compared.Add(item);
+        }
+
+        var rates = unlocks.Select(unlock => unlock.RarityPercent).OfType<double>().ToList();
+        if (compared.Count == 0 && rates.Count == 0)
+            return null;
+
+        var withCompletion = compared.Where(game => game.Completion != null).ToList();
+        var withPlaytime = compared.Where(game => game.LifetimeMinutes != null).ToList();
+        return new CommunitySummary
+        {
+            Games = compared.Take(CommunityGameCount).ToList(),
+            CompletionCompared = withCompletion.Count,
+            CompletionAboveAverage = withCompletion.Count(game => game.Completion > game.AverageCompletion),
+            PlaytimeCompared = withPlaytime.Count,
+            PlaytimeAboveAverage = withPlaytime.Count(game => game.LifetimeMinutes > game.AverageMinutes),
+            UnlocksWithRarity = rates.Count,
+            RareUnlocks = rates.Count(rate => rate < RareBelowPercent),
+            RareBelowPercent = RareBelowPercent,
+            AverageUnlockRarity = rates.Count == 0 ? null : rates.Average()
         };
     }
 
@@ -358,4 +441,12 @@ public static class YearReviewBuilder
         new(title.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
 
     private static int Round(double minutes) => (int)Math.Round(minutes, MidpointRounding.AwayFromZero);
+}
+
+/// <summary>What the year's games are compared with: the achievement sets as last read, and the owner's lifetime minutes.</summary>
+public sealed class CommunityData
+{
+    public IReadOnlyList<AchievementSyncRecord> AchievementSets { get; init; } = Array.Empty<AchievementSyncRecord>();
+    /// <summary>The owner's latest lifetime minutes per title.</summary>
+    public IReadOnlyDictionary<(string Platform, string TitleId), int> LifetimeMinutes { get; init; } = new Dictionary<(string, string), int>();
 }

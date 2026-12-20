@@ -143,7 +143,7 @@ public sealed class PsnActivityProvider : IActivityProvider, IAchievementReader
     /// <summary>Two requests per title: the owner's earned dates, then the trophy names.</summary>
     public int TitlesPerPoll => 10;
 
-    public async Task<List<AchievementUnlock>> GetUnlocks(AchievementTitle title, CancellationToken cancellationToken)
+    public async Task<AchievementSet> GetAchievements(AchievementTitle title, CancellationToken cancellationToken)
     {
         using var client = _httpClientFactory.CreateClient();
         client.Timeout = TimeSpan.FromSeconds(20);
@@ -153,7 +153,15 @@ public sealed class PsnActivityProvider : IActivityProvider, IAchievementReader
         if (!earnedDocument.RootElement.TryGetProperty("trophies", out var earnedTrophies) || earnedTrophies.ValueKind != JsonValueKind.Array)
             throw new JsonException("PSN did not return the earned trophies.");
 
-        var unlocks = new List<AchievementUnlock>();
+        // The owner's list holds every trophy of the set, earned or not, each with its global earn rate.
+        var set = new AchievementSet
+        {
+            Total = earnedTrophies.GetArrayLength(),
+            Unlocked = earnedTrophies.EnumerateArray().Count(trophy => trophy.TryGetProperty("earned", out var earned) && earned.ValueKind == JsonValueKind.True),
+            AverageCompletion = AchievementSet.Mean(earnedTrophies.EnumerateArray().Select(trophy =>
+                double.TryParse(GetString(trophy, "trophyEarnedRate"), NumberStyles.Float, CultureInfo.InvariantCulture, out var rate) ? rate : (double?)null))
+        };
+        var unlocks = set.Unlocks;
         foreach (var trophy in earnedTrophies.EnumerateArray())
         {
             if (!trophy.TryGetProperty("earned", out var earned) || earned.ValueKind != JsonValueKind.True
@@ -170,7 +178,7 @@ public sealed class PsnActivityProvider : IActivityProvider, IAchievementReader
         }
 
         if (unlocks.Count == 0)
-            return unlocks;
+            return set;
 
         using var namesDocument = JsonDocument.Parse(await GetJson(client, $"{ApiBaseUrl}/trophy/v1/{query}", cancellationToken).ConfigureAwait(false));
         if (namesDocument.RootElement.TryGetProperty("trophies", out var definitions) && definitions.ValueKind == JsonValueKind.Array)
@@ -187,7 +195,7 @@ public sealed class PsnActivityProvider : IActivityProvider, IAchievementReader
             }
         }
 
-        return unlocks;
+        return set;
     }
 
     private async Task<List<ActivityEntry>> GetAllGames(HttpClient client, CancellationToken cancellationToken)

@@ -227,7 +227,7 @@ public sealed class XboxActivityProvider : IActivityProvider, IAchievementReader
     /// <summary>One request per title (more only for very long lists), keeping polls far below OpenXBL's 150 an hour.</summary>
     public int TitlesPerPoll => 6;
 
-    public async Task<List<AchievementUnlock>> GetUnlocks(AchievementTitle title, CancellationToken cancellationToken)
+    public async Task<AchievementSet> GetAchievements(AchievementTitle title, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(_xuid))
             throw new InvalidOperationException("The Xbox user ID is not known yet; it comes from the title history.");
@@ -238,7 +238,9 @@ public sealed class XboxActivityProvider : IActivityProvider, IAchievementReader
         client.DefaultRequestHeaders.Add("X-Authorization", _apiKey);
         client.DefaultRequestHeaders.Add("Accept", "application/json");
 
-        var unlocks = new List<AchievementUnlock>();
+        // The player list holds every achievement of the title, achieved or not, each with its rarity.
+        var set = new AchievementSet { Total = 0 };
+        var rates = new List<double?>();
         string? continuation = null;
         for (var page = 0; page < 5; page++)
         {
@@ -255,15 +257,32 @@ public sealed class XboxActivityProvider : IActivityProvider, IAchievementReader
             if (!TryGetProperty(content, "achievements", out var achievements) || achievements.ValueKind != JsonValueKind.Array)
                 throw new InvalidOperationException("OpenXBL did not return an achievements list.");
 
-            unlocks.AddRange(achievements.EnumerateArray().Select(ToUnlock).OfType<AchievementUnlock>());
+            foreach (var achievement in achievements.EnumerateArray())
+            {
+                set.Total++;
+                rates.Add(GetRarity(achievement));
+                if ("Achieved".Equals(GetString(achievement, "progressState"), StringComparison.OrdinalIgnoreCase))
+                    set.Unlocked++;
+            }
+            set.Unlocks.AddRange(achievements.EnumerateArray().Select(ToUnlock).OfType<AchievementUnlock>());
 
             continuation = TryGetProperty(content, "pagingInfo", out var paging) ? GetString(paging, "continuationToken") : null;
             if (string.IsNullOrEmpty(continuation))
                 break;
         }
 
-        return unlocks;
+        // Five pages cover any real title; a list cut short has no reliable size.
+        if (!string.IsNullOrEmpty(continuation))
+            set.Total = null;
+        set.AverageCompletion = AchievementSet.Mean(rates);
+        return set;
     }
+
+    private static double? GetRarity(JsonElement achievement) =>
+        TryGetProperty(achievement, "rarity", out var rarity)
+        && TryGetProperty(rarity, "currentPercentage", out var percentage) && percentage.ValueKind == JsonValueKind.Number
+            ? percentage.GetDouble()
+            : null;
 
     private static AchievementUnlock? ToUnlock(JsonElement achievement)
     {
@@ -276,11 +295,6 @@ public sealed class XboxActivityProvider : IActivityProvider, IAchievementReader
         var id = GetString(achievement, "id");
         if (string.IsNullOrWhiteSpace(id))
             return null;
-
-        double? rarity = TryGetProperty(achievement, "rarity", out var rarityElement)
-            && TryGetProperty(rarityElement, "currentPercentage", out var percentage) && percentage.ValueKind == JsonValueKind.Number
-                ? percentage.GetDouble()
-                : null;
 
         int? gamerscore = null;
         if (TryGetProperty(achievement, "rewards", out var rewards) && rewards.ValueKind == JsonValueKind.Array)
@@ -301,7 +315,7 @@ public sealed class XboxActivityProvider : IActivityProvider, IAchievementReader
             Name = GetString(achievement, "name"),
             IconUrl = icon,
             UnlockedAt = unlockedAt,
-            RarityPercent = rarity,
+            RarityPercent = GetRarity(achievement),
             Gamerscore = gamerscore
         };
     }

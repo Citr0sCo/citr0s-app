@@ -81,6 +81,38 @@ export interface IAchievementSummary {
     gamerscore: number;
 }
 
+/** A game of the year against other players; either comparison may be missing. */
+export interface ICommunityGame {
+    platform: ActivityPlatform;
+    titleId: string;
+    title: string;
+    imageUrl: string | null;
+    artUrl: string | null;
+    /** Achievements unlocked ever, of achievementCount. */
+    unlocked: number | null;
+    achievementCount: number | null;
+    /** The owner's and the average player's share of the achievements, 0-100. */
+    completion: number | null;
+    averageCompletion: number | null;
+    /** Lifetime minutes: the owner's, and the average and median Steam owner's (SteamSpy). */
+    lifetimeMinutes: number | null;
+    averageMinutes: number | null;
+    medianMinutes: number | null;
+}
+
+export interface ICommunitySummary {
+    games: ICommunityGame[];
+    completionCompared: number;
+    completionAboveAverage: number;
+    playtimeCompared: number;
+    playtimeAboveAverage: number;
+    unlocksWithRarity: number;
+    rareUnlocks: number;
+    rareBelowPercent: number;
+    /** On average, the share of players who have each of the year's unlocks, 0-100. */
+    averageUnlockRarity: number | null;
+}
+
 export interface IYearReview {
     year: number;
     isPartial: boolean;
@@ -90,4 +122,5 @@ export interface IYearReview {
     playtime: IPlaytimeSummary | null;
     achievements: IAchievementSummary | null;
     games: IGameSummary | null;
+    community: ICommunitySummary | null;
 }

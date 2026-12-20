@@ -57,6 +57,28 @@ describe('YearReviewPageComponent', () => {
                 {platform: 'psn', titleId: 'p2', title: 'Gran Turismo 7', imageUrl: null, artUrl: null, genres: ['Racing'], minutes: 0, unlocks: 0, lastPlayed: new Date(2026, 1, 9)}
             ],
             genres: [{genre: 'Action', games: 1, share: 0.25}, {genre: 'RPG', games: 1, share: 0.25}, {genre: 'Racing', games: 1, share: 0.5}]
+        },
+        community: {
+            games: [
+                {
+                    platform: 'steam', titleId: '1', title: 'Hades II', imageUrl: 'https://img/hades.png', artUrl: null,
+                    unlocked: 32, achievementCount: 50, completion: 64, averageCompletion: 18.4,
+                    lifetimeMinutes: 1500, averageMinutes: 6000, medianMinutes: 2400
+                },
+                {
+                    platform: 'psn', titleId: 'NPWR1', title: 'Astro Bot', imageUrl: null, artUrl: null,
+                    unlocked: 1, achievementCount: 40, completion: 2.5, averageCompletion: 30,
+                    lifetimeMinutes: null, averageMinutes: null, medianMinutes: null
+                }
+            ],
+            completionCompared: 2,
+            completionAboveAverage: 1,
+            playtimeCompared: 1,
+            playtimeAboveAverage: 0,
+            unlocksWithRarity: 13,
+            rareUnlocks: 4,
+            rareBelowPercent: 10,
+            averageUnlockRarity: 21.37
         }
     };
 
@@ -196,11 +218,106 @@ describe('YearReviewPageComponent', () => {
         expect([date.getFullYear(), date.getMonth(), date.getDate()]).toEqual([2026, 2, 29]);
     });
 
+    it('should fall back from the wide art to the cover, then hide the image', async () => {
+        await create();
+        const image = (harness.routeNativeElement as HTMLElement).querySelector('.game-wall__art') as HTMLImageElement;
+
+        image.dispatchEvent(new Event('error'));
+        expect(image.getAttribute('src')).toBe('https://img/hades.png');
+        expect(image.hidden).toBeFalse();
+
+        image.dispatchEvent(new Event('error'));
+        expect(image.hidden).toBeTrue();
+    });
+
+    it('should hide art without a cover to fall back to', async () => {
+        await create();
+        const image = document.createElement('img');
+
+        component.onArtError({target: image} as unknown as Event, {...review.games!.games[2]});
+
+        expect(image.hidden).toBeTrue();
+    });
+
+    it('should ignore colours read for a year no longer shown', async () => {
+        await create();
+        let finish: (accent: string) => void = () => undefined;
+        palette.getAccent.and.returnValue(new Promise((resolve) => finish = resolve));
+
+        // Another route, so a new page component.
+        component = await harness.navigateByUrl('/year-in-review/2025', YearReviewPageComponent);
+        expect(palette.getAccent).toHaveBeenCalled();
+        component.review = {...review, year: 2024};
+        finish('hsl(1, 50%, 68%)');
+        await harness.fixture.whenStable();
+
+        expect(component.accents).toEqual([]);
+    });
+
     it('should lead with the games played when playtime was not tracked', async () => {
         await create([2026], '/year-in-review', {...review, playtime: null});
 
         expect(text()).not.toContain("wasn't tracked");
         expect(text()).toContain('3 games played');
+    });
+
+    describe('against other players', () => {
+        function rows(): HTMLElement[] {
+            return Array.from((harness.routeNativeElement as HTMLElement).querySelectorAll('.compare-list__item'));
+        }
+
+        it('should sum up how the year compares', async () => {
+            await create();
+
+            const tiles = Array.from((harness.routeNativeElement as HTMLElement).querySelectorAll('[aria-label="Compared with other players"] .stat-tile'))
+                .map((tile) => Array.from(tile.children).map((part) => part.textContent!.trim()));
+            expect(tiles).toEqual([
+                ['Beat the average completion', '1 of 2', "games where you've unlocked more than the average player"],
+                ['Played longer than average', '0 of 1', "Steam games, against the average owner's lifetime playtime"],
+                ['Rare unlocks', '4', 'earned by under 10% of players'],
+                ['Your typical unlock', '21.4%', "of players have each of this year's unlocks, on average"]
+            ]);
+        });
+
+        it('should set each game against the average player', async () => {
+            await create();
+            const [hades, astro] = rows();
+            const charts = (row: HTMLElement) => Array.from(row.querySelectorAll('[role="img"]')).map((chart) => chart.getAttribute('aria-label'));
+
+            expect(charts(hades)).toEqual(['Completion: you 64%, the average player 18%', 'Lifetime playtime: you 25h, the average owner 100h']);
+            expect(hades.textContent).toContain('32 of 50 unlocked');
+            expect(hades.textContent).toContain('Half of owners play under 40h');
+            expect(charts(astro)).toEqual(['Completion: you 2.5%, the average player 30%']);
+            expect(astro.querySelector('.compare-list__cover--placeholder')).not.toBeNull();
+        });
+
+        it('should scale both playtime bars to the longer of the two', async () => {
+            await create();
+            const bars = Array.from(rows()[0].querySelectorAll<HTMLElement>('.comparison:last-child .comparison__bar')).map((bar) => bar.style.width);
+
+            expect(bars).toEqual(['25%', '100%']);
+        });
+
+        it('should leave out comparisons that are not known', async () => {
+            await create([2026], '/year-in-review', {...review, community: {...review.community!, completionCompared: 0, playtimeCompared: 0, unlocksWithRarity: 0, averageUnlockRarity: null, games: []}});
+
+            expect((harness.routeNativeElement as HTMLElement).querySelectorAll('[aria-label="Compared with other players"] .stat-tile').length).toBe(0);
+            expect((harness.routeNativeElement as HTMLElement).querySelector('#community-heading')).toBeNull();
+        });
+
+        it('should show nothing without a comparison', async () => {
+            await create([2026], '/year-in-review', {...review, community: null});
+
+            expect((harness.routeNativeElement as HTMLElement).querySelector('[aria-label="Compared with other players"]')).toBeNull();
+        });
+
+        it('should format shares and scale empty playtime safely', async () => {
+            await create();
+
+            expect(component.formatPercent(0)).toBe('0%');
+            expect(component.formatPercent(100)).toBe('100%');
+            expect(component.getPlaytimeWidth({...review.community!.games[0], lifetimeMinutes: 0, averageMinutes: 0}, 0)).toBe(0);
+        });
     });
 
     it('should lead with the unlocks when only achievements are known', async () => {

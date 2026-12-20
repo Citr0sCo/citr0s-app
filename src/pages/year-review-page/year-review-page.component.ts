@@ -2,7 +2,7 @@ import {ChangeDetectionStrategy, ChangeDetectorRef, Component, inject, OnDestroy
 import {ActivatedRoute, Router} from "@angular/router";
 import {Subject, switchMap, takeUntil, of, catchError, map, distinctUntilChanged} from 'rxjs';
 import {YearReviewService} from "../../services/year-review/year-review.service";
-import {IGameMinutes, IPlayedGame, IYearReview, Weekday} from "../../services/year-review/types/year-review.type";
+import {ICommunityGame, IGameMinutes, IPlayedGame, IYearReview, Weekday} from "../../services/year-review/types/year-review.type";
 import {ActivityPlatform} from "../../services/activity/types/activity-feed.type";
 import {IChartDatum} from "../../core/charts/chart.types";
 import {ArtPaletteService, FALLBACK_ART_COLOUR} from "../../core/game-art/art-palette.service";
@@ -122,6 +122,25 @@ export class YearReviewPageComponent implements OnInit, OnDestroy {
 
     public formatRarity(percent: number): string {
         return percent < 1 ? `${Math.round(percent * 100) / 100}%` : `${Math.round(percent * 10) / 10}%`;
+    }
+
+    /** Shares of a set, 0-100: one decimal under 10%, then whole numbers. */
+    public formatPercent(percent: number): string {
+        return percent < 10 && percent > 0 ? `${Math.round(percent * 10) / 10}%` : `${Math.round(percent)}%`;
+    }
+
+    public getCompletionSummary(game: ICommunityGame): string {
+        return `Completion: you ${this.formatPercent(game.completion ?? 0)}, the average player ${this.formatPercent(game.averageCompletion ?? 0)}`;
+    }
+
+    public getPlaytimeSummary(game: ICommunityGame): string {
+        return `Lifetime playtime: you ${this.formatMinutes(game.lifetimeMinutes ?? 0)}, the average owner ${this.formatMinutes(game.averageMinutes ?? 0)}`;
+    }
+
+    /** Both playtime bars share one scale: the longer of the two fills the row. */
+    public getPlaytimeWidth(game: ICommunityGame, minutes: number): number {
+        const longest = Math.max(game.lifetimeMinutes ?? 0, game.averageMinutes ?? 0);
+        return longest > 0 ? minutes / longest * 100 : 0;
     }
 
     /** API dates are plain local dates ("2026-07-04"): parse them as local, not UTC. */
