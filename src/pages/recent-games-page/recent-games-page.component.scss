@@ -321,34 +321,20 @@ $compare-average: rgba(255, 255, 255, 0.3);
     // Keeps the backdrop's negative z-index inside the card, above its background.
     isolation: isolate;
 
-    // The game's artwork behind the card, strongest on the right and faded under the text.
+    // The game's artwork behind the card, blurred until only its colours are left, so the text stays readable.
     &__backdrop {
         position: absolute;
         inset: 0;
         z-index: -1;
+        overflow: hidden;
         pointer-events: none;
 
-        // Darkens the art enough for the text and bars on top to stay readable.
+        // Evens the wash out and keeps it dark under the text.
         &::after {
             position: absolute;
             inset: 0;
             content: "";
-            background:
-                linear-gradient(90deg, rgba(20, 18, 28, 0.94) 0%, rgba(20, 18, 28, 0.8) 45%, rgba(20, 18, 28, 0.55) 100%),
-                linear-gradient(0deg, rgba(20, 18, 28, 0.6), transparent 60%);
-        }
-
-        // A cover is square and small: blurred into a wash of its colours rather than shown as a picture.
-        &--cover &-image {
-            filter: blur(28px) saturate(1.3);
-            transform: scale(1.3);
-            opacity: 0.6;
-        }
-
-        @media (max-width: $mobile-width) {
-            &::after {
-                background: linear-gradient(180deg, rgba(20, 18, 28, 0.7), rgba(20, 18, 28, 0.92) 55%);
-            }
+            background: linear-gradient(90deg, rgba(20, 18, 28, 0.82), rgba(20, 18, 28, 0.6));
         }
     }
 
@@ -356,8 +342,10 @@ $compare-average: rgba(255, 255, 255, 0.3);
         width: 100%;
         height: 100%;
         object-fit: cover;
-        object-position: center 30%;
-        opacity: 0.75;
+        // A heavy blur leaves colour only; the scale hides the blur's faded edges.
+        filter: blur(60px) saturate(1.4);
+        transform: scale(1.5);
+        opacity: 0.8;
     }
 
     // Cover and name on the left, the facts on the right; the facts wrap below on phones.
