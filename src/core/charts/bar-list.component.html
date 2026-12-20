@@ -1,0 +1,11 @@
+<ul class="bar-list" [attr.aria-label]="label">
+    @for (datum of data; track datum.key) {
+        <li class="bar-list__item" [attr.title]="datum.detail ?? null">
+            <span class="bar-list__label">{{ datum.label }}</span>
+            <span class="bar-list__track">
+                <span class="bar-list__fill" [style.width]="getWidth(datum)"></span>
+                <span class="bar-list__value">{{ datum.valueLabel }}</span>
+            </span>
+        </li>
+    }
+</ul>

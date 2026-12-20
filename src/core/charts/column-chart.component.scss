@@ -1,0 +1,139 @@
+// Column chart: one series of vertical columns on a shared baseline.
+// Only the tallest column is labelled; the others show their value in a tooltip.
+
+$plot-height: 150px;
+$column-width: 24px;
+$text: #f4f2f8;
+$text-muted: rgba(255, 255, 255, 0.5);
+$baseline: rgba(255, 255, 255, 0.12);
+$tooltip-background: #26222f;
+$tooltip-border: rgba(255, 255, 255, 0.14);
+$focus-ring: rgba(182, 151, 255, 0.6);
+
+:host {
+    display: block;
+}
+
+.column-chart {
+    // The row of columns, sitting on the baseline.
+    &__columns {
+        display: grid;
+        grid-auto-columns: minmax(0, 1fr);
+        grid-auto-flow: column;
+        gap: 4px;
+        border-bottom: 1px solid $baseline;
+    }
+
+    // One month (or category): the hover and focus target.
+    &__column {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding-top: 18px;
+        outline: none;
+        cursor: default;
+
+        &:focus-visible {
+            border-radius: 6px;
+            box-shadow: inset 0 0 0 1px $focus-ring;
+        }
+
+        &:hover,
+        &:focus-visible {
+            .column-chart__bar {
+                filter: brightness(1.15);
+            }
+
+            .column-chart__tip {
+                display: block;
+            }
+
+            // The tooltip repeats the peak's value, so hide the label it would cover.
+            .column-chart__cap {
+                visibility: hidden;
+            }
+        }
+    }
+
+    &__plot {
+        position: relative;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        width: 100%;
+        height: $plot-height;
+    }
+
+    // Rounded at the top, square where it meets the baseline.
+    &__bar {
+        width: min(#{$column-width}, 70%);
+        background: var(--series-single, #9887ef);
+        border-radius: 4px 4px 0 0;
+    }
+
+    // Value label above the tallest column.
+    &__cap {
+        position: absolute;
+        bottom: calc(100% + 4px);
+        color: $text;
+        font-size: 0.65rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    // Short name under each column, such as "Jan".
+    &__label {
+        position: absolute;
+        top: calc(100% + 6px);
+        color: $text-muted;
+        font-size: 0.62rem;
+    }
+
+    &__tip {
+        position: absolute;
+        bottom: calc(100% - 8px);
+        left: 50%;
+        z-index: 2;
+        display: none;
+        min-width: 110px;
+        padding: 7px 9px;
+        color: $text;
+        font-size: 0.68rem;
+        background: $tooltip-background;
+        border: 1px solid $tooltip-border;
+        border-radius: 8px;
+        transform: translateX(-50%);
+        pointer-events: none;
+    }
+
+    &__tip-detail {
+        display: block;
+        margin-top: 2px;
+        color: rgba(255, 255, 255, 0.6);
+    }
+}
+
+// The same data as a table, folded away under the chart.
+.chart-table {
+    margin-top: 28px;
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 0.68rem;
+
+    &__toggle {
+        cursor: pointer;
+    }
+
+    &__table {
+        width: 100%;
+        margin-top: 8px;
+        border-collapse: collapse;
+        font-variant-numeric: tabular-nums;
+    }
+
+    &__cell {
+        padding: 4px 6px;
+        text-align: left;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+}

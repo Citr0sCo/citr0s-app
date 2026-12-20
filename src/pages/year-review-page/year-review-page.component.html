@@ -1,0 +1,227 @@
+<main class="year-review">
+    <header class="year-review__hero">
+        <div>
+            <a class="year-review__back-link" routerLink="/welcome"><i class="fas fa-arrow-left" aria-hidden="true"></i> Dashboard</a>
+            <span class="year-review__eyebrow">Year in review</span>
+            <h1 class="year-review__title">{{ selectedYear ?? 'Your year' }} in games</h1>
+            @if (review) {
+                <p class="year-review__note">
+                    @if (review.isPartial) {
+                        So far this year, updated as you play.
+                    } @else if (review.isSaved) {
+                        A saved summary of the whole year.
+                    } @else {
+                        The whole year across Steam, PlayStation and Xbox.
+                    }
+                    @if (isTrackedFromLate()) {
+                        Playtime is tracked from {{ toDate(review.playtime!.trackedFrom) | date : 'd MMMM y' }}.
+                    }
+                    @if (!review.playtime) {
+                        Playtime wasn't tracked yet this year, so this year is told through achievements and trophies.
+                    }
+                </p>
+            }
+        </div>
+        <div class="year-review__hero-side">
+            @if (years.length > 0) {
+                <label class="year-picker">
+                    <span class="year-picker__label">Year</span>
+                    <select class="year-picker__select" [value]="selectedYear" (change)="selectYear($any($event.target).value)">
+                        @for (year of years; track year) {
+                            <option [value]="year" [selected]="year === selectedYear">{{ year }}</option>
+                        }
+                    </select>
+                </label>
+            }
+            @if (review?.playtime; as playtime) {
+                <div class="hero-figure">
+                    <strong class="hero-figure__value">{{ formatMinutes(playtime.totalMinutes) }}</strong>
+                    <span class="hero-figure__caption">played across {{ playtime.gamesPlayed }} {{ playtime.gamesPlayed === 1 ? 'game' : 'games' }}</span>
+                </div>
+            } @else if (review?.achievements; as achievements) {
+                <div class="hero-figure">
+                    <strong class="hero-figure__value">{{ formatNumber(achievements.total) }}</strong>
+                    <span class="hero-figure__caption">achievements and trophies unlocked</span>
+                </div>
+            }
+        </div>
+    </header>
+
+    @if (isLoading) {
+        <p class="year-review__message"><span class="year-review__pulse"></span> Loading the year in review…</p>
+    } @else if (hasError) {
+        <p class="year-review__message">The year in review couldn't be loaded. Try again in a moment.</p>
+    } @else if (!review) {
+        <p class="year-review__message">There's no gaming data yet. It fills in as games are played.</p>
+    } @else {
+        @if (review.playtime; as playtime) {
+            <section class="stat-grid" aria-label="Playtime highlights">
+                <div class="stat-tile">
+                    <small class="stat-tile__label">Days played</small>
+                    <strong class="stat-tile__value">{{ playtime.daysPlayed }}</strong>
+                </div>
+                <div class="stat-tile">
+                    <small class="stat-tile__label">Longest streak</small>
+                    <strong class="stat-tile__value">{{ playtime.longestStreak?.days ?? 0 }} {{ playtime.longestStreak?.days === 1 ? 'day' : 'days' }}</strong>
+                    @if (playtime.longestStreak; as streak) {
+                        <span class="stat-tile__detail">{{ toDate(streak.from) | date : 'd MMM' }} – {{ toDate(streak.to) | date : 'd MMM' }}</span>
+                    }
+                </div>
+                <div class="stat-tile">
+                    <small class="stat-tile__label">Busiest day</small>
+                    @if (playtime.busiestDay; as busiest) {
+                        <strong class="stat-tile__value">{{ formatMinutes(busiest.minutes) }}</strong>
+                        <span class="stat-tile__detail">{{ toDate(busiest.date) | date : 'EEEE d MMM' }}</span>
+                    }
+                </div>
+                <div class="stat-tile">
+                    <small class="stat-tile__label">Favourite day</small>
+                    <strong class="stat-tile__value">{{ getBusiestWeekday() ?? '—' }}</strong>
+                </div>
+            </section>
+
+            <section class="review-card" aria-labelledby="platforms-heading">
+                <h2 class="review-card__title" id="platforms-heading">Where you played</h2>
+                <div class="platform-split" role="img" [attr.aria-label]="getPlatformSummary()">
+                    @for (share of getPlatformShares(); track share.platform) {
+                        <span class="platform-split__part platform-split__part--{{ share.platform }}" [style.flex-grow]="share.share">
+                            @if (share.share >= 0.12) {
+                                {{ formatShare(share.share) }}
+                            }
+                        </span>
+                    }
+                </div>
+                <ul class="platform-legend">
+                    @for (share of getPlatformShares(); track share.platform) {
+                        <li class="platform-legend__item">
+                            <span class="platform-legend__swatch platform-legend__swatch--{{ share.platform }}"></span>
+                            <i [class]="getPlatformIcon(share.platform)" aria-hidden="true"></i>
+                            {{ getPlatformName(share.platform) }} <b>{{ share.valueLabel }}</b>
+                        </li>
+                    }
+                </ul>
+            </section>
+
+            <section class="review-card" aria-labelledby="top-games-heading">
+                <h2 class="review-card__title" id="top-games-heading">Most played</h2>
+                <ol class="game-list">
+                    @for (game of playtime.topGames; track game.platform + game.titleId; let rank = $index) {
+                        <li class="game-list__item">
+                            <span class="game-list__rank">{{ rank + 1 }}</span>
+                            @if (game.imageUrl) {
+                                <img class="game-list__cover" [src]="game.imageUrl" alt="" loading="lazy">
+                            } @else {
+                                <span class="game-list__cover game-list__cover--placeholder"><i class="fas fa-gamepad" aria-hidden="true"></i></span>
+                            }
+                            <span class="game-list__name">
+                                <strong class="game-list__title">{{ game.title }}</strong>
+                                <small class="game-list__meta"><i [class]="getPlatformIcon(game.platform)" aria-hidden="true"></i> {{ getPlatformName(game.platform) }}@if (game.genres.length) { · {{ game.genres.join(', ') }}}</small>
+                            </span>
+                            <span class="game-list__value">{{ formatMinutes(game.minutes) }} <small class="game-list__value-detail">{{ formatShare(game.share) }}</small></span>
+                        </li>
+                    }
+                </ol>
+            </section>
+
+            <section class="review-card" aria-labelledby="months-heading">
+                <h2 class="review-card__title" id="months-heading">Month by month</h2>
+                <column-chart [data]="getMonthPlaytime()" label="Month" valueHeading="Playtime"></column-chart>
+                @if (getMonthTopGames().length > 0) {
+                    <h3 class="review-card__subtitle">Top game each month</h3>
+                    <ul class="month-games">
+                        @for (item of getMonthTopGames(); track item.month) {
+                            <li class="month-games__item">
+                                <small class="month-games__month">{{ item.month }}</small>
+                                <strong class="month-games__title">{{ item.game.title }}</strong>
+                                <span class="month-games__time">{{ formatMinutes(item.game.minutes) }}</span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+
+            <div class="card-pair">
+                <section class="review-card" aria-labelledby="weekdays-heading">
+                    <h2 class="review-card__title" id="weekdays-heading">Days of the week</h2>
+                    <bar-list [data]="getWeekdayPlaytime()" label="Playtime by day of the week"></bar-list>
+                </section>
+                <section class="review-card" aria-labelledby="times-heading">
+                    <h2 class="review-card__title" id="times-heading">Time of day</h2>
+                    <bar-list [data]="getTimeOfDayPlaytime()" label="Playtime by time of day"></bar-list>
+                    <p class="review-card__note">Platforms report some sessions only when they end, so hours can lean late.</p>
+                </section>
+            </div>
+
+            @if (playtime.genres.length > 0) {
+                <section class="review-card" aria-labelledby="genres-heading">
+                    <h2 class="review-card__title" id="genres-heading">Genres</h2>
+                    <bar-list [data]="getGenres()" label="Share of playtime by genre"></bar-list>
+                </section>
+            }
+        }
+
+        @if (review.achievements; as achievements) {
+            <section class="stat-grid" aria-label="Achievement highlights">
+                <div class="stat-tile">
+                    <small class="stat-tile__label">Unlocked</small>
+                    <strong class="stat-tile__value">{{ formatNumber(achievements.total) }}</strong>
+                    <span class="stat-tile__detail">{{ getPlatformUnlocks() }}</span>
+                </div>
+                <div class="stat-tile">
+                    <small class="stat-tile__label">Days with unlocks</small>
+                    <strong class="stat-tile__value">{{ achievements.daysWithUnlocks }}</strong>
+                </div>
+                @if (achievements.trophies; as trophies) {
+                    <div class="stat-tile">
+                        <small class="stat-tile__label">PlayStation trophies</small>
+                        <strong class="stat-tile__value">{{ trophies.platinum + trophies.gold + trophies.silver + trophies.bronze }}</strong>
+                        <span class="stat-tile__detail">{{ trophies.platinum }} platinum · {{ trophies.gold }} gold · {{ trophies.silver }} silver · {{ trophies.bronze }} bronze</span>
+                    </div>
+                }
+                @if (achievements.gamerscore > 0) {
+                    <div class="stat-tile">
+                        <small class="stat-tile__label">Gamerscore earned</small>
+                        <strong class="stat-tile__value">{{ formatNumber(achievements.gamerscore) }}</strong>
+                    </div>
+                }
+            </section>
+
+            <section class="review-card" aria-labelledby="unlock-months-heading">
+                <h2 class="review-card__title" id="unlock-months-heading">Unlocks by month</h2>
+                <column-chart [data]="getMonthUnlocks()" label="Month" valueHeading="Unlocks"></column-chart>
+            </section>
+
+            <div class="card-pair">
+                @if (achievements.rarest.length > 0) {
+                    <section class="review-card" aria-labelledby="rarest-heading">
+                        <h2 class="review-card__title" id="rarest-heading">Rarest unlocks</h2>
+                        <ul class="game-list">
+                            @for (unlock of achievements.rarest; track unlock.platform + unlock.title + unlock.name) {
+                                <li class="game-list__item">
+                                    @if (unlock.iconUrl) {
+                                        <img class="game-list__cover" [src]="unlock.iconUrl" alt="" loading="lazy">
+                                    } @else {
+                                        <span class="game-list__cover game-list__cover--placeholder"><i class="fas fa-trophy" aria-hidden="true"></i></span>
+                                    }
+                                    <span class="game-list__name">
+                                        <strong class="game-list__title">{{ unlock.name ?? 'Hidden achievement' }}</strong>
+                                        <small class="game-list__meta"><i [class]="getPlatformIcon(unlock.platform)" aria-hidden="true"></i> {{ unlock.title }} · {{ unlock.unlockedAt | date : 'd MMM' }}</small>
+                                    </span>
+                                    <span class="game-list__value">{{ formatRarity(unlock.rarityPercent) }} <small class="game-list__value-detail">of players</small></span>
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                }
+                <section class="review-card" aria-labelledby="unlock-games-heading">
+                    <h2 class="review-card__title" id="unlock-games-heading">Most unlocks</h2>
+                    <bar-list [data]="getUnlockGames()" label="Unlocks by game"></bar-list>
+                    @if (!review.playtime) {
+                        <h3 class="review-card__subtitle">Days of the week</h3>
+                        <bar-list [data]="getWeekdayUnlocks()" label="Unlocks by day of the week"></bar-list>
+                    }
+                </section>
+            </div>
+        }
+    }
+</main>

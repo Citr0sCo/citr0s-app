@@ -1,0 +1,109 @@
+import {inject, Injectable} from "@angular/core";
+import {HttpClient} from "@angular/common/http";
+import {map, Observable} from "rxjs";
+import {environment} from "../../environments/environment";
+import {ActivityPlatform} from "../activity/types/activity-feed.type";
+import {IAchievementSummary, IGameMinutes, IPlaytimeSummary, IYearReview, IYearReviewYears, Weekday} from "./types/year-review.type";
+
+/* The API keeps .NET's PascalCase names; these are its shapes, loosely typed and mapped below. */
+type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+@Injectable()
+export class YearReviewService {
+
+    private readonly _httpClient: HttpClient = inject(HttpClient);
+
+    public getYears(): Observable<IYearReviewYears> {
+        return this._httpClient.get<Json>(`${environment.apiBaseUrl}/api/year-review`)
+            .pipe(map((response) => ({years: response['Years'] ?? [], currentYear: response['CurrentYear']})));
+    }
+
+    public getReview(year: number): Observable<IYearReview> {
+        return this._httpClient.get<Json>(`${environment.apiBaseUrl}/api/year-review/${year}`)
+            .pipe(map((response) => YearReviewService.mapReview(response['Review'])));
+    }
+
+    public static mapReview(review: Json): IYearReview {
+        return {
+            year: review['Year'],
+            isPartial: review['IsPartial'],
+            isSaved: review['IsSaved'],
+            generatedAt: new Date(review['GeneratedAt']),
+            timeZone: review['TimeZone'],
+            playtime: review['Playtime'] ? YearReviewService.mapPlaytime(review['Playtime']) : null,
+            achievements: review['Achievements'] ? YearReviewService.mapAchievements(review['Achievements']) : null
+        };
+    }
+
+    private static mapGame(game: Json): IGameMinutes {
+        return {
+            platform: game['Platform'] as ActivityPlatform,
+            titleId: game['TitleId'],
+            title: game['Title'],
+            imageUrl: game['ImageUrl'] ?? null,
+            minutes: game['Minutes'],
+            share: game['Share'],
+            genres: game['Genres'] ?? []
+        };
+    }
+
+    private static mapPlaytime(playtime: Json): IPlaytimeSummary {
+        const streak = playtime['LongestStreak'];
+        const busiest = playtime['BusiestDay'];
+        return {
+            trackedFrom: playtime['TrackedFrom'],
+            totalMinutes: playtime['TotalMinutes'],
+            gamesPlayed: playtime['GamesPlayed'],
+            daysPlayed: playtime['DaysPlayed'],
+            longestStreak: streak ? {days: streak['Days'], from: streak['From'], to: streak['To']} : null,
+            busiestDay: busiest ? {date: busiest['Date'], minutes: busiest['Minutes']} : null,
+            platforms: (playtime['Platforms'] ?? []).map((platform: Json) => ({
+                platform: platform['Platform'] as ActivityPlatform,
+                minutes: platform['Minutes'],
+                gamesPlayed: platform['GamesPlayed']
+            })),
+            topGames: (playtime['TopGames'] ?? []).map(YearReviewService.mapGame),
+            months: (playtime['Months'] ?? []).map((month: Json) => ({
+                month: month['Month'],
+                minutes: month['Minutes'],
+                gamesPlayed: month['GamesPlayed'],
+                topGame: month['TopGame'] ? YearReviewService.mapGame(month['TopGame']) : null
+            })),
+            weekdays: (playtime['Weekdays'] ?? []).map((day: Json) => ({day: day['Day'] as Weekday, minutes: day['Minutes']})),
+            timesOfDay: (playtime['TimesOfDay'] ?? []).map((slot: Json) => ({
+                label: slot['Label'],
+                fromHour: slot['FromHour'],
+                toHour: slot['ToHour'],
+                minutes: slot['Minutes']
+            })),
+            genres: (playtime['Genres'] ?? []).map((genre: Json) => ({genre: genre['Genre'], minutes: genre['Minutes'], share: genre['Share']}))
+        };
+    }
+
+    private static mapAchievements(achievements: Json): IAchievementSummary {
+        const busiest = achievements['BusiestDay'];
+        const trophies = achievements['Trophies'];
+        return {
+            total: achievements['Total'],
+            daysWithUnlocks: achievements['DaysWithUnlocks'],
+            busiestDay: busiest ? {date: busiest['Date'], count: busiest['Count']} : null,
+            platforms: (achievements['Platforms'] ?? []).map((platform: Json) => ({platform: platform['Platform'] as ActivityPlatform, count: platform['Count']})),
+            months: (achievements['Months'] ?? []).map((month: Json) => ({month: month['Month'], count: month['Count']})),
+            weekdays: (achievements['Weekdays'] ?? []).map((day: Json) => ({day: day['Day'] as Weekday, count: day['Count']})),
+            topGames: (achievements['TopGames'] ?? []).map((game: Json) => ({platform: game['Platform'] as ActivityPlatform, title: game['Title'], count: game['Count']})),
+            rarest: (achievements['Rarest'] ?? []).map((unlock: Json) => ({
+                platform: unlock['Platform'] as ActivityPlatform,
+                title: unlock['Title'],
+                name: unlock['Name'] ?? null,
+                iconUrl: unlock['IconUrl'] ?? null,
+                rarityPercent: unlock['RarityPercent'],
+                trophyType: unlock['TrophyType'] ?? null,
+                unlockedAt: new Date(unlock['UnlockedAt'])
+            })),
+            trophies: trophies
+                ? {platinum: trophies['Platinum'], gold: trophies['Gold'], silver: trophies['Silver'], bronze: trophies['Bronze']}
+                : null,
+            gamerscore: achievements['Gamerscore'] ?? 0
+        };
+    }
+}

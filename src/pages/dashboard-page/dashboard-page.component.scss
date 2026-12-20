@@ -1,336 +1,52 @@
 @import "../../styles/utility/variables";
 
+// Dashboard page.
+// Class names follow BEM: .block, .block__element, .block__element--modifier.
+// Blocks appear in page order: loading state, hero, cards, then the server status.
+
+// ---------------------------------------------------------------------------
+// Shared values
+// ---------------------------------------------------------------------------
+
+$text: #f4f2f8;
+$text-strong: #fff;
+$text-row: rgba(255, 255, 255, 0.9);
+$text-faint: rgba(255, 255, 255, 0.42);
+$accent: #b697ff;
+$accent-light: #d4c9ff;
+$brand-glow: rgba(137, 87, 229, 0.8);
+$success-glow: rgba(46, 204, 113, 0.75);
+
+$surface: rgba(25, 23, 34, 0.82);
+$surface-tile: rgba(255, 255, 255, 0.035);
+$border: rgba(255, 255, 255, 0.09);
+
+$gap: 22px;
+$gap-mobile: 16px;
+$cover-size: 38px;
+
 :host {
     display: block;
 }
 
-.dashboard-loading {
-    display: flex;
-    min-height: 55vh;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    color: rgba(255, 255, 255, 0.55);
-    font-size: 0.85rem;
-}
-
-.loading-pulse,
-.presence-dot,
-.status-dot {
+// A small round status light.
+@mixin dot($size) {
     display: inline-block;
     flex: 0 0 auto;
-    width: 9px;
-    height: 9px;
+    width: $size;
+    height: $size;
     border-radius: 50%;
 }
 
-.loading-pulse {
-    background: $brand-primary;
-    box-shadow: 0 0 16px rgba(137, 87, 229, 0.8);
-    animation: dashboard-pulse 1.4s ease-in-out infinite;
-}
-
-.dashboard {
-    max-width: 1120px;
-    margin: 0 auto;
-    padding: 34px 22px 48px;
-    color: #f4f2f8;
-    text-align: left;
-}
-
-.dashboard-hero {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 30px;
-    min-height: 260px;
-    margin-bottom: 22px;
-    padding: clamp(26px, 5vw, 52px);
+// One line of text that ends in "…" when it runs out of room.
+@mixin single-line {
     overflow: hidden;
-    background:
-        radial-gradient(circle at 85% 20%, rgba(137, 87, 229, 0.28), transparent 32%),
-        linear-gradient(135deg, rgba(33, 28, 47, 0.98), rgba(16, 15, 24, 0.98));
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 20px;
-    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.24);
-}
-
-.hero-copy {
-    max-width: 690px;
-}
-
-.eyebrow {
-    display: block;
-    margin-bottom: 11px;
-    color: #b697ff;
-    font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
-}
-
-.profile-heading {
-    display: flex;
-    align-items: center;
-    gap: 17px;
-}
-
-.avatar-frame {
-    display: grid;
-    width: 88px;
-    height: 88px;
-    flex: 0 0 auto;
-    place-items: center;
-    padding: 9px;
-    background-position: center;
-    background-repeat: no-repeat;
-    background-size: 100% 100%;
-    border-radius: 17px;
-}
-
-.avatar-frame img {
-    display: block;
-    width: 70px;
-    height: 70px;
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    border-radius: 12px;
-    object-fit: cover;
-}
-
-.profile-name-row {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-}
-
-.profile-name-row h1 {
-    margin: 0;
-    color: #fff;
-    font-size: clamp(1.9rem, 5vw, 3.3rem);
-    font-weight: 750;
-    letter-spacing: -0.045em;
-    line-height: 1;
-}
-
-.presence-dot {
-    width: 11px;
-    height: 11px;
-    background: #93909e;
-}
-
-.presence-dot--online {
-    background: $success-color;
-    box-shadow: 0 0 14px rgba(46, 204, 113, 0.75);
-}
-
-.presence-dot--offline {
-    background: #8d8998;
-}
-
-.presence-dot--busy,
-.presence-dot--away,
-.presence-dot--snooze {
-    background: $warning-color;
-}
-
-.presence-dot--lookingtotrade,
-.presence-dot--lookingtoplay {
-    background: $info-color;
-}
-
-.profile-state {
-    margin: 9px 0 0 20px;
-    color: $success-color;
-    font-size: 0.78rem;
-    font-weight: 600;
-}
-
-.profile-state--offline {
-    color: #aaa6b4;
-}
-
-.hero-description {
-    max-width: 540px;
-    margin: 24px 0 0;
-    color: rgba(255, 255, 255, 0.58);
-    font-size: 0.9rem;
-    line-height: 1.7;
-}
-
-.profile-links,
-.trophy-counts {
-    display: flex;
-    flex-wrap: wrap;
-}
-
-.profile-links {
-    gap: 6px 18px;
-    margin-top: 16px;
-}
-
-.profile-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: #b697ff;
-    font-size: 0.75rem;
-    font-weight: 600;
-    text-decoration: none;
-}
-
-.profile-link:hover {
-    color: #d4c9ff;
-}
-
-.hero-metric {
-    min-width: 150px;
-    padding: 16px 0 2px;
-    text-align: right;
-}
-
-.hero-metric span,
-.hero-metric small {
-    display: block;
-    color: rgba(255, 255, 255, 0.48);
-    font-size: 0.7rem;
-}
-
-.hero-metric strong {
-    display: block;
-    margin: 7px 0 3px;
-    color: #fff;
-    font-size: 1.55rem;
-    letter-spacing: -0.04em;
-}
-
-.dashboard-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.65fr);
-    align-items: stretch;
-    gap: 22px;
-    margin-bottom: 22px;
-}
-
-.dashboard-main,
-.dashboard-sidebar {
-    min-width: 0;
-}
-
-.dashboard-main {
-    display: flex;
-    flex-direction: column;
-    gap: 22px;
-}
-
-.dashboard-main > .dashboard-card {
-    width: 100%;
-    flex: 0 1 auto;
-}
-
-.library-stats-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
-}
-
-.library-stat {
-    padding: 13px 14px;
-    background: rgba(255, 255, 255, 0.035);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    border-radius: 10px;
-}
-
-.library-stat strong {
-    display: block;
-    color: #fff;
-    font-size: 1.2rem;
-    letter-spacing: -0.04em;
-}
-
-.library-stat small {
-    display: block;
-    margin-top: 5px;
-    color: rgba(255, 255, 255, 0.45);
-    font-size: 0.63rem;
-}
-
-.trophy-counts,
-.library-note {
-    margin: 12px 0 0;
-}
-
-.trophy-counts {
-    gap: 6px 16px;
-    padding: 0;
-    color: rgba(255, 255, 255, 0.7);
-    font-size: 0.68rem;
-    list-style: none;
-}
-
-.library-note {
-    color: rgba(255, 255, 255, 0.38);
-    font-size: 0.62rem;
-}
-
-.dashboard-sidebar {
-    display: flex;
-    flex-direction: column;
-    gap: 22px;
-}
-
-.dashboard-sidebar > .dashboard-card {
-    width: 100%;
-}
-
-.dashboard-card {
-    padding: 25px;
-    background: rgba(25, 23, 34, 0.82);
-    border: 1px solid rgba(255, 255, 255, 0.09);
-    border-radius: 16px;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
-}
-
-.card-heading {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 18px;
-    margin-bottom: 19px;
-}
-
-.card-heading .eyebrow {
-    margin-bottom: 6px;
-}
-
-.card-heading h2 {
-    margin: 0;
-    color: #fff;
-    font-size: 1.15rem;
-    letter-spacing: -0.02em;
-}
-
-.card-count,
-.card-heading p {
-    margin: 3px 0 0;
-    color: rgba(255, 255, 255, 0.42);
-    font-size: 0.7rem;
-}
-
-.card-link {
-    color: #b697ff;
-    font-size: 0.7rem;
+    text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.activity-list,
-.action-list {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-}
-
-.activity-row,
-.action-row {
+// A clickable list row that lifts slightly on hover.
+@mixin link-row {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -340,48 +56,475 @@
     border: 1px solid transparent;
     border-radius: 10px;
     transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+
+    &:hover {
+        background: rgba(137, 87, 229, 0.1);
+        border-color: rgba(137, 87, 229, 0.28);
+        transform: translateY(-1px);
+    }
 }
 
-.activity-row:hover,
-.action-row:hover {
-    background: rgba(137, 87, 229, 0.1);
-    border-color: rgba(137, 87, 229, 0.28);
-    transform: translateY(-1px);
+// The bold first line of a list row.
+@mixin row-title {
+    display: block;
+    @include single-line;
+    color: $text-row;
+    font-size: 0.8rem;
+    font-weight: 600;
 }
 
-.activity-cover {
-    position: relative;
-    flex: 0 0 auto;
-    width: 38px;
-    height: 38px;
+// The smaller grey line under a row title.
+@mixin row-detail {
+    display: block;
+    margin-top: 3px;
+    color: $text-faint;
+    font-size: 0.68rem;
 }
 
-.activity-cover > img {
-    width: 38px;
-    height: 38px;
-    border-radius: 8px;
-    object-fit: cover;
+@keyframes dashboard-pulse {
+    0%,
+    100% {
+        opacity: 0.45;
+        transform: scale(0.85);
+    }
+
+    50% {
+        opacity: 1;
+        transform: scale(1);
+    }
 }
 
-.activity-cover-placeholder,
-.platform-badge {
-    display: grid;
-    place-items: center;
+// ---------------------------------------------------------------------------
+// Loading state, shown until the Steam profile arrives
+// ---------------------------------------------------------------------------
+
+.dashboard-loading {
+    display: flex;
+    min-height: 55vh;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 0.85rem;
+
+    &__pulse {
+        @include dot(9px);
+        background: $brand-primary;
+        box-shadow: 0 0 16px $brand-glow;
+        animation: dashboard-pulse 1.4s ease-in-out infinite;
+    }
 }
 
-.activity-cover-placeholder {
-    width: 38px;
-    height: 38px;
-    color: rgba(182, 151, 255, 0.75);
-    font-size: 1.05rem;
-    border-radius: 8px;
-    background: rgba(137, 87, 229, 0.16);
+// ---------------------------------------------------------------------------
+// Page layout
+// ---------------------------------------------------------------------------
+
+.dashboard {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 34px 22px 48px;
+    color: $text;
+    text-align: left;
+
+    @media (max-width: $mobile-width) {
+        padding: 20px 14px 34px;
+    }
+
+    // Main column and sidebar.
+    &__grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.65fr);
+        align-items: stretch;
+        gap: $gap;
+        margin-bottom: $gap;
+
+        @media (max-width: $mobile-width) {
+            grid-template-columns: 1fr;
+            gap: $gap-mobile;
+        }
+    }
+
+    &__main,
+    &__sidebar {
+        display: flex;
+        flex-direction: column;
+        gap: $gap;
+        min-width: 0;
+    }
+
+    &__sidebar {
+        @media (max-width: $mobile-width) {
+            gap: $gap-mobile;
+        }
+    }
+
+    &__footer {
+        color: rgba(255, 255, 255, 0.34);
+        font-size: 0.7rem;
+        text-align: center;
+    }
 }
 
+// Small uppercase label above a heading.
+.eyebrow {
+    display: block;
+    margin-bottom: 11px;
+    color: $accent;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+}
+
+// ---------------------------------------------------------------------------
+// Hero: Steam profile, links and recent playtime
+// ---------------------------------------------------------------------------
+
+.dashboard-hero {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 30px;
+    min-height: 260px;
+    margin-bottom: $gap;
+    padding: clamp(26px, 5vw, 52px);
+    overflow: hidden;
+    background:
+        radial-gradient(circle at 85% 20%, rgba(137, 87, 229, 0.28), transparent 32%),
+        linear-gradient(135deg, rgba(33, 28, 47, 0.98), rgba(16, 15, 24, 0.98));
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 20px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.24);
+
+    @media (max-width: $tablet-width) {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    @media (max-width: $mobile-width) {
+        min-height: 0;
+        padding: 27px 22px;
+        border-radius: 15px;
+    }
+
+    &__copy {
+        max-width: 690px;
+    }
+
+    &__description {
+        max-width: 540px;
+        margin: 24px 0 0;
+        color: rgba(255, 255, 255, 0.58);
+        font-size: 0.9rem;
+        line-height: 1.7;
+    }
+}
+
+// Avatar, name and online state.
+.profile {
+    display: flex;
+    align-items: center;
+    gap: 17px;
+
+    @media (max-width: $mobile-width) {
+        align-items: flex-start;
+    }
+
+    // The Steam avatar border image sits behind the avatar.
+    &__avatar-frame {
+        display: grid;
+        width: 88px;
+        height: 88px;
+        flex: 0 0 auto;
+        place-items: center;
+        padding: 9px;
+        background-position: center;
+        background-repeat: no-repeat;
+        background-size: 100% 100%;
+        border-radius: 17px;
+
+        @media (max-width: $mobile-width) {
+            width: 66px;
+            height: 66px;
+            padding: 7px;
+            border-radius: 13px;
+        }
+    }
+
+    &__avatar {
+        display: block;
+        width: 70px;
+        height: 70px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 12px;
+        object-fit: cover;
+
+        @media (max-width: $mobile-width) {
+            width: 52px;
+            height: 52px;
+            border-radius: 8px;
+        }
+    }
+
+    &__name-row {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+    }
+
+    &__name {
+        margin: 0;
+        color: $text-strong;
+        font-size: clamp(1.9rem, 5vw, 3.3rem);
+        font-weight: 750;
+        letter-spacing: -0.045em;
+        line-height: 1;
+
+        @media (max-width: $mobile-width) {
+            font-size: 1.7rem;
+        }
+    }
+
+    &__state {
+        margin: 9px 0 0 20px;
+        color: $success-color;
+        font-size: 0.78rem;
+        font-weight: 600;
+
+        &--offline {
+            color: #aaa6b4;
+        }
+    }
+}
+
+// Steam presence light; the modifier is the status name from Steam.
+.presence-dot {
+    @include dot(11px);
+    background: #93909e;
+
+    &--online {
+        background: $success-color;
+        box-shadow: 0 0 14px $success-glow;
+    }
+
+    &--offline {
+        background: #8d8998;
+    }
+
+    &--busy,
+    &--away,
+    &--snooze {
+        background: $warning-color;
+    }
+
+    &--lookingtotrade,
+    &--lookingtoplay {
+        background: $info-color;
+    }
+}
+
+// Year in review and the Steam, PlayStation and Xbox profiles.
+.profile-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin-top: 16px;
+
+    &__link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: $accent;
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-decoration: none;
+
+        &:hover {
+            color: $accent-light;
+        }
+    }
+}
+
+// Recent playtime, to the right of the profile.
+.hero-metric {
+    min-width: 150px;
+    padding: 16px 0 2px;
+    text-align: right;
+
+    @media (max-width: $tablet-width) {
+        padding: 0;
+        text-align: left;
+    }
+
+    &__label,
+    &__caption {
+        display: block;
+        color: rgba(255, 255, 255, 0.48);
+        font-size: 0.7rem;
+    }
+
+    &__value {
+        display: block;
+        margin: 7px 0 3px;
+        color: $text-strong;
+        font-size: 1.55rem;
+        letter-spacing: -0.04em;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Cards
+// ---------------------------------------------------------------------------
+
+.dashboard-card {
+    padding: 25px;
+    background: $surface;
+    border: 1px solid $border;
+    border-radius: 16px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
+
+    &--latency {
+        margin-bottom: 25px;
+    }
+
+    &--game-servers {
+        padding-top: 22px;
+    }
+
+    &--server-status {
+        margin-bottom: $gap;
+    }
+
+    // After the modifiers, so that small screens use the same padding everywhere.
+    @media (max-width: $mobile-width) {
+        padding: 20px 17px;
+    }
+
+    // Loading and empty states inside a card.
+    &__message {
+        padding: 14px 0;
+        color: rgba(255, 255, 255, 0.46);
+        font-size: 0.78rem;
+    }
+
+    // Footnote at the bottom of a card.
+    &__note {
+        margin: 12px 0 0;
+        color: rgba(255, 255, 255, 0.38);
+        font-size: 0.62rem;
+    }
+}
+
+// Title row of a card: eyebrow and heading on the left, a count or link on the right.
+.card-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 18px;
+    margin-bottom: 19px;
+
+    &--compact {
+        margin-bottom: 17px;
+    }
+
+    &__eyebrow {
+        margin-bottom: 6px;
+    }
+
+    &__title {
+        margin: 0;
+        color: $text-strong;
+        font-size: 1.15rem;
+        letter-spacing: -0.02em;
+    }
+
+    &__count,
+    &__summary {
+        margin: 3px 0 0;
+        color: $text-faint;
+        font-size: 0.7rem;
+    }
+
+    &__link {
+        color: $accent;
+        font-size: 0.7rem;
+        white-space: nowrap;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Recent activity
+// ---------------------------------------------------------------------------
+
+.activity-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+
+    &__row {
+        @include link-row;
+    }
+
+    // Cover art with the platform badge in its corner.
+    &__cover {
+        position: relative;
+        flex: 0 0 auto;
+        width: $cover-size;
+        height: $cover-size;
+    }
+
+    &__cover-image {
+        width: $cover-size;
+        height: $cover-size;
+        border-radius: 8px;
+        object-fit: cover;
+    }
+
+    // Shown when a game has no cover, or its cover fails to load.
+    &__cover-placeholder {
+        display: grid;
+        place-items: center;
+        width: $cover-size;
+        height: $cover-size;
+        color: rgba(182, 151, 255, 0.75);
+        font-size: 1.05rem;
+        border-radius: 8px;
+        background: rgba(137, 87, 229, 0.16);
+    }
+
+    &__game {
+        min-width: 0;
+        flex: 1;
+    }
+
+    &__title {
+        @include row-title;
+    }
+
+    &__detail {
+        @include row-detail;
+    }
+
+    // Lifetime playtime on the right.
+    &__total {
+        min-width: 68px;
+        color: rgba(255, 255, 255, 0.74);
+        font-size: 0.72rem;
+        text-align: right;
+    }
+
+    &__total-label {
+        @include row-detail;
+    }
+}
+
+// Platform icon in the corner of a cover; Steam's colour is the default.
 .platform-badge {
     position: absolute;
     right: -6px;
     bottom: -5px;
+    display: grid;
+    place-items: center;
     width: 16px;
     height: 16px;
     color: #fff;
@@ -390,104 +533,155 @@
     border: 1px solid rgba(0, 0, 0, 0.45);
     border-radius: 4px;
     background: #1b2838;
+
+    &--psn {
+        background: #0070d1;
+    }
+
+    &--xbox {
+        background: #107c10;
+    }
 }
 
-.platform-badge--psn {
-    background: #0070d1;
-}
+// ---------------------------------------------------------------------------
+// Library cards
+// ---------------------------------------------------------------------------
 
-.platform-badge--xbox {
-    background: #107c10;
-}
-
-.activity-game,
-.action-row > span:nth-child(2) {
-    min-width: 0;
-    flex: 1;
-}
-
-.activity-game strong,
-.activity-game small,
-.action-row strong,
-.action-row small,
-.activity-total small,
-.server-meta small {
-    display: block;
-}
-
-.activity-game strong,
-.action-row strong {
-    overflow: hidden;
-    color: rgba(255, 255, 255, 0.9);
-    font-size: 0.8rem;
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.activity-game small,
-.action-row small,
-.activity-total small {
-    margin-top: 3px;
-    color: rgba(255, 255, 255, 0.42);
-    font-size: 0.68rem;
-}
-
-.activity-total {
-    min-width: 68px;
-    color: rgba(255, 255, 255, 0.74);
-    font-size: 0.72rem;
-    text-align: right;
-}
-
-.action-icon {
+.library-stats {
     display: grid;
-    width: 34px;
-    height: 34px;
-    flex: 0 0 auto;
-    place-items: center;
-    background: rgba(255, 255, 255, 0.08);
-    border-radius: 9px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+
+    @media (max-width: $mobile-width) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    &__tile {
+        padding: 13px 14px;
+        background: $surface-tile;
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        border-radius: 10px;
+    }
+
+    &__value {
+        display: block;
+        color: $text-strong;
+        font-size: 1.2rem;
+        letter-spacing: -0.04em;
+    }
+
+    &__label {
+        display: block;
+        margin-top: 5px;
+        color: rgba(255, 255, 255, 0.45);
+        font-size: 0.63rem;
+    }
 }
 
-.action-icon--discord img {
-    width: 30px;
-    height: 30px;
+// PlayStation trophies by tier; each icon takes its tier's colour from the component.
+.trophy-counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin: 12px 0 0;
+    padding: 0;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 0.68rem;
+    list-style: none;
 }
 
-.action-icon--teamspeak img {
-    width: 21px;
-    height: 21px;
+// ---------------------------------------------------------------------------
+// Latency graph
+// ---------------------------------------------------------------------------
+
+.latency-graph {
+    display: block;
+    overflow: hidden;
+    background: #09080d;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 10px;
+
+    &__image {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        opacity: 0.88;
+    }
 }
 
-.action-icon--teamspeak {
-    background: rgba(113, 217, 223, 0.18);
+// ---------------------------------------------------------------------------
+// Quick links and social links
+// ---------------------------------------------------------------------------
+
+.action-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+
+    &__row {
+        @include link-row;
+    }
+
+    // Square tile holding the app logo or brand icon.
+    &__icon {
+        display: grid;
+        width: 34px;
+        height: 34px;
+        flex: 0 0 auto;
+        place-items: center;
+        background: rgba(255, 255, 255, 0.08);
+        border-radius: 9px;
+
+        &--teamspeak {
+            background: rgba(113, 217, 223, 0.18);
+        }
+
+        &--fluxer {
+            background: rgba(70, 65, 217, 0.18);
+        }
+    }
+
+    &__icon-image {
+        // Discord and Fluxer logos fill the tile.
+        &--large {
+            width: 30px;
+            height: 30px;
+        }
+
+        // TeamSpeak's dark logo is turned white to show on the dark tile.
+        &--teamspeak {
+            width: 21px;
+            height: 21px;
+            filter: brightness(0) invert(1);
+            opacity: 0.95;
+        }
+    }
+
+    &__text {
+        min-width: 0;
+        flex: 1;
+    }
+
+    &__title {
+        @include row-title;
+    }
+
+    &__detail {
+        @include row-detail;
+    }
+
+    &__arrow {
+        color: rgba(255, 255, 255, 0.4);
+        font-size: 1rem;
+    }
 }
 
-.action-icon--teamspeak img {
-    filter: brightness(0) invert(1);
-    opacity: 0.95;
-}
+// ---------------------------------------------------------------------------
+// Game servers
+// ---------------------------------------------------------------------------
 
-.action-icon--fluxer {
-    background: rgba(70, 65, 217, 0.18);
-}
-
-.action-icon--fluxer img {
-    width: 30px;
-    height: 30px;
-}
-
-.action-arrow {
-    color: rgba(255, 255, 255, 0.4);
-    font-size: 1rem;
-}
-
-.game-servers-card {
-    padding-top: 22px;
-}
-
-.server-address-row {
+// Server address with its copy button.
+.server-address {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -497,44 +691,42 @@
     background: rgba(137, 87, 229, 0.08);
     border: 1px solid rgba(137, 87, 229, 0.2);
     border-radius: 10px;
+
+    &__label {
+        display: block;
+        margin-bottom: 4px;
+        color: $text-faint;
+        font-size: 0.64rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+    }
+
+    &__value {
+        display: block;
+        color: $text-strong;
+        font-family: inherit;
+        font-size: 0.78rem;
+    }
+
+    &__copy {
+        flex: 0 0 auto;
+        padding: 7px 9px;
+        color: #c6b7ff;
+        background: transparent;
+        border: 1px solid rgba(198, 183, 255, 0.35);
+        border-radius: 7px;
+        font-size: 0.65rem;
+        cursor: pointer;
+
+        &:hover {
+            color: $text-strong;
+            background: rgba(137, 87, 229, 0.18);
+            border-color: $accent;
+        }
+    }
 }
 
-.server-address-row small,
-.server-address-row code {
-    display: block;
-}
-
-.server-address-row small {
-    margin-bottom: 4px;
-    color: rgba(255, 255, 255, 0.42);
-    font-size: 0.64rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-}
-
-.server-address-row code {
-    color: #fff;
-    font-family: inherit;
-    font-size: 0.78rem;
-}
-
-.server-ip-copy {
-    flex: 0 0 auto;
-    padding: 7px 9px;
-    color: #c6b7ff;
-    background: transparent;
-    border: 1px solid rgba(198, 183, 255, 0.35);
-    border-radius: 7px;
-    font-size: 0.65rem;
-    cursor: pointer;
-}
-
-.server-ip-copy:hover {
-    color: #fff;
-    background: rgba(137, 87, 229, 0.18);
-    border-color: #b697ff;
-}
-
+// Games hosted on the server, each with a green light.
 .game-server-list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -542,56 +734,54 @@
     margin: 0;
     padding: 0;
     list-style: none;
+
+    @media (max-width: $mobile-width) {
+        grid-template-columns: 1fr;
+    }
+
+    &__item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        color: rgba(255, 255, 255, 0.76);
+        font-size: 0.74rem;
+
+        &::before {
+            width: 5px;
+            height: 5px;
+            flex: 0 0 auto;
+            content: '';
+            background: $success-color;
+            border-radius: 50%;
+            box-shadow: 0 0 8px rgba(46, 204, 113, 0.55);
+        }
+    }
 }
 
-.game-server-list li {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    color: rgba(255, 255, 255, 0.76);
-    font-size: 0.74rem;
+// ---------------------------------------------------------------------------
+// Server status (Uptime Kuma)
+// ---------------------------------------------------------------------------
+
+// Monitors grouped by their Uptime Kuma group, with a line between groups.
+.server-group {
+    & + & {
+        margin-top: 18px;
+        padding-top: 17px;
+        border-top: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    &__title {
+        margin: 0 0 7px;
+        color: rgba(255, 255, 255, 0.4);
+        font-size: 0.66rem;
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
+    }
 }
 
-.game-server-list li::before {
-    width: 5px;
-    height: 5px;
-    flex: 0 0 auto;
-    content: '';
-    background: $success-color;
-    border-radius: 50%;
-    box-shadow: 0 0 8px rgba(46, 204, 113, 0.55);
-}
-
-.server-card {
-    margin-bottom: 22px;
-}
-
-.server-card__heading {
-    margin-bottom: 17px;
-}
-
-.server-loading,
-.card-empty {
-    padding: 14px 0;
-    color: rgba(255, 255, 255, 0.46);
-    font-size: 0.78rem;
-}
-
-.server-group + .server-group {
-    margin-top: 18px;
-    padding-top: 17px;
-    border-top: 1px solid rgba(255, 255, 255, 0.07);
-}
-
-.server-group h3 {
-    margin: 0 0 7px;
-    color: rgba(255, 255, 255, 0.4);
-    font-size: 0.66rem;
-    letter-spacing: 0.13em;
-    text-transform: uppercase;
-}
-
+// One monitor: name, recent heartbeats and current status.
+// On small screens the heartbeats move to a second line.
 .server-row {
     display: grid;
     grid-template-columns: minmax(145px, 0.7fr) minmax(170px, 1fr) minmax(80px, auto);
@@ -599,200 +789,103 @@
     gap: 18px;
     padding: 11px 0;
     border-bottom: 1px solid rgba(255, 255, 255, 0.045);
+
+    @media (max-width: $mobile-width) {
+        grid-template-columns: minmax(120px, 1fr) auto;
+        gap: 9px;
+    }
+
+    &:last-child {
+        border-bottom: 0;
+    }
+
+    &__name {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-width: 0;
+    }
+
+    &__name-text {
+        @include single-line;
+        color: rgba(255, 255, 255, 0.82);
+        font-size: 0.78rem;
+        font-weight: 600;
+    }
+
+    &__history {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        min-height: 20px;
+        overflow: hidden;
+
+        @media (max-width: $mobile-width) {
+            grid-column: 1 / -1;
+            grid-row: 2;
+        }
+    }
+
+    &__meta {
+        text-align: right;
+
+        @media (max-width: $mobile-width) {
+            grid-column: 2;
+            grid-row: 1;
+        }
+    }
+
+    &__status {
+        display: block;
+        color: $success-color;
+        font-size: 0.72rem;
+        font-weight: 600;
+    }
+
+    &__uptime {
+        display: block;
+        margin-top: 3px;
+        color: rgba(255, 255, 255, 0.36);
+        font-size: 0.64rem;
+    }
 }
 
-.server-row:last-child {
-    border-bottom: 0;
-}
-
-.server-name {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    min-width: 0;
-}
-
-.server-name strong {
-    overflow: hidden;
-    color: rgba(255, 255, 255, 0.82);
-    font-size: 0.78rem;
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
+// Monitor status light.
 .status-dot {
-    width: 8px;
-    height: 8px;
+    @include dot(8px);
     background: #85818e;
+
+    &--online {
+        background: $success-color;
+        box-shadow: 0 0 11px rgba(46, 204, 113, 0.65);
+    }
+
+    &--offline {
+        background: $danger-color;
+    }
 }
 
-.status-dot--online {
-    background: $success-color;
-    box-shadow: 0 0 11px rgba(46, 204, 113, 0.65);
-}
-
-.status-dot--offline {
-    background: $danger-color;
-}
-
-.server-history {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    min-height: 20px;
-    overflow: hidden;
-}
-
+// One heartbeat in a monitor's history.
 .history-bar {
     width: 5px;
     height: 18px;
     flex: 0 0 auto;
     background: rgba(255, 255, 255, 0.16);
     border-radius: 2px;
-}
 
-.history-bar--up {
-    background: $success-color;
-}
-
-.history-bar--down {
-    background: $danger-color;
-}
-
-.history-bar--pending {
-    background: $warning-color;
-}
-
-.history-bar--maintenance {
-    background: $brand-primary;
-}
-
-.server-meta {
-    text-align: right;
-}
-
-.server-meta strong {
-    display: block;
-    color: $success-color;
-    font-size: 0.72rem;
-    font-weight: 600;
-}
-
-.server-meta small {
-    margin-top: 3px;
-    color: rgba(255, 255, 255, 0.36);
-    font-size: 0.64rem;
-}
-
-.latency-card {
-    margin-bottom: 25px;
-}
-
-.latency-graph {
-    display: block;
-    overflow: hidden;
-    background: #09080d;
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    border-radius: 10px;
-}
-
-.latency-graph img {
-    display: block;
-    width: 100%;
-    max-width: 100%;
-    opacity: 0.88;
-}
-
-.dashboard-footer {
-    color: rgba(255, 255, 255, 0.34);
-    font-size: 0.7rem;
-    text-align: center;
-}
-
-@keyframes dashboard-pulse {
-    0%,
-    100% { opacity: 0.45; transform: scale(0.85); }
-    50% { opacity: 1; transform: scale(1); }
-}
-
-@media(max-width: $tablet-width) {
-    .dashboard-hero {
-        align-items: flex-start;
-        flex-direction: column;
+    &--up {
+        background: $success-color;
     }
 
-    .hero-metric {
-        padding: 0;
-        text-align: left;
-    }
-}
-
-@media(max-width: $mobile-width) {
-    .dashboard {
-        padding: 20px 14px 34px;
+    &--down {
+        background: $danger-color;
     }
 
-    .dashboard-hero {
-        min-height: 0;
-        padding: 27px 22px;
-        border-radius: 15px;
+    &--pending {
+        background: $warning-color;
     }
 
-    .profile-heading {
-        align-items: flex-start;
-    }
-
-    .avatar-frame {
-        width: 66px;
-        height: 66px;
-        padding: 7px;
-        border-radius: 13px;
-    }
-
-    .avatar-frame img {
-        width: 52px;
-        height: 52px;
-        border-radius: 8px;
-    }
-
-    .profile-name-row h1 {
-        font-size: 1.7rem;
-    }
-
-    .dashboard-grid {
-        grid-template-columns: 1fr;
-        gap: 16px;
-    }
-
-    .dashboard-sidebar {
-        gap: 16px;
-    }
-
-    .game-server-list {
-        grid-template-columns: 1fr;
-    }
-
-    .library-stats-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .dashboard-card {
-        padding: 20px 17px;
-    }
-
-    .server-row {
-        grid-template-columns: minmax(120px, 1fr) auto;
-        gap: 9px;
-    }
-
-    .server-history {
-        grid-column: 1 / -1;
-        grid-row: 2;
-    }
-
-    .server-meta {
-        grid-column: 2;
-        grid-row: 1;
+    &--maintenance {
+        background: $brand-primary;
     }
 }
