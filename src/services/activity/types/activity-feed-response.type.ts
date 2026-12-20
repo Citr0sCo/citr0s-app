@@ -42,3 +42,37 @@ export interface IActivityFeedResponse {
     Entries: IActivityEntryResponse[];
     Platforms: IActivityPlatformStatusResponse[];
 }
+
+export interface IRecentUnlockResponse {
+    Name: string | null;
+    IconUrl: string | null;
+    UnlockedAt: string;
+    RarityPercent: number | null;
+    TrophyType: string | null;
+    Gamerscore: number | null;
+}
+
+export interface IGameAchievementsResponse {
+    Unlocked: number;
+    Total: number;
+    Completion: number;
+    AverageCompletion: number | null;
+    SyncedAt: string;
+    LatestUnlocks: IRecentUnlockResponse[];
+    RarestUnlock: IRecentUnlockResponse | null;
+}
+
+export interface IRecentGameResponse extends IActivityEntryResponse {
+    ArtUrl: string | null;
+    Genres: string[];
+    Achievements: IGameAchievementsResponse | null;
+    Community: { AverageMinutes: number; MedianMinutes: number | null } | null;
+}
+
+/** Payload shape returned by /api/activity/{platform}. */
+export interface IRecentGamesResponse {
+    HasError: boolean;
+    Platform: string;
+    Status: IActivityPlatformStatusResponse | null;
+    Games: IRecentGameResponse[];
+}

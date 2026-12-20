@@ -57,3 +57,47 @@ export interface IActivityFeed {
     entries: IActivityEntry[];
     platforms: IActivityPlatformStatus[];
 }
+
+export interface IRecentUnlock {
+    name: string | null;
+    iconUrl: string | null;
+    unlockedAt: Date;
+    /** Share of players who have it, 0-100; null when the platform does not say. */
+    rarityPercent: number | null;
+    trophyType: string | null;
+    gamerscore: number | null;
+}
+
+export interface IGameAchievements {
+    unlocked: number;
+    total: number;
+    /** 0-100. */
+    completion: number;
+    /** How much of the set the average player unlocks, 0-100. */
+    averageCompletion: number | null;
+    syncedAt: Date;
+    /** Newest first; only unlocks since 1 January of last year are kept. */
+    latestUnlocks: IRecentUnlock[];
+    rarestUnlock: IRecentUnlock | null;
+}
+
+/** Steam only: how long owners play the game, from SteamSpy's estimates. */
+export interface ICommunityPlaytime {
+    averageMinutes: number;
+    medianMinutes: number | null;
+}
+
+export interface IRecentGame extends IActivityEntry {
+    artUrl: string | null;
+    genres: string[];
+    /** Null until the set has been read, or when the game has none. */
+    achievements: IGameAchievements | null;
+    community: ICommunityPlaytime | null;
+}
+
+export interface IRecentGames {
+    platform: ActivityPlatform;
+    status: IActivityPlatformStatus | null;
+    /** Most recently played first. */
+    games: IRecentGame[];
+}

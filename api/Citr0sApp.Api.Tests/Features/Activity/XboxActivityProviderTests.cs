@@ -177,10 +177,13 @@ public sealed class XboxActivityProviderTests
     {
         var handler = new StubHandler(TitleHistory, HttpStatusCode.OK, Stats, HttpStatusCode.OK);
 
-        var entries = (await CreateProvider(handler).Poll(CancellationToken.None)).Entries;
+        var result = await CreateProvider(handler).Poll(CancellationToken.None);
+        var entries = result.Entries;
 
-        // ARC Raiders (Win32-only PC game), Netflix (app), Gears (older than two weeks) and the title without history are dropped.
-        Assert.That(entries.Select(entry => entry.Title), Is.EqualTo(new[] { "Diablo® II: Resurrected™", "Call of Duty®", "Minecraft for iOS" }));
+        // ARC Raiders (Win32-only PC game), Netflix (app) and the title without history are dropped. Gears is
+        // older than two weeks: still in the feed, but not in the playtime history.
+        Assert.That(entries.Select(entry => entry.Title), Is.EqualTo(new[] { "Diablo® II: Resurrected™", "Call of Duty®", "Minecraft for iOS", "Gears of War: E-Day" }));
+        Assert.That(result.Played.Select(entry => entry.Title), Is.EqualTo(new[] { "Diablo® II: Resurrected™", "Call of Duty®", "Minecraft for iOS" }));
 
         var diablo = entries[0];
         Assert.That(diablo.Platform, Is.EqualTo(ActivityPlatform.Xbox));
@@ -324,7 +327,7 @@ public sealed class XboxActivityProviderTests
 
         Assert.That(result.Profile, Is.Null);
         Assert.That(result.Library!.Gamerscore, Is.Null);
-        Assert.That(result.Entries, Has.Count.EqualTo(3));
+        Assert.That(result.Entries, Has.Count.EqualTo(4));
     }
 
     [Test]
@@ -334,7 +337,7 @@ public sealed class XboxActivityProviderTests
 
         var result = await CreateProvider(handler).Poll(CancellationToken.None);
 
-        Assert.That(result.Entries, Has.Count.EqualTo(3));
+        Assert.That(result.Entries, Has.Count.EqualTo(4));
         Assert.That(result.Profile, Is.Null);
         Assert.That(result.Library!.Gamerscore, Is.Null);
         Assert.That(result.Library.PlayedCount, Is.EqualTo(4));
@@ -366,7 +369,7 @@ public sealed class XboxActivityProviderTests
 
         var entries = (await CreateProvider(handler).Poll(CancellationToken.None)).Entries;
 
-        Assert.That(entries, Has.Count.EqualTo(3));
+        Assert.That(entries, Has.Count.EqualTo(4));
         Assert.That(entries.All(entry => entry.LifetimeMinutes == null), Is.True);
     }
 

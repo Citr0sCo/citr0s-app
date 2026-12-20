@@ -111,6 +111,21 @@ public sealed class ActivityPollerTests
     }
 
     [Test]
+    public async Task LeavesFeedGamesOlderThanTwoWeeksWithoutRecentPlaytime()
+    {
+        var recent = Entry(ActivityPlatform.Psn, "ppsa1", 1000, null);
+        var old = Entry(ActivityPlatform.Psn, "ppsa2", 500, null, new DateTime(2026, 10, 1, 20, 0, 0, DateTimeKind.Utc));
+        var provider = new FakeProvider(ActivityPlatform.Psn, () => new List<ActivityEntry> { recent, old });
+        var cache = new ActivityFeedCache();
+
+        await CreatePoller(cache, provider).PollOnce(CancellationToken.None);
+
+        Assert.That(cache.GetFeed().Entries.Select(entry => entry.TitleId), Is.EqualTo(new[] { "ppsa1", "ppsa2" }));
+        Assert.That(cache.GetFeed().Entries[1].RecentMinutes, Is.Null);
+        Assert.That(Query(context => context.PlaytimeSnapshots.Select(snapshot => snapshot.TitleId).ToList()), Is.EqualTo(new[] { "ppsa1" }));
+    }
+
+    [Test]
     public async Task RecordsHourlyPlaytimeFromTheMinutesGainedBetweenPolls()
     {
         var lifetime = 600;

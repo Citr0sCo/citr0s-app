@@ -593,7 +593,7 @@ $cover-size: 38px;
         @include link-row;
     }
 
-    // Cover art with the platform badge in its corner.
+    // Cover art.
     &__cover {
         position: relative;
         flex: 0 0 auto;
@@ -646,28 +646,49 @@ $cover-size: 38px;
     }
 }
 
-// Platform icon in the corner of a cover; Steam's colour is the default.
-.platform-badge {
-    position: absolute;
-    right: -6px;
-    bottom: -5px;
-    display: grid;
-    place-items: center;
-    width: 16px;
-    height: 16px;
-    color: #fff;
-    font-size: 0.55rem;
-    line-height: 1;
-    border: 1px solid rgba(0, 0, 0, 0.45);
-    border-radius: 4px;
-    background: #1b2838;
+// One platform's newest games under its name, with a link to its own page.
+.activity-group {
+    --platform-tint: #66c0f4;
+
+    & + & {
+        margin-top: 18px;
+    }
 
     &--psn {
-        background: #0070d1;
+        --platform-tint: #5aa9ff;
     }
 
     &--xbox {
-        background: #107c10;
+        --platform-tint: #5dc21e;
+    }
+
+    &__heading {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 8px;
+    }
+
+    &__name {
+        margin: 0;
+        color: rgba(255, 255, 255, 0.6);
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+    }
+
+    &__icon {
+        margin-right: 4px;
+        color: var(--platform-tint);
+    }
+
+    &__link {
+        color: $accent;
+        font-size: 0.7rem;
+        white-space: nowrap;
+        text-decoration: none;
     }
 }
 

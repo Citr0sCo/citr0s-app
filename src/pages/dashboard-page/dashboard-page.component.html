@@ -77,41 +77,47 @@
                     <span class="eyebrow card-heading__eyebrow">Gaming</span>
                     <h2 class="card-heading__title">Recent activity</h2>
                 </div>
-                <span class="card-heading__count" *ngIf="activityFeed">{{ activityFeed.entries.length }} games</span>
+                <span class="card-heading__count" *ngIf="activityFeed">{{ getActivityGameCount() }} games</span>
             </div>
 
-            <div class="activity-list" *ngIf="activityFeed?.entries?.length; else noActivity">
-                @for (entry of activityFeed!.entries | slice:0:5; track getEntryKey(entry)) {
-                    <a class="activity-list__row" [attr.href]="entry.storeUrl" target="_blank" rel="noopener noreferrer">
-                        <span class="activity-list__cover">
-                            @if (hasCover(entry)) {
-                                <img class="activity-list__cover-image" [src]="getCoverUrl(entry)" [alt]="entry.title + ' cover'" (error)="onCoverError($event, entry)">
-                            } @else {
-                                <span class="activity-list__cover-placeholder" role="img" [attr.aria-label]="entry.title + ' cover unavailable'">
-                                    <i class="fas fa-gamepad" aria-hidden="true"></i>
-                                </span>
+            @if (getActivityGroups(); as groups) {
+                @for (group of groups; track group.platform) {
+                    <section class="activity-group activity-group--{{ group.platform }}" [attr.aria-labelledby]="group.platform + '-activity-heading'">
+                        <div class="activity-group__heading">
+                            <h3 class="activity-group__name" [id]="group.platform + '-activity-heading'"><i [class]="'activity-group__icon ' + getPlatformIcon(group.platform)" aria-hidden="true"></i> {{ getPlatformName(group.platform) }}</h3>
+                            <a class="activity-group__link" [routerLink]="['/activity', group.platform]" [attr.aria-label]="'See all recent ' + getPlatformName(group.platform) + ' games'">{{ group.total > group.entries.length ? 'See all ' + group.total : 'Details' }} <span aria-hidden="true">→</span></a>
+                        </div>
+                        <div class="activity-list">
+                            @for (entry of group.entries; track getEntryKey(entry)) {
+                                <a class="activity-list__row" [attr.href]="entry.storeUrl" target="_blank" rel="noopener noreferrer">
+                                    <span class="activity-list__cover">
+                                        @if (hasCover(entry)) {
+                                            <img class="activity-list__cover-image" [src]="getCoverUrl(entry)" [alt]="entry.title + ' cover'" (error)="onCoverError($event, entry)">
+                                        } @else {
+                                            <span class="activity-list__cover-placeholder" role="img" [attr.aria-label]="entry.title + ' cover unavailable'">
+                                                <i class="fas fa-gamepad" aria-hidden="true"></i>
+                                            </span>
+                                        }
+                                    </span>
+                                    <span class="activity-list__game">
+                                        <strong class="activity-list__title">{{ entry.title }}</strong>
+                                        @if (getEntryRecentLabel(entry); as recentLabel) {
+                                            <small class="activity-list__detail">{{ recentLabel }}</small>
+                                        } @else if (entry.lastPlayed) {
+                                            <small class="activity-list__detail">Last played {{ entry.lastPlayed | date : 'MMM d, y' }}</small>
+                                        }
+                                    </span>
+                                    @if (entry.lifetimeMinutes !== null) {
+                                        <span class="activity-list__total">{{ displayTimeFrom(entry.lifetimeMinutes) }}<small class="activity-list__total-label">lifetime</small></span>
+                                    }
+                                </a>
                             }
-                            <span class="platform-badge platform-badge--{{ entry.platform }}" role="img" [attr.title]="getPlatformName(entry.platform)" [attr.aria-label]="getPlatformName(entry.platform)">
-                                <i [class]="getPlatformIcon(entry.platform)" aria-hidden="true"></i>
-                            </span>
-                        </span>
-                        <span class="activity-list__game">
-                            <strong class="activity-list__title">{{ entry.title }}</strong>
-                            @if (getEntryRecentLabel(entry); as recentLabel) {
-                                <small class="activity-list__detail">{{ recentLabel }}</small>
-                            } @else if (entry.lastPlayed) {
-                                <small class="activity-list__detail">Last played {{ entry.lastPlayed | date : 'MMM d, y' }}</small>
-                            }
-                        </span>
-                        @if (entry.lifetimeMinutes !== null) {
-                            <span class="activity-list__total">{{ displayTimeFrom(entry.lifetimeMinutes) }}<small class="activity-list__total-label">lifetime</small></span>
-                        }
-                    </a>
+                        </div>
+                    </section>
+                } @empty {
+                    <p class="dashboard-card__message">{{ isActivityLoading ? 'Loading recent activity…' : 'No recent activity is available.' }}</p>
                 }
-            </div>
-            <ng-template #noActivity>
-                <p class="dashboard-card__message">{{ isActivityLoading ? 'Loading recent activity…' : 'No recent activity is available.' }}</p>
-            </ng-template>
+            }
             </article>
 
             <article class="dashboard-card dashboard-card--library dashboard-card--steam" aria-labelledby="library-stats-heading">

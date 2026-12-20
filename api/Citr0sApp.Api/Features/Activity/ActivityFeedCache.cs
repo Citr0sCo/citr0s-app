@@ -50,14 +50,7 @@ public sealed class ActivityFeedCache
                     .ToList(),
                 Platforms = _platforms
                     .OrderBy(pair => pair.Key)
-                    .Select(pair => new ActivityPlatformStatus
-                    {
-                        Platform = pair.Key,
-                        LastUpdatedAt = pair.Value.LastUpdatedAt,
-                        IsStale = pair.Value.IsStale,
-                        Profile = pair.Value.Profile,
-                        Library = pair.Value.Library
-                    })
+                    .Select(pair => ToStatus(pair.Key, pair.Value))
                     .ToList()
             };
 
@@ -74,6 +67,31 @@ public sealed class ActivityFeedCache
             return response;
         }
     }
+
+    /// <summary>One platform's entries, most recently played first, and its status; null when it has never been polled.</summary>
+    public (List<ActivityEntry> Entries, ActivityPlatformStatus Status)? GetPlatform(string platform)
+    {
+        lock (_lock)
+        {
+            if (!_platforms.TryGetValue(platform, out var state))
+                return null;
+
+            var entries = state.Entries
+                .OrderByDescending(entry => entry.LastPlayed.HasValue)
+                .ThenByDescending(entry => entry.LastPlayed)
+                .ToList();
+            return (entries, ToStatus(platform, state));
+        }
+    }
+
+    private static ActivityPlatformStatus ToStatus(string platform, PlatformState state) => new()
+    {
+        Platform = platform,
+        LastUpdatedAt = state.LastUpdatedAt,
+        IsStale = state.IsStale,
+        Profile = state.Profile,
+        Library = state.Library
+    };
 
     private sealed record PlatformState(List<ActivityEntry> Entries, DateTime? LastUpdatedAt, bool IsStale, PlatformProfile? Profile, PlatformLibrary? Library);
 }

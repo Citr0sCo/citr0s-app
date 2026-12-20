@@ -48,9 +48,12 @@ public sealed class SteamActivityProvider : IActivityProvider, IAchievementReade
         var games = parsed?.Response?.Games
             ?? throw new InvalidOperationException("Steam did not return an owned games list.");
 
-        var played = games
-            .Where(game => game.Playtime2weeks > 0 && game.RtimeLastPlayed > 0)
+        var newest = games
+            .Where(game => game.RtimeLastPlayed > 0)
             .OrderByDescending(game => game.RtimeLastPlayed)
+            .ToList();
+        var played = newest
+            .Where(game => game.Playtime2weeks > 0)
             .Select(ToEntry)
             .ToList();
 
@@ -58,7 +61,8 @@ public sealed class SteamActivityProvider : IActivityProvider, IAchievementReade
 
         return new ActivityPollResult
         {
-            Entries = played.Take(MaxTitles).ToList(),
+            // The newest games however long ago they were played; playtime history only needs the last two weeks'.
+            Entries = newest.Take(MaxTitles).Select(ToEntry).ToList(),
             Played = played,
             Titles = games
                 .Where(game => game.RtimeLastPlayed >= historyStart)

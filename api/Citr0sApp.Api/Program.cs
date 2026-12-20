@@ -30,6 +30,7 @@ builder.Services.AddSingleton<GenreLookup>();
 builder.Services.AddSingleton<CommunityPlaytimeLookup>();
 builder.Services.AddSingleton(services => YearReviewSettings.FromEnvironment(services.GetRequiredService<ILoggerFactory>().CreateLogger<YearReviewSettings>()));
 builder.Services.AddScoped<YearReviews>();
+builder.Services.AddScoped<RecentGames>();
 builder.Services.AddHttpClient(GameImageController.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(15))
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddHostedService<ActivityPoller>();
