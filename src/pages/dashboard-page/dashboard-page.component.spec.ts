@@ -193,7 +193,7 @@ describe('DashboardPageComponent', () => {
             component.ngOnInit();
             fixture.detectChanges();
 
-            expect(mockSteamApiService.getUserProfile).toHaveBeenCalledWith('76561198044950293');
+            expect(mockSteamApiService.getUserProfile).toHaveBeenCalledWith();
             expect(component.profile).toBe(mockProfile);
         });
 
@@ -224,7 +224,7 @@ describe('DashboardPageComponent', () => {
             component.ngOnInit();
             fixture.detectChanges();
 
-            expect(mockSteamApiService.getOwnedGameStats).toHaveBeenCalledWith('76561198044950293');
+            expect(mockSteamApiService.getOwnedGameStats).toHaveBeenCalledWith();
             expect(component.ownedGameStats).toBe(mockOwnedGameStats);
         });
 

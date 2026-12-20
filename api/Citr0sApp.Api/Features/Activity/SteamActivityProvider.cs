@@ -9,7 +9,6 @@ namespace Citr0sApp.Api.Features.Activity;
 
 public sealed class SteamActivityProvider : IActivityProvider, IAchievementReader
 {
-    public const string DefaultSteamId = SteamAccount.DefaultSteamId;
     private const int MaxTitles = 10;
     private const string SteamApiBaseUrl = "https://api.steampowered.com";
     private const string StoreAssetsBaseUrl = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps";
@@ -17,20 +16,19 @@ public sealed class SteamActivityProvider : IActivityProvider, IAchievementReade
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly TimeProvider _timeProvider;
     private readonly string? _apiKey;
-    private readonly string _steamId;
+    private readonly string? _steamId;
 
     public SteamActivityProvider(IHttpClientFactory httpClientFactory, TimeProvider? timeProvider = null)
     {
         _httpClientFactory = httpClientFactory;
         _timeProvider = timeProvider ?? TimeProvider.System;
-        _apiKey = Environment.GetEnvironmentVariable("ASPNETCORE_STEAM_API_KEY");
-        var steamId = Environment.GetEnvironmentVariable("ASPNETCORE_STEAM_ID");
-        _steamId = string.IsNullOrWhiteSpace(steamId) ? DefaultSteamId : steamId;
+        _apiKey = SteamAccount.ApiKey;
+        _steamId = SteamAccount.Id;
     }
 
     public string Platform => ActivityPlatform.Steam;
 
-    public bool IsConfigured => !string.IsNullOrWhiteSpace(_apiKey);
+    public bool IsConfigured => _apiKey != null && _steamId != null;
 
     /// <summary>Steam's profile and library stats keep coming from /api/steam, so only entries are returned here.</summary>
     public async Task<ActivityPollResult> Poll(CancellationToken cancellationToken)
