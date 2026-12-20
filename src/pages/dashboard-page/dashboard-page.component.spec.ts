@@ -250,8 +250,8 @@ describe('DashboardPageComponent', () => {
             component.ngOnInit();
             fixture.detectChanges();
 
-            const quickLinkCards = fixture.nativeElement.querySelectorAll('.actions-card');
-            const links: HTMLAnchorElement[] = Array.from(quickLinkCards[0].querySelectorAll('.action-row'));
+            const quickLinkCards = fixture.nativeElement.querySelectorAll('.dashboard-card--links');
+            const links: HTMLAnchorElement[] = Array.from(quickLinkCards[0].querySelectorAll('.action-list__row'));
 
             expect(links.map(link => link.textContent?.trim())).toEqual([
                 jasmine.stringContaining('Discord'),
@@ -283,7 +283,7 @@ describe('DashboardPageComponent', () => {
         };
 
         it('should render every platform in one list with a brand icon badge on each cover', () => {
-            const rows = Array.from(renderDashboard().querySelectorAll('.activity-row'));
+            const rows = Array.from(renderDashboard().querySelectorAll('.activity-list__row'));
 
             expect(rows.length).toBe(3);
             const iconClasses = (row: Element) => Array.from(row.querySelector('.platform-badge i')?.classList ?? []).sort().join(' ');
@@ -294,8 +294,15 @@ describe('DashboardPageComponent', () => {
             expect(rows[0].textContent).toContain('1h 40m');
         });
 
+        it('should link the year in review from the header', () => {
+            const link = renderDashboard().querySelector('.profile-links .profile-links__link[routerLink]');
+
+            expect(link?.getAttribute('routerLink')).toBe('/year-in-review');
+            expect(link?.textContent?.trim()).toBe('Year in review →');
+        });
+
         it('should link the Steam, PlayStation and Xbox profiles in the header', () => {
-            const links = Array.from(renderDashboard().querySelectorAll('.profile-links .profile-link'));
+            const links = Array.from(renderDashboard().querySelectorAll('.profile-links .profile-links__link[target="_blank"]'));
 
             expect(links.map(link => link.textContent?.trim())).toEqual([
                 'View Steam profile ↗',
@@ -309,8 +316,8 @@ describe('DashboardPageComponent', () => {
         });
 
         it('should show a collection snapshot for each console library', () => {
-            const cards = Array.from(renderDashboard().querySelectorAll('.library-stats-card')).slice(1);
-            const tiles = (card: Element) => Array.from(card.querySelectorAll('.library-stat'))
+            const cards = Array.from(renderDashboard().querySelectorAll('.dashboard-card--library')).slice(1);
+            const tiles = (card: Element) => Array.from(card.querySelectorAll('.library-stats__tile'))
                 .map(tile => `${tile.querySelector('strong')?.textContent?.trim()} ${tile.querySelector('small')?.textContent?.trim()}`);
 
             expect(cards.map(card => card.querySelector('.eyebrow')?.textContent?.trim())).toEqual(['PlayStation library', 'Xbox library']);
@@ -318,21 +325,21 @@ describe('DashboardPageComponent', () => {
             expect(cards[0].querySelector('.trophy-counts')?.textContent).toContain('2,157 bronze');
             expect(tiles(cards[1])).toEqual(['334 Played', '2 Active recently', '33,176 Gamerscore', '2,012 Achievements']);
             expect(cards[1].querySelector('.trophy-counts')).toBeNull();
-            expect(cards[1].querySelector('.card-count')?.textContent?.trim()).toBe('334 played');
+            expect(cards[1].querySelector('.card-heading__count')?.textContent?.trim()).toBe('334 played');
         });
 
         it('should show last played instead of playtime when minutes are unknown', () => {
-            const xboxRow = renderDashboard().querySelectorAll('.activity-row')[1];
+            const xboxRow = renderDashboard().querySelectorAll('.activity-list__row')[1];
 
             expect(xboxRow.textContent).toContain('Last played Dec 18, 2026');
-            expect(xboxRow.querySelector('.activity-total')).toBeNull();
+            expect(xboxRow.querySelector('.activity-list__total')).toBeNull();
             expect(xboxRow.hasAttribute('href')).toBe(false);
             expect(xboxRow.querySelector('img')).toBeNull();
-            expect(xboxRow.querySelector('.activity-cover-placeholder .fas.fa-gamepad')).not.toBeNull();
+            expect(xboxRow.querySelector('.activity-list__cover-placeholder .fas.fa-gamepad')).not.toBeNull();
         });
 
         it('should label partial recent playtime as since tracking began', () => {
-            const psnRow = renderDashboard().querySelectorAll('.activity-row')[2];
+            const psnRow = renderDashboard().querySelectorAll('.activity-list__row')[2];
 
             expect(psnRow.textContent).toContain('2h 0m since tracking began');
         });
@@ -349,11 +356,11 @@ describe('DashboardPageComponent', () => {
 
             const element = fixture.nativeElement as HTMLElement;
             expect(element.querySelector('.dashboard')).not.toBeNull();
-            expect(element.querySelector('.activity-card .card-empty')?.textContent).toContain('No recent activity is available.');
+            expect(element.querySelector('.dashboard-card--activity .dashboard-card__message')?.textContent).toContain('No recent activity is available.');
         });
 
         it('should fall back through the cover candidates and then to the gamepad icon', () => {
-            const firstRow = (): Element => (fixture.nativeElement as HTMLElement).querySelectorAll('.activity-row')[0];
+            const firstRow = (): Element => (fixture.nativeElement as HTMLElement).querySelectorAll('.activity-list__row')[0];
             renderDashboard();
             const image = firstRow().querySelector('img') as HTMLImageElement;
             expect(image.getAttribute('src')).toBe('https://example.com/game-1.png');
@@ -361,12 +368,12 @@ describe('DashboardPageComponent', () => {
             image.dispatchEvent(new Event('error'));
             fixture.detectChanges();
             expect(image.getAttribute('src')).toBe('https://example.com/game-1-header.jpg');
-            expect(firstRow().querySelector('.activity-cover-placeholder')).toBeNull();
+            expect(firstRow().querySelector('.activity-list__cover-placeholder')).toBeNull();
 
             image.dispatchEvent(new Event('error'));
             fixture.detectChanges();
             expect(firstRow().querySelector('img')).toBeNull();
-            expect(firstRow().querySelector('.activity-cover-placeholder .fas.fa-gamepad')).not.toBeNull();
+            expect(firstRow().querySelector('.activity-list__cover-placeholder .fas.fa-gamepad')).not.toBeNull();
         });
     });
 

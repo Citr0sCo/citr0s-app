@@ -1,0 +1,96 @@
+import {TestBed} from '@angular/core/testing';
+import {provideHttpClient} from '@angular/common/http';
+import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
+import {YearReviewService} from './year-review.service';
+import {IYearReview, IYearReviewYears} from './types/year-review.type';
+import {environment} from '../../environments/environment';
+
+describe('YearReviewService', () => {
+    let service: YearReviewService;
+    let httpTesting: HttpTestingController;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            providers: [YearReviewService, provideHttpClient(), provideHttpClientTesting()]
+        });
+        service = TestBed.inject(YearReviewService);
+        httpTesting = TestBed.inject(HttpTestingController);
+    });
+
+    afterEach(() => httpTesting.verify());
+
+    it('should map the list of years', () => {
+        let years: IYearReviewYears | undefined;
+        service.getYears().subscribe((result) => years = result);
+
+        httpTesting.expectOne(`${environment.apiBaseUrl}/api/year-review`).flush({HasError: false, Years: [2026, 2025], CurrentYear: 2026});
+
+        expect(years).toEqual({years: [2026, 2025], currentYear: 2026});
+    });
+
+    it('should map a full review from PascalCase', () => {
+        let review: IYearReview | undefined;
+        service.getReview(2026).subscribe((result) => review = result);
+
+        const game = {Platform: 'psn', TitleId: 'p1', Title: 'Astro Bot', ImageUrl: null, Minutes: 300, Share: 0.6, Genres: ['Platformer']};
+        httpTesting.expectOne(`${environment.apiBaseUrl}/api/year-review/2026`).flush({
+            HasError: false,
+            Review: {
+                Year: 2026,
+                IsPartial: true,
+                IsSaved: false,
+                GeneratedAt: '2026-12-20T12:00:00Z',
+                TimeZone: 'Europe/London',
+                Playtime: {
+                    TrackedFrom: '2026-12-20',
+                    TotalMinutes: 500,
+                    GamesPlayed: 2,
+                    DaysPlayed: 1,
+                    LongestStreak: {Days: 1, From: '2026-12-20', To: '2026-12-20'},
+                    BusiestDay: {Date: '2026-12-20', Minutes: 500},
+                    Platforms: [{Platform: 'psn', Minutes: 300, GamesPlayed: 1}],
+                    TopGames: [game],
+                    Months: [{Month: 12, Minutes: 500, GamesPlayed: 2, TopGame: game}],
+                    Weekdays: [{Day: 0, Minutes: 500}],
+                    TimesOfDay: [{Label: 'Evening', FromHour: 18, ToHour: 24, Minutes: 500}],
+                    Genres: [{Genre: 'Platformer', Minutes: 300, Share: 1}]
+                },
+                Achievements: {
+                    Total: 3,
+                    DaysWithUnlocks: 1,
+                    BusiestDay: {Date: '2026-12-20', Count: 3},
+                    Platforms: [{Platform: 'xbox', Count: 3}],
+                    Months: [{Month: 12, Count: 3}],
+                    Weekdays: [{Day: 0, Count: 3}],
+                    TopGames: [{Platform: 'xbox', Title: 'Brotato', Count: 3}],
+                    Rarest: [{Platform: 'xbox', Title: 'Brotato', Name: 'Hard', IconUrl: null, RarityPercent: 0.5, TrophyType: null, UnlockedAt: '2026-12-20T20:00:00Z'}],
+                    Trophies: null,
+                    Gamerscore: 60
+                }
+            }
+        });
+
+        expect(review?.isPartial).toBeTrue();
+        expect(review?.generatedAt).toEqual(new Date('2026-12-20T12:00:00Z'));
+        expect(review?.playtime?.months[0].topGame?.title).toBe('Astro Bot');
+        expect(review?.playtime?.weekdays).toEqual([{day: 0, minutes: 500}]);
+        expect(review?.playtime?.longestStreak).toEqual({days: 1, from: '2026-12-20', to: '2026-12-20'});
+        expect(review?.achievements?.rarest[0].unlockedAt).toEqual(new Date('2026-12-20T20:00:00Z'));
+        expect(review?.achievements?.trophies).toBeNull();
+        expect(review?.achievements?.gamerscore).toBe(60);
+    });
+
+    it('should leave missing sections empty', () => {
+        let review: IYearReview | undefined;
+        service.getReview(2025).subscribe((result) => review = result);
+
+        httpTesting.expectOne(`${environment.apiBaseUrl}/api/year-review/2025`).flush({
+            HasError: false,
+            Review: {Year: 2025, IsPartial: false, IsSaved: true, GeneratedAt: '2027-01-01T00:00:00Z', TimeZone: 'UTC', Playtime: null, Achievements: null}
+        });
+
+        expect(review?.playtime).toBeNull();
+        expect(review?.achievements).toBeNull();
+        expect(review?.isSaved).toBeTrue();
+    });
+});

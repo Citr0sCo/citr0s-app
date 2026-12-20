@@ -10,11 +10,18 @@ import { DashboardPageComponent } from "../pages/dashboard-page/dashboard-page.c
 import {SteamApiService} from "../services/steam-api/steam-api.service";
 import {UptimeKumaService} from "../services/uptime-kuma/uptime-kuma.service";
 import {ActivityService} from "../services/activity/activity.service";
+import {YearReviewPageComponent} from "../pages/year-review-page/year-review-page.component";
+import {ColumnChartComponent} from "../core/charts/column-chart.component";
+import {BarListComponent} from "../core/charts/bar-list.component";
+import {YearReviewService} from "../services/year-review/year-review.service";
 
 @NgModule({
     declarations: [
         AppComponent,
         DashboardPageComponent,
+        YearReviewPageComponent,
+        ColumnChartComponent,
+        BarListComponent,
     ],
     bootstrap: [AppComponent],
     imports: [
@@ -31,7 +38,8 @@ import {ActivityService} from "../services/activity/activity.service";
         provideHttpClient(withXhr(), withInterceptorsFromDi()),
         SteamApiService,
         UptimeKumaService,
-        ActivityService
+        ActivityService,
+        YearReviewService
     ]
 })
 export class AppModule {
