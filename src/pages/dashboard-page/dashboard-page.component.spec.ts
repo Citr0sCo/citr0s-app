@@ -5,7 +5,8 @@ import { DashboardPageComponent } from './dashboard-page.component';
 import { SteamApiService } from '../../services/steam-api/steam-api.service';
 import { UptimeKumaService } from '../../services/uptime-kuma/uptime-kuma.service';
 import { ISteamUserProfile } from '../../services/steam-api/types/steam-user-profile.type';
-import { ISteamUserActivity } from '../../services/steam-api/types/steam-user-activity.type';
+import { ActivityService } from '../../services/activity/activity.service';
+import { IActivityEntry, IActivityFeed } from '../../services/activity/types/activity-feed.type';
 import { ISteamOwnedGameStats } from '../../services/steam-api/types/steam-owned-game-stats.type';
 import { IUptimeKumaStatus, IUptimeKumaMonitor } from '../../services/uptime-kuma/types/uptime-kuma-status.type';
 
@@ -14,6 +15,7 @@ describe('DashboardPageComponent', () => {
     let fixture: ComponentFixture<DashboardPageComponent>;
     let mockSteamApiService: jasmine.SpyObj<SteamApiService>;
     let mockUptimeKumaService: jasmine.SpyObj<UptimeKumaService>;
+    let mockActivityService: jasmine.SpyObj<ActivityService>;
 
     const mockProfile: ISteamUserProfile = {
         avatarUrl: 'https://example.com/avatar.png',
@@ -23,24 +25,45 @@ describe('DashboardPageComponent', () => {
         username: 'Test User'
     };
 
-    const mockActivity: ISteamUserActivity = {
-        total: 2,
-        games: [
-            {
-                appId: 1,
-                iconUrl: 'https://example.com/game-1.png',
-                name: 'Game 1',
-                playtimeForeverInMinutes: 100,
-                playtimeLastTwoWeeksInMinutes: 60
-            },
-            {
-                appId: 2,
-                iconUrl: 'https://example.com/game-2.png',
-                name: 'Game 2',
-                playtimeForeverInMinutes: 200,
-                playtimeLastTwoWeeksInMinutes: 120
-            }
-        ]
+    const steamEntry: IActivityEntry = {
+        platform: 'steam',
+        titleId: '1',
+        title: 'Game 1',
+        imageUrls: ['https://example.com/game-1.png', 'https://example.com/game-1-header.jpg'],
+        storeUrl: 'https://store.steampowered.com/app/1',
+        lastPlayed: new Date('2026-12-19T21:00:00Z'),
+        recentMinutes: 60,
+        lifetimeMinutes: 100,
+        recentIsPartial: false
+    };
+
+    const xboxEntry: IActivityEntry = {
+        platform: 'xbox',
+        titleId: 'x2',
+        title: 'Game 2',
+        imageUrls: [],
+        storeUrl: null,
+        lastPlayed: new Date('2026-12-18T12:00:00Z'),
+        recentMinutes: null,
+        lifetimeMinutes: null,
+        recentIsPartial: false
+    };
+
+    const psnEntry: IActivityEntry = {
+        platform: 'psn',
+        titleId: 'p3',
+        title: 'Game 3',
+        imageUrls: ['https://example.com/game-3.png'],
+        storeUrl: null,
+        lastPlayed: new Date('2026-12-17T21:00:00Z'),
+        recentMinutes: 120,
+        lifetimeMinutes: 200,
+        recentIsPartial: true
+    };
+
+    const mockActivity: IActivityFeed = {
+        entries: [steamEntry, xboxEntry, psnEntry],
+        platforms: [{ platform: 'steam', lastUpdatedAt: new Date(), isStale: false }]
     };
 
     const mockOwnedGameStats: ISteamOwnedGameStats = {
@@ -79,11 +102,12 @@ describe('DashboardPageComponent', () => {
     };
 
     beforeEach(async () => {
-        const steamApiSpy = jasmine.createSpyObj('SteamApiService', ['getUserProfile', 'getUserProfileDecoration', 'getUserActivity', 'getOwnedGameStats']);
+        const steamApiSpy = jasmine.createSpyObj('SteamApiService', ['getUserProfile', 'getUserProfileDecoration', 'getOwnedGameStats']);
+        const activitySpy = jasmine.createSpyObj('ActivityService', ['getActivity']);
+        activitySpy.getActivity.and.returnValue(of(null));
         const uptimeKumaSpy = jasmine.createSpyObj('UptimeKumaService', ['getStatus']);
         steamApiSpy.getUserProfile.and.returnValue(of(null));
         steamApiSpy.getUserProfileDecoration.and.returnValue(of(null));
-        steamApiSpy.getUserActivity.and.returnValue(of(null));
         steamApiSpy.getOwnedGameStats.and.returnValue(of(null));
         uptimeKumaSpy.getStatus.and.returnValue(of(null));
 
@@ -92,7 +116,8 @@ describe('DashboardPageComponent', () => {
             declarations: [DashboardPageComponent],
             providers: [
                 { provide: SteamApiService, useValue: steamApiSpy },
-                { provide: UptimeKumaService, useValue: uptimeKumaSpy }
+                { provide: UptimeKumaService, useValue: uptimeKumaSpy },
+                { provide: ActivityService, useValue: activitySpy }
             ]
         }).compileComponents();
 
@@ -100,6 +125,7 @@ describe('DashboardPageComponent', () => {
         component = fixture.componentInstance;
         mockSteamApiService = TestBed.inject(SteamApiService) as jasmine.SpyObj<SteamApiService>;
         mockUptimeKumaService = TestBed.inject(UptimeKumaService) as jasmine.SpyObj<UptimeKumaService>;
+        mockActivityService = TestBed.inject(ActivityService) as jasmine.SpyObj<ActivityService>;
     });
 
     it('should create', () => {
@@ -117,14 +143,25 @@ describe('DashboardPageComponent', () => {
             expect(component.profile).toBe(mockProfile);
         });
 
-        it('should load steam user activity data', () => {
-            mockSteamApiService.getUserActivity.and.returnValue(of(mockActivity));
-            
+        it('should load the cross-platform activity feed', () => {
+            mockActivityService.getActivity.and.returnValue(of(mockActivity));
+
             component.ngOnInit();
             fixture.detectChanges();
 
-            expect(mockSteamApiService.getUserActivity).toHaveBeenCalledWith('76561198044950293');
-            expect(component.activity).toBe(mockActivity);
+            expect(mockActivityService.getActivity).toHaveBeenCalled();
+            expect(component.activityFeed).toBe(mockActivity);
+            expect(component.isActivityLoading).toBe(false);
+        });
+
+        it('should handle activity feed errors gracefully', () => {
+            mockActivityService.getActivity.and.returnValue(throwError(() => new Error('API Error')));
+
+            component.ngOnInit();
+            fixture.detectChanges();
+
+            expect(component.activityFeed).toBeNull();
+            expect(component.isActivityLoading).toBe(false);
         });
 
         it('should load steam owned game stats data', () => {
@@ -174,7 +211,7 @@ describe('DashboardPageComponent', () => {
             mockSteamApiService.getUserProfileDecoration.and.returnValue(
                 of({ avatarBorder: 'https://example.com/border.png', profileBackground: 'https://example.com/bg.png' })
             );
-            mockSteamApiService.getUserActivity.and.returnValue(of(mockActivity));
+            mockActivityService.getActivity.and.returnValue(of(mockActivity));
             mockSteamApiService.getOwnedGameStats.and.returnValue(of(mockOwnedGameStats));
             mockUptimeKumaService.getStatus.and.returnValue(of(mockUptimeStatus));
 
@@ -197,6 +234,74 @@ describe('DashboardPageComponent', () => {
 
             const fluxerIcon = fluxerLink.querySelector('img') as HTMLImageElement;
             expect(fluxerIcon.getAttribute('src')).toBe('assets/apps/fluxer.png');
+        });
+    });
+
+    describe('Recent activity', () => {
+        const renderDashboard = (): HTMLElement => {
+            mockSteamApiService.getUserProfile.and.returnValue(of(mockProfile));
+            mockSteamApiService.getUserProfileDecoration.and.returnValue(
+                of({ avatarBorder: 'https://example.com/border.png', profileBackground: 'https://example.com/bg.png' })
+            );
+            mockActivityService.getActivity.and.returnValue(of(mockActivity));
+
+            component.ngOnInit();
+            fixture.detectChanges();
+            return fixture.nativeElement as HTMLElement;
+        };
+
+        it('should render every platform in one list with a badge on each cover', () => {
+            const rows = Array.from(renderDashboard().querySelectorAll('.activity-row'));
+
+            expect(rows.length).toBe(3);
+            expect(rows.map(row => row.querySelector('.platform-badge')?.textContent?.trim())).toEqual(['Steam', 'Xbox', 'PS']);
+            expect(rows[0].getAttribute('href')).toBe('https://store.steampowered.com/app/1');
+            expect(rows[0].textContent).toContain('1h 0m in the last two weeks');
+            expect(rows[0].textContent).toContain('1h 40m');
+        });
+
+        it('should show last played instead of playtime when minutes are unknown', () => {
+            const xboxRow = renderDashboard().querySelectorAll('.activity-row')[1];
+
+            expect(xboxRow.textContent).toContain('Last played Dec 18, 2026');
+            expect(xboxRow.querySelector('.activity-total')).toBeNull();
+            expect(xboxRow.hasAttribute('href')).toBe(false);
+            expect(xboxRow.querySelector('img')?.getAttribute('src')).toBe('assets/game-placeholder.svg');
+        });
+
+        it('should label partial recent playtime as since tracking began', () => {
+            const psnRow = renderDashboard().querySelectorAll('.activity-row')[2];
+
+            expect(psnRow.textContent).toContain('2h 0m since tracking began');
+        });
+
+        it('should render the page while the activity feed is unavailable', () => {
+            mockSteamApiService.getUserProfile.and.returnValue(of(mockProfile));
+            mockSteamApiService.getUserProfileDecoration.and.returnValue(
+                of({ avatarBorder: 'https://example.com/border.png', profileBackground: 'https://example.com/bg.png' })
+            );
+            mockActivityService.getActivity.and.returnValue(throwError(() => new Error('API Error')));
+
+            component.ngOnInit();
+            fixture.detectChanges();
+
+            const element = fixture.nativeElement as HTMLElement;
+            expect(element.querySelector('.dashboard')).not.toBeNull();
+            expect(element.querySelector('.activity-card .card-empty')?.textContent).toContain('No recent activity is available.');
+        });
+
+        it('should fall back through the cover candidates and then to the placeholder', () => {
+            const image = document.createElement('img');
+            const event = { target: image } as unknown as Event;
+
+            component.onCoverError(event, steamEntry);
+            expect(image.getAttribute('src')).toBe('https://example.com/game-1-header.jpg');
+
+            component.onCoverError(event, steamEntry);
+            expect(image.getAttribute('src')).toBe('assets/game-placeholder.svg');
+
+            component.onCoverError(event, steamEntry);
+            expect(image.getAttribute('src')).toBe('assets/game-placeholder.svg');
         });
     });
 
@@ -296,15 +401,16 @@ describe('DashboardPageComponent', () => {
     });
 
     describe('Display Formatting Methods', () => {
-        it('should correctly calculate total playtime from minutes', () => {
-            component.activity = mockActivity;
+        it('should total recent playtime across platforms, skipping unknown minutes', () => {
+            component.activityFeed = mockActivity;
             
             const result = component.getRecentPlaytime();
             expect(result).toBe('3h 0m');
+            expect(component.getRecentPlaytimeCaption()).toBe('across tracked games, partly since tracking began');
         });
 
         it('should return zero time when no activity data', () => {
-            component.activity = null;
+            component.activityFeed = null;
             
             const result = component.getRecentPlaytime();
             expect(result).toBe('0h 0m');

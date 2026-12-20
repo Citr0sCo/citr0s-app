@@ -12,5 +12,9 @@ services:
             - ASPNETCORE_TMDB_API_KEY=<YOUR_TMDB_API_KEY>
             - ASPNETCORE_UPTIME_KUMA_BASE_URL=https://status.citr0s.com
             - ASPNETCORE_UPTIME_KUMA_API_KEY=<YOUR_UPTIME_KUMA_API_KEY>
+            - ASPNETCORE_STEAM_API_KEY=<YOUR_STEAM_API_KEY>
+            - ASPNETCORE_STEAM_ID=<YOUR_STEAM_ID_64>
+            # How often the background poller refreshes /api/activity (minutes, default 10)
+            - ASPNETCORE_ACTIVITY_POLL_MINUTES=10
         volumes:
             - ./assets:/web-api/app/assets

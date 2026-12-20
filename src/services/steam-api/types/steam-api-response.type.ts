@@ -22,16 +22,3 @@ export interface ISteamOwnedGameStatsResponse {
     PlayedPercentage: number;
     NeverPlayedPercentage: number;
 }
-
-export interface ISteamGameSummaryResponse {
-    AppId: number;
-    IconUrl: string;
-    Name: string;
-    PlaytimeForeverInMinutes: number;
-    PlaytimeLastTwoWeeksInMinutes: number;
-}
-
-export interface ISteamUserActivityResponse {
-    Total: number;
-    Games: ISteamGameSummaryResponse[];
-}

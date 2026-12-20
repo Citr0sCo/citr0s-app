@@ -9,6 +9,7 @@ import { TimeagoModule } from 'ngx-timeago';
 import { DashboardPageComponent } from "../pages/dashboard-page/dashboard-page.component";
 import {SteamApiService} from "../services/steam-api/steam-api.service";
 import {UptimeKumaService} from "../services/uptime-kuma/uptime-kuma.service";
+import {ActivityService} from "../services/activity/activity.service";
 
 @NgModule({
     declarations: [
@@ -29,7 +30,8 @@ import {UptimeKumaService} from "../services/uptime-kuma/uptime-kuma.service";
     ], providers: [
         provideHttpClient(withXhr(), withInterceptorsFromDi()),
         SteamApiService,
-        UptimeKumaService
+        UptimeKumaService,
+        ActivityService
     ]
 })
 export class AppModule {

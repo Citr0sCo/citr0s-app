@@ -3,10 +3,11 @@ import {Subject, takeUntil} from 'rxjs';
 import {SteamApiService} from "../../services/steam-api/steam-api.service";
 import {ISteamUserProfile} from "../../services/steam-api/types/steam-user-profile.type";
 import {ISteamUserProfileDecoration} from "../../services/steam-api/types/steam-user-profile-decoration.type";
-import {ISteamUserActivity} from "../../services/steam-api/types/steam-user-activity.type";
 import {ISteamOwnedGameStats} from "../../services/steam-api/types/steam-owned-game-stats.type";
 import {SteamUserStatus} from "../../services/steam-api/types/steam-user-status.type";
 import {UptimeKumaService} from "../../services/uptime-kuma/uptime-kuma.service";
+import {ActivityService} from "../../services/activity/activity.service";
+import {ActivityPlatform, IActivityEntry, IActivityFeed} from "../../services/activity/types/activity-feed.type";
 import {IUptimeKumaMonitor, IUptimeKumaStatus} from "../../services/uptime-kuma/types/uptime-kuma-status.type";
 
 @Component({
@@ -22,18 +23,27 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     public steamUserId: string = '76561198044950293';
     public profile: ISteamUserProfile | null = null;
     public profileDecoration: ISteamUserProfileDecoration | null = null;
-    public activity: ISteamUserActivity | null = null;
+    public activityFeed: IActivityFeed | null = null;
+    public isActivityLoading: boolean = true;
     public ownedGameStats: ISteamOwnedGameStats | null = null;
     public uptimeStatus: IUptimeKumaStatus | null = null;
     public isUptimeKumaLoading: boolean = true;
     public serverAddressCopied: boolean = false;
     public SteamUserStatus = SteamUserStatus;
 
+    public readonly gameCoverPlaceholder: string = 'assets/game-placeholder.svg';
+
     private readonly _gameServersAddress: string = 'server.citr0s.com';
+    private readonly _platformLabels: Record<ActivityPlatform, { name: string, badge: string }> = {
+        steam: {name: 'Steam', badge: 'Steam'},
+        psn: {name: 'PlayStation', badge: 'PS'},
+        xbox: {name: 'Xbox', badge: 'Xbox'}
+    };
 
     private readonly _destroy: Subject<void> = new Subject();
     private readonly _steamApiService: SteamApiService = inject(SteamApiService);
     private readonly _uptimeKumaService: UptimeKumaService = inject(UptimeKumaService);
+    private readonly _activityService: ActivityService = inject(ActivityService);
 
     public ngOnInit(): void {
         this.currentYear = new Date().getFullYear();
@@ -52,11 +62,18 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
                 this.profileDecoration = decoration;
             });
 
-        this._steamApiService
-            .getUserActivity(this.steamUserId)
+        this._activityService
+            .getActivity()
             .pipe(takeUntil(this._destroy))
-            .subscribe((activity) => {
-                this.activity = activity;
+            .subscribe({
+                next: (feed) => {
+                    this.activityFeed = feed;
+                    this.isActivityLoading = false;
+                },
+                error: () => {
+                    this.activityFeed = null;
+                    this.isActivityLoading = false;
+                }
             });
 
         this._steamApiService
@@ -99,12 +116,50 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     }
 
     public getRecentPlaytime(): string {
-        const totalMinutes = this.activity?.games.reduce(
-            (total, game) => total + game.playtimeLastTwoWeeksInMinutes,
+        const totalMinutes = this.activityFeed?.entries.reduce(
+            (total, entry) => total + (entry.recentMinutes ?? 0),
             0
         ) ?? 0;
 
         return this.displayTimeFrom(totalMinutes);
+    }
+
+    public getRecentPlaytimeCaption(): string {
+        return this.activityFeed?.entries.some((entry) => entry.recentIsPartial)
+            ? 'across tracked games, partly since tracking began'
+            : 'across tracked games';
+    }
+
+    public getPlatformName(platform: ActivityPlatform): string {
+        return this._platformLabels[platform]?.name ?? platform;
+    }
+
+    public getPlatformBadge(platform: ActivityPlatform): string {
+        return this._platformLabels[platform]?.badge ?? platform;
+    }
+
+    public getEntryRecentLabel(entry: IActivityEntry): string | null {
+        if (entry.recentMinutes === null)
+            return null;
+
+        const period = entry.recentIsPartial ? 'since tracking began' : 'in the last two weeks';
+        return `${this.displayTimeFrom(entry.recentMinutes)} ${period}`;
+    }
+
+    public getCoverUrl(entry: IActivityEntry): string {
+        return entry.imageUrls[0] ?? this.gameCoverPlaceholder;
+    }
+
+    /** Walks the entry's remaining cover candidates, then the local placeholder, then stops. */
+    public onCoverError(event: Event, entry: IActivityEntry): void {
+        const image = event.target as HTMLImageElement;
+        const attempt = Number(image.dataset['fallback'] ?? 0) + 1;
+        image.dataset['fallback'] = String(attempt);
+
+        if (attempt < entry.imageUrls.length)
+            image.src = entry.imageUrls[attempt];
+        else if (attempt === entry.imageUrls.length)
+            image.src = this.gameCoverPlaceholder;
     }
 
     public getUptimeGroups(): string[] {
