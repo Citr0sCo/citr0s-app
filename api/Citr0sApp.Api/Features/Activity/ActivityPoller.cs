@@ -81,10 +81,11 @@ public sealed class ActivityPoller : BackgroundService
 
             if (_lastPrunedAt == null || now - _lastPrunedAt >= TimeSpan.FromDays(1))
             {
-                var (snapshots, hours, titles) = await ActivityRetention.Prune(context, now, cancellationToken).ConfigureAwait(false);
+                var pruned = await ActivityRetention.Prune(context, now, cancellationToken).ConfigureAwait(false);
                 _lastPrunedAt = now;
-                if (snapshots + hours + titles > 0)
-                    _logger.LogInformation("Pruned {Snapshots} old snapshots, {Hours} hourly playtime rows and {Titles} titles.", snapshots, hours, titles);
+                if (pruned.Snapshots + pruned.Hours + pruned.Titles + pruned.Unlocks > 0)
+                    _logger.LogInformation("Pruned {Snapshots} old snapshots, {Hours} hourly playtime rows, {Titles} titles and {Unlocks} unlocks.",
+                        pruned.Snapshots, pruned.Hours, pruned.Titles, pruned.Unlocks);
             }
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
@@ -123,5 +124,23 @@ public sealed class ActivityPoller : BackgroundService
         }
 
         _cache.Update(provider.Platform, result, now);
+
+        if (provider is IAchievementReader reader && result.AchievementTitles.Count > 0)
+            await SyncAchievements(provider.Platform, reader, result.AchievementTitles, now, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Unlocks only feed the year in review: a failure is logged and the feed is unaffected.</summary>
+    private async Task SyncAchievements(string platform, IAchievementReader reader, List<AchievementTitle> titles, DateTime now, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var context = scope.ServiceProvider.GetRequiredService<DatabaseContext>();
+            await AchievementSync.Sync(context, platform, reader, titles, now, _logger, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(exception, "Syncing {Platform} achievements failed; it is retried after the next poll.", platform);
+        }
     }
 }

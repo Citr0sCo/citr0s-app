@@ -13,6 +13,9 @@ public class ActivityPollResult
     /// </summary>
     public List<ActivityEntry> Played { get; set; } = new();
 
+    /// <summary>Titles with an achievement set, for providers that implement <see cref="IAchievementReader"/>.</summary>
+    public List<AchievementTitle> AchievementTitles { get; set; } = new();
+
     /// <summary>Null when the platform has no profile to link or it could not be read this poll.</summary>
     public PlatformProfile? Profile { get; set; }
 

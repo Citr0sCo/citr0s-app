@@ -17,6 +17,8 @@ public class DatabaseContext : DbContext
     public DbSet<PlaytimeSnapshotRecord> PlaytimeSnapshots => Set<PlaytimeSnapshotRecord>();
     public DbSet<PlaytimeHourRecord> PlaytimeHours => Set<PlaytimeHourRecord>();
     public DbSet<GameTitleRecord> GameTitles => Set<GameTitleRecord>();
+    public DbSet<AchievementUnlockRecord> AchievementUnlocks => Set<AchievementUnlockRecord>();
+    public DbSet<AchievementSyncRecord> AchievementSyncs => Set<AchievementSyncRecord>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -66,6 +68,27 @@ public class DatabaseContext : DbContext
             entity.Property(title => title.Platform).HasMaxLength(16);
             entity.Property(title => title.TitleId).HasMaxLength(64);
             entity.Property(title => title.Title).IsRequired();
+        });
+
+        modelBuilder.Entity<AchievementUnlockRecord>(entity =>
+        {
+            entity.ToTable("achievement_unlocks");
+            entity.HasKey(unlock => unlock.Id);
+            entity.Property(unlock => unlock.Platform).IsRequired().HasMaxLength(16);
+            entity.Property(unlock => unlock.TitleId).IsRequired().HasMaxLength(64);
+            entity.Property(unlock => unlock.AchievementId).IsRequired().HasMaxLength(128);
+            entity.Property(unlock => unlock.TitleName).IsRequired();
+            entity.HasIndex(unlock => new { unlock.Platform, unlock.TitleId, unlock.AchievementId }).IsUnique();
+            entity.HasIndex(unlock => unlock.UnlockedAt);
+        });
+
+        modelBuilder.Entity<AchievementSyncRecord>(entity =>
+        {
+            entity.ToTable("achievement_syncs");
+            entity.HasKey(sync => new { sync.Platform, sync.TitleId });
+            entity.Property(sync => sync.Platform).HasMaxLength(16);
+            entity.Property(sync => sync.TitleId).HasMaxLength(64);
+            entity.Property(sync => sync.Marker).IsRequired();
         });
     }
 }

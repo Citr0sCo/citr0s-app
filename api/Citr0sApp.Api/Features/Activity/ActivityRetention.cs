@@ -5,7 +5,7 @@ namespace Citr0sApp.Api.Features.Activity;
 
 /// <summary>
 /// Keeps the activity tables from growing forever. Raw snapshots are only needed for the
-/// two-week figures, hourly playtime for the year in review.
+/// two-week figures; hourly playtime and unlocks for the year in review.
 /// </summary>
 public static class ActivityRetention
 {
@@ -15,7 +15,7 @@ public static class ActivityRetention
     /// <summary>About 13 months: a full year plus time to build its review.</summary>
     public static readonly TimeSpan HourRetention = TimeSpan.FromDays(400);
 
-    public static async Task<(int Snapshots, int Hours, int Titles)> Prune(DatabaseContext context, DateTime now, CancellationToken cancellationToken)
+    public static async Task<(int Snapshots, int Hours, int Titles, int Unlocks)> Prune(DatabaseContext context, DateTime now, CancellationToken cancellationToken)
     {
         var snapshotCutoff = now - SnapshotRetention;
         var snapshots = await context.PlaytimeSnapshots
@@ -40,6 +40,13 @@ public static class ActivityRetention
             .ExecuteDeleteAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        return (snapshots, hours, titles);
+        // Unlocks are kept from 1 January of last year, as far back as the backfill reads.
+        var historyStart = AchievementSync.HistoryStart(now);
+        var unlocks = await context.AchievementUnlocks
+            .Where(unlock => unlock.UnlockedAt < historyStart)
+            .ExecuteDeleteAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return (snapshots, hours, titles, unlocks);
     }
 }

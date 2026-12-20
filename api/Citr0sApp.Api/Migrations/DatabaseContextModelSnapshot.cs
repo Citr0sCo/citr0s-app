@@ -15,12 +15,90 @@ partial class DatabaseContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220110039_AddYearReviewData";
+    public override string LastMigrationId => "20261220111327_AddAchievementUnlocks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder.HasAnnotation("ProductVersion", "11.0.1");
+
+        modelBuilder.Entity("Citr0sApp.Api.Data.Records.AchievementSyncRecord", b =>
+            {
+                b.Property<string>("Platform")
+                    .HasMaxLength(16)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("TitleId")
+                    .HasMaxLength(64)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Marker")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("RetryAfter")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("SyncedAt")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Platform", "TitleId");
+
+                b.ToTable("achievement_syncs");
+            });
+
+        modelBuilder.Entity("Citr0sApp.Api.Data.Records.AchievementUnlockRecord", b =>
+            {
+                b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("AchievementId")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("TEXT");
+
+                b.Property<int?>("Gamerscore")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("IconUrl")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Platform")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("TEXT");
+
+                b.Property<double?>("RarityPercent")
+                    .HasColumnType("REAL");
+
+                b.Property<string>("TitleId")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("TitleName")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("TrophyType")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("UnlockedAt")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UnlockedAt");
+
+                b.HasIndex("Platform", "TitleId", "AchievementId")
+                    .IsUnique();
+
+                b.ToTable("achievement_unlocks");
+            });
 
         modelBuilder.Entity("Citr0sApp.Api.Data.Records.GameTitleRecord", b =>
             {

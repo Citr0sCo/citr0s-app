@@ -1,9 +1,12 @@
+using System.Globalization;
+using System.Net;
 using Citr0sApp.Api.Features.SteamApi.Types;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace Citr0sApp.Api.Features.Activity;
 
-public sealed class SteamActivityProvider : IActivityProvider
+public sealed class SteamActivityProvider : IActivityProvider, IAchievementReader
 {
     public const string DefaultSteamId = "76561198044950293";
     private const int MaxTitles = 10;
@@ -52,8 +55,76 @@ public sealed class SteamActivityProvider : IActivityProvider
         return new ActivityPollResult
         {
             Entries = played.Take(MaxTitles).ToList(),
-            Played = played
+            Played = played,
+            // Steam's owned-games list has no achievement counts, so playtime is the marker: a title is read again after it was played.
+            AchievementTitles = games
+                .Where(game => game.RtimeLastPlayed > 0 && game.PlaytimeForever > 0)
+                .Select(game => new AchievementTitle
+                {
+                    TitleId = game.Appid.ToString(CultureInfo.InvariantCulture),
+                    TitleName = game.Name,
+                    Marker = game.PlaytimeForever.ToString(CultureInfo.InvariantCulture),
+                    LastActivityAt = DateTimeOffset.FromUnixTimeSeconds(game.RtimeLastPlayed).UtcDateTime
+                })
+                .ToList()
         };
+    }
+
+    /// <summary>Two requests per title (unlocks, then global rarity), well inside Steam's daily key limit.</summary>
+    public int TitlesPerPoll => 10;
+
+    public async Task<List<AchievementUnlock>> GetUnlocks(AchievementTitle title, CancellationToken cancellationToken)
+    {
+        using var client = _httpClientFactory.CreateClient();
+        client.Timeout = TimeSpan.FromSeconds(20);
+
+        var url = $"{SteamApiBaseUrl}/ISteamUserStats/GetPlayerAchievements/v1/?key={_apiKey}&steamid={_steamId}&appid={Uri.EscapeDataString(title.TitleId)}&l=english";
+        using var response = await client.GetAsync(url, cancellationToken).ConfigureAwait(false);
+
+        // Games without achievements answer 400 "Requested app has no stats".
+        if (response.StatusCode == HttpStatusCode.BadRequest)
+            return new List<AchievementUnlock>();
+        response.EnsureSuccessStatusCode();
+
+        var stats = JObject.Parse(await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false))["playerstats"];
+        if (stats?["success"]?.Value<bool>() != true || stats["achievements"] is not JArray achievements)
+            return new List<AchievementUnlock>();
+
+        var unlocks = achievements
+            .Where(achievement => achievement["achieved"]?.Value<int>() == 1 && achievement["unlocktime"]?.Value<long>() > 0)
+            .Select(achievement => new AchievementUnlock
+            {
+                AchievementId = achievement["apiname"]?.Value<string>() ?? string.Empty,
+                Name = achievement["name"]?.Value<string>(),
+                UnlockedAt = DateTimeOffset.FromUnixTimeSeconds(achievement["unlocktime"]!.Value<long>()).UtcDateTime
+            })
+            .Where(unlock => unlock.AchievementId.Length > 0)
+            .ToList();
+
+        if (unlocks.Count > 0)
+            await FillRarity(client, title.TitleId, unlocks, cancellationToken).ConfigureAwait(false);
+
+        return unlocks;
+    }
+
+    /// <summary>Global unlock percentages need no key: <c>{"achievementpercentages":{"achievements":[{"name":"ACH_X","percent":"12.3"}]}}</c>.</summary>
+    private static async Task FillRarity(HttpClient client, string appId, List<AchievementUnlock> unlocks, CancellationToken cancellationToken)
+    {
+        using var response = await client.GetAsync($"{SteamApiBaseUrl}/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/?gameid={Uri.EscapeDataString(appId)}", cancellationToken).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+            return;
+
+        var percentages = JObject.Parse(await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false))["achievementpercentages"]?["achievements"] as JArray;
+        var byName = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var item in percentages ?? new JArray())
+        {
+            var name = item["name"]?.Value<string>();
+            if (name != null && double.TryParse(item["percent"]?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var percent))
+                byName[name] = percent;
+        }
+
+        foreach (var unlock in unlocks)
+            unlock.RarityPercent = byName.TryGetValue(unlock.AchievementId, out var percent) ? percent : null;
     }
 
     private static ActivityEntry ToEntry(SteamApiUserOwnedGamesResponse.Game game)

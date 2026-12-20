@@ -13,7 +13,7 @@ namespace Citr0sApp.Api.Features.Activity;
 /// library stats and reads the trophy summary; the online ID for the profile link is looked
 /// up once.
 /// </summary>
-public sealed class PsnActivityProvider : IActivityProvider
+public sealed class PsnActivityProvider : IActivityProvider, IAchievementReader
 {
     private const string ApiBaseUrl = "https://m.np.playstation.com/api";
     private const int PageSize = 200;
@@ -65,9 +65,113 @@ public sealed class PsnActivityProvider : IActivityProvider
         {
             Entries = played.Take(MaxTitles).ToList(),
             Played = played,
+            AchievementTitles = await ReadTrophyTitles(client, cancellationToken).ConfigureAwait(false),
             Library = library,
             Profile = _profile
         };
+    }
+
+    /// <summary>Lists trophy sets with at least one trophy earned. A failure is logged and skips trophy syncing this poll.</summary>
+    private async Task<List<AchievementTitle>> ReadTrophyTitles(HttpClient client, CancellationToken cancellationToken)
+    {
+        var titles = new List<AchievementTitle>();
+        try
+        {
+            for (int page = 0, offset = 0; page < MaxPages; page++)
+            {
+                using var document = JsonDocument.Parse(await GetJson(client, $"{ApiBaseUrl}/trophy/v1/users/me/trophyTitles?limit=800&offset={offset}", cancellationToken).ConfigureAwait(false));
+                var root = document.RootElement;
+                if (!root.TryGetProperty("trophyTitles", out var items) || items.ValueKind != JsonValueKind.Array)
+                    throw new JsonException("PSN did not return a trophy titles list.");
+
+                titles.AddRange(items.EnumerateArray().Select(ToAchievementTitle).OfType<AchievementTitle>());
+
+                var total = root.TryGetProperty("totalItemCount", out var count) && count.ValueKind == JsonValueKind.Number ? count.GetInt32() : 0;
+                offset += items.GetArrayLength();
+                if (items.GetArrayLength() == 0 || offset >= total)
+                    break;
+            }
+        }
+        catch (Exception exception) when ((exception is HttpRequestException or JsonException or TaskCanceledException or PsnAuthException) && !cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(exception, "Reading the PSN trophy titles failed; trophy syncing is skipped until the next poll.");
+            return new List<AchievementTitle>();
+        }
+
+        return titles;
+    }
+
+    private static AchievementTitle? ToAchievementTitle(JsonElement item)
+    {
+        var id = GetString(item, "npCommunicationId");
+        var name = GetString(item, "trophyTitleName");
+        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name)
+            || !DateTime.TryParse(GetString(item, "lastUpdatedDateTime"), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var updated)
+            || !item.TryGetProperty("earnedTrophies", out var earned) || earned.ValueKind != JsonValueKind.Object)
+            return null;
+
+        var counts = new[] { "platinum", "gold", "silver", "bronze" }.Select(type => GetInt(earned, type)).ToArray();
+        if (counts.Sum() == 0)
+            return null;
+
+        return new AchievementTitle
+        {
+            TitleId = id,
+            TitleName = name,
+            Marker = $"{updated:O}/{string.Join(",", counts)}",
+            LastActivityAt = updated,
+            ServiceName = GetString(item, "npServiceName") ?? "trophy"
+        };
+    }
+
+    /// <summary>Two requests per title: the owner's earned dates, then the trophy names.</summary>
+    public int TitlesPerPoll => 10;
+
+    public async Task<List<AchievementUnlock>> GetUnlocks(AchievementTitle title, CancellationToken cancellationToken)
+    {
+        using var client = _httpClientFactory.CreateClient();
+        client.Timeout = TimeSpan.FromSeconds(20);
+
+        var query = $"npCommunicationIds/{Uri.EscapeDataString(title.TitleId)}/trophyGroups/all/trophies?npServiceName={Uri.EscapeDataString(title.ServiceName ?? "trophy")}";
+        using var earnedDocument = JsonDocument.Parse(await GetJson(client, $"{ApiBaseUrl}/trophy/v1/users/me/{query}", cancellationToken).ConfigureAwait(false));
+        if (!earnedDocument.RootElement.TryGetProperty("trophies", out var earnedTrophies) || earnedTrophies.ValueKind != JsonValueKind.Array)
+            throw new JsonException("PSN did not return the earned trophies.");
+
+        var unlocks = new List<AchievementUnlock>();
+        foreach (var trophy in earnedTrophies.EnumerateArray())
+        {
+            if (!trophy.TryGetProperty("earned", out var earned) || earned.ValueKind != JsonValueKind.True
+                || !DateTime.TryParse(GetString(trophy, "earnedDateTime"), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var earnedAt))
+                continue;
+
+            unlocks.Add(new AchievementUnlock
+            {
+                AchievementId = trophy.TryGetProperty("trophyId", out var id) ? id.GetRawText() : string.Empty,
+                UnlockedAt = earnedAt,
+                TrophyType = GetString(trophy, "trophyType"),
+                RarityPercent = double.TryParse(GetString(trophy, "trophyEarnedRate"), NumberStyles.Float, CultureInfo.InvariantCulture, out var rate) ? rate : null
+            });
+        }
+
+        if (unlocks.Count == 0)
+            return unlocks;
+
+        using var namesDocument = JsonDocument.Parse(await GetJson(client, $"{ApiBaseUrl}/trophy/v1/{query}", cancellationToken).ConfigureAwait(false));
+        if (namesDocument.RootElement.TryGetProperty("trophies", out var definitions) && definitions.ValueKind == JsonValueKind.Array)
+        {
+            var byId = definitions.EnumerateArray()
+                .Where(definition => definition.TryGetProperty("trophyId", out _))
+                .ToDictionary(definition => definition.GetProperty("trophyId").GetRawText(), definition => definition);
+            foreach (var unlock in unlocks)
+            {
+                if (!byId.TryGetValue(unlock.AchievementId, out var definition))
+                    continue;
+                unlock.Name = GetString(definition, "trophyName");
+                unlock.IconUrl = GetString(definition, "trophyIconUrl");
+            }
+        }
+
+        return unlocks;
     }
 
     private async Task<List<ActivityEntry>> GetAllGames(HttpClient client, CancellationToken cancellationToken)
