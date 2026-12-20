@@ -367,6 +367,16 @@ describe('DashboardPageComponent', () => {
             expect(cards.map(card => card.querySelector('.dashboard-card__note'))).toEqual([null, null]);
         });
 
+        it('should mark each library card with its platform and logo', () => {
+            const cards = Array.from(renderDashboard().querySelectorAll('.dashboard-card--library'));
+
+            expect(cards.map(card => ['steam', 'psn', 'xbox'].find(platform => card.classList.contains(`dashboard-card--${platform}`))))
+                .toEqual(['steam', 'psn', 'xbox']);
+            expect(cards.map(card => Array.from(card.querySelector('.library-logo')!.classList).sort()))
+                .toEqual([['fa-steam', 'fab', 'library-logo'], ['fa-playstation', 'fab', 'library-logo'], ['fa-xbox', 'fab', 'library-logo']]);
+            expect(cards.every(card => card.querySelector('.library-logo')?.getAttribute('aria-hidden') === 'true')).toBeTrue();
+        });
+
         it('should order the Steam library like the console libraries', () => {
             mockSteamApiService.getOwnedGameStats.and.returnValue(of(mockOwnedGameStats));
             const steamCard = renderDashboard().querySelector('.dashboard-card--library') as HTMLElement;

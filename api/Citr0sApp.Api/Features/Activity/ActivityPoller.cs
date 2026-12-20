@@ -18,6 +18,7 @@ public sealed class ActivityPoller : BackgroundService
     private readonly ILogger<ActivityPoller> _logger;
     private readonly TimeProvider _timeProvider;
     private readonly GenreLookup _genreLookup;
+    private readonly CommunityPlaytimeLookup _communityPlaytime;
     private readonly YearReviewSettings _yearReviewSettings;
     private DateTime? _lastPrunedAt;
 
@@ -28,6 +29,7 @@ public sealed class ActivityPoller : BackgroundService
         ILogger<ActivityPoller> logger,
         TimeProvider timeProvider,
         GenreLookup genreLookup,
+        CommunityPlaytimeLookup communityPlaytime,
         YearReviewSettings yearReviewSettings)
     {
         _providers = providers.ToList();
@@ -36,6 +38,7 @@ public sealed class ActivityPoller : BackgroundService
         _logger = logger;
         _timeProvider = timeProvider;
         _genreLookup = genreLookup;
+        _communityPlaytime = communityPlaytime;
         _yearReviewSettings = yearReviewSettings;
     }
 
@@ -72,7 +75,7 @@ public sealed class ActivityPoller : BackgroundService
         await Maintain(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Genre lookups and pruning only support the year in review: failures are logged and never stop polling.</summary>
+    /// <summary>Genre and community lookups and pruning only support the year in review: failures are logged and never stop polling.</summary>
     private async Task Maintain(CancellationToken cancellationToken)
     {
         var now = _timeProvider.GetUtcNow().UtcDateTime;
@@ -82,6 +85,7 @@ public sealed class ActivityPoller : BackgroundService
             var context = scope.ServiceProvider.GetRequiredService<DatabaseContext>();
 
             await _genreLookup.FillMissing(context, now, cancellationToken).ConfigureAwait(false);
+            await _communityPlaytime.FillMissing(context, now, cancellationToken).ConfigureAwait(false);
 
             if (_lastPrunedAt == null || now - _lastPrunedAt >= TimeSpan.FromDays(1))
             {

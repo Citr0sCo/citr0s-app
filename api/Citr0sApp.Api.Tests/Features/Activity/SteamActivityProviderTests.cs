@@ -45,7 +45,11 @@ public sealed class SteamActivityProviderTests
         };
         var provider = new SteamActivityProvider(new FakePsnHttpClientFactory(handler));
 
-        var unlocks = await provider.GetUnlocks(new AchievementTitle { TitleId = "20", TitleName = "Dirt Town" }, CancellationToken.None);
+        var set = await provider.GetAchievements(new AchievementTitle { TitleId = "20", TitleName = "Dirt Town" }, CancellationToken.None);
+        var unlocks = set.Unlocks;
+
+        // Two achievements, one unlocked; the average player unlocks (12.5 + 80) / 2 = 46.25% of the set.
+        Assert.That((set.Total, set.Unlocked, set.AverageCompletion), Is.EqualTo(((int?)2, 1, (double?)46.25)));
 
         var unlock = unlocks.Single();
         Assert.That(unlock.AchievementId, Is.EqualTo("ACH_WIN"));
@@ -61,7 +65,7 @@ public sealed class SteamActivityProviderTests
     {
         var handler = new RouteHandler { ["GetPlayerAchievements"] = (HttpStatusCode.BadRequest, """{"playerstats":{"error":"Requested app has no stats","success":false}}""") };
 
-        var unlocks = await new SteamActivityProvider(new FakePsnHttpClientFactory(handler)).GetUnlocks(new AchievementTitle { TitleId = "30" }, CancellationToken.None);
+        var unlocks = (await new SteamActivityProvider(new FakePsnHttpClientFactory(handler)).GetAchievements(new AchievementTitle { TitleId = "30" }, CancellationToken.None)).Unlocks;
 
         Assert.That(unlocks, Is.Empty);
         Assert.That(handler.Urls, Has.Count.EqualTo(1));

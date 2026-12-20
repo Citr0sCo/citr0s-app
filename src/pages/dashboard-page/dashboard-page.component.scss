@@ -675,6 +675,49 @@ $cover-size: 38px;
 // Library cards
 // ---------------------------------------------------------------------------
 
+// Each platform's library card glows in its colour behind a large logo, so the three tell apart at a glance.
+.dashboard-card--library {
+    position: relative;
+    overflow: hidden;
+    // Keeps the logo's negative z-index inside the card, above its background.
+    isolation: isolate;
+    background:
+        radial-gradient(circle at 100% 50%, color-mix(in srgb, var(--platform-colour) 24%, transparent), transparent 60%),
+        $surface;
+    border-color: color-mix(in srgb, var(--platform-colour) 30%, transparent);
+}
+
+// Steam's logo is a solid disc, so it is drawn fainter to weigh the same as the others.
+.dashboard-card--steam {
+    --platform-colour: #1a9fff;
+    --logo-strength: 26%;
+}
+
+.dashboard-card--psn {
+    --platform-colour: #0070d1;
+}
+
+.dashboard-card--xbox {
+    --platform-colour: #107c10;
+}
+
+.library-logo {
+    position: absolute;
+    top: 50%;
+    right: -14px;
+    z-index: -1;
+    color: color-mix(in srgb, var(--platform-colour) var(--logo-strength, 40%), transparent);
+    font-size: 9.5rem;
+    line-height: 1;
+    filter: drop-shadow(0 0 22px color-mix(in srgb, var(--platform-colour) 70%, transparent));
+    transform: translateY(-50%) rotate(-12deg);
+    pointer-events: none;
+
+    @media (max-width: $mobile-width) {
+        font-size: 7rem;
+    }
+}
+
 .library-stats {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -687,6 +730,8 @@ $cover-size: 38px;
     &__tile {
         padding: 13px 14px;
         background: $surface-tile;
+        // Keeps the numbers readable over the library card's logo.
+        backdrop-filter: blur(6px);
         border: 1px solid rgba(255, 255, 255, 0.06);
         border-radius: 10px;
     }

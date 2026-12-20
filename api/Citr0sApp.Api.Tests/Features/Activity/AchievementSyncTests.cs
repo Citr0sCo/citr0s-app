@@ -72,6 +72,35 @@ public sealed class AchievementSyncTests
     }
 
     [Test]
+    public async Task KeepsTheSetSizeAndTheAveragePlayersCompletion()
+    {
+        // The owner's progress counts every unlock, including those from before the kept history.
+        _reader.Sets["a"] = new AchievementSet
+        {
+            Unlocks = new List<AchievementUnlock> { Unlock("old", new DateTime(2023, 1, 1, 0, 0, 0, DateTimeKind.Utc), 50), Unlock("new", Now.AddDays(-1), 5) },
+            Total = 40,
+            Unlocked = 2,
+            AverageCompletion = 12.5
+        };
+        await Sync(Title("a", "1", Now));
+
+        var sync = _context.AchievementSyncs.AsNoTracking().Single();
+        Assert.That((sync.TitleName, sync.AchievementCount, sync.UnlockedCount, sync.AverageCompletion), Is.EqualTo(("Game a", (int?)40, (int?)2, (double?)12.5)));
+        Assert.That(_context.AchievementUnlocks.Select(unlock => unlock.AchievementId).ToList(), Is.EqualTo(new[] { "new" }));
+    }
+
+    [Test]
+    public async Task LeavesTheComparisonEmptyWhenThePlatformDidNotListTheWholeSet()
+    {
+        _reader.Sets["a"] = new AchievementSet { Unlocked = 3, AverageCompletion = 20 };
+
+        await Sync(Title("a", "1", Now));
+
+        var sync = _context.AchievementSyncs.AsNoTracking().Single();
+        Assert.That((sync.AchievementCount, sync.UnlockedCount, sync.AverageCompletion), Is.EqualTo(((int?)null, (int?)null, (double?)null)));
+    }
+
+    [Test]
     public async Task DropsUnlocksFromBeforeLastYear()
     {
         _reader.Unlocks["a"] = new List<AchievementUnlock>
@@ -140,18 +169,21 @@ public sealed class AchievementSyncTests
     {
         public int TitlesPerPoll { get; set; } = 10;
         public Dictionary<string, List<AchievementUnlock>> Unlocks { get; } = new();
+        public Dictionary<string, AchievementSet> Sets { get; } = new();
         public HashSet<string> Failing { get; } = new();
         public List<string> Attempts { get; } = new();
         public List<string> Read { get; } = new();
 
-        public Task<List<AchievementUnlock>> GetUnlocks(AchievementTitle title, CancellationToken cancellationToken)
+        public Task<AchievementSet> GetAchievements(AchievementTitle title, CancellationToken cancellationToken)
         {
             Attempts.Add(title.TitleId);
             if (Failing.Contains(title.TitleId))
                 throw new HttpRequestException("down");
 
             Read.Add(title.TitleId);
-            return Task.FromResult(Unlocks.TryGetValue(title.TitleId, out var unlocks) ? unlocks : new List<AchievementUnlock>());
+            if (Sets.TryGetValue(title.TitleId, out var set))
+                return Task.FromResult(set);
+            return Task.FromResult(new AchievementSet { Unlocks = Unlocks.TryGetValue(title.TitleId, out var unlocks) ? unlocks : new List<AchievementUnlock>() });
         }
     }
 }

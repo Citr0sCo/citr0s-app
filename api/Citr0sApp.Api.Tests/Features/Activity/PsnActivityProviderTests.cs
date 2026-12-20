@@ -306,7 +306,11 @@ public sealed class PsnActivityProviderTests
             """);
         var title = new AchievementTitle { TitleId = "NPWR21085_00", TitleName = "Grand Theft Auto VI", ServiceName = "trophy2" };
 
-        var unlocks = await CreateProvider().GetUnlocks(title, CancellationToken.None);
+        var set = await CreateProvider().GetAchievements(title, CancellationToken.None);
+        var unlocks = set.Unlocks;
+
+        Assert.That((set.Total, set.Unlocked), Is.EqualTo(((int?)3, 2)));
+        Assert.That(set.AverageCompletion, Is.EqualTo((0.1 + 62.4 + 4.8) / 3).Within(1e-9));
 
         Assert.That(unlocks.Select(unlock => (unlock.AchievementId, unlock.Name, unlock.TrophyType, unlock.RarityPercent)),
             Is.EqualTo(new[] { ("1", (string?)"Welcome", (string?)"bronze", (double?)62.4), ("2", "Heist", "gold", 4.8) }));

@@ -172,10 +172,84 @@ public sealed class YearReviewBuilderTests
     }
 
     [Test]
+    public void ComparesCompletionOnEveryPlatformAndSteamPlaytimeWithOtherPlayers()
+    {
+        var titles = new Dictionary<(string, string), GameTitleRecord>(Titles)
+        {
+            [(ActivityPlatform.Steam, "20")] = Title(ActivityPlatform.Steam, "20", "Dirt Town", null)
+        };
+        titles[(ActivityPlatform.Steam, "20")].CommunityAverageMinutes = 600;
+        titles[(ActivityPlatform.Steam, "20")].CommunityMedianMinutes = 300;
+        var community = new CommunityData
+        {
+            AchievementSets = new[]
+            {
+                Set(ActivityPlatform.Steam, "20", "Dirt Town", 10, 5, 20),
+                Set(ActivityPlatform.Xbox, "9", "Forza", 20, 1, 30),
+                // Two trophy sets for one game (PS4 and PS5), matched by name: the one played most counts.
+                Set(ActivityPlatform.Psn, "NPWR1", "GTA VI", 50, 2, 10),
+                Set(ActivityPlatform.Psn, "NPWR2", "GTA VI", 40, 0, 30),
+                Set(ActivityPlatform.Xbox, "77", "Unplayed", 10, 10, 50)
+            },
+            LifetimeMinutes = new Dictionary<(string, string), int> { [(ActivityPlatform.Steam, "20")] = 900 }
+        };
+        var hours = new[] { Hour(ActivityPlatform.Steam, "20", Utc(2026, 5, 1, 20), 60), Hour(ActivityPlatform.Xbox, "9", Utc(2026, 5, 2, 20), 30) };
+        var unlocks = new[]
+        {
+            Unlock(ActivityPlatform.Steam, "20", "Dirt Town", "a", Utc(2026, 6, 1, 20), 5),
+            Unlock(ActivityPlatform.Xbox, "9", "Forza", "b", Utc(2026, 6, 2, 20), 40),
+            Unlock(ActivityPlatform.Xbox, "9", "Forza", "c", Utc(2026, 6, 3, 20), null),
+            Unlock(ActivityPlatform.Xbox, "9", "Forza", "d", Utc(2025, 6, 3, 20), 1)
+        };
+        var plays = new[] { Play(ActivityPlatform.Psn, "PPSA1", new DateTime(2026, 11, 1, 20, 0, 0, DateTimeKind.Utc)) };
+
+        var result = YearReviewBuilder.Build(2026, London, hours, titles, unlocks, Now, plays, community).Community!;
+
+        Assert.That(result.Games.Select(game => (game.Title, game.Unlocked, game.AchievementCount, game.Completion, game.AverageCompletion)), Is.EqualTo(new[]
+        {
+            ("Dirt Town", (int?)5, (int?)10, (double?)50, (double?)20),
+            ("Forza", 1, 20, 5, 30),
+            ("GTA VI", 2, 50, 4, 10)
+        }));
+        Assert.That((result.Games[0].LifetimeMinutes, result.Games[0].AverageMinutes, result.Games[0].MedianMinutes), Is.EqualTo(((int?)900, (int?)600, (int?)300)));
+        Assert.That(result.Games[1].LifetimeMinutes, Is.Null, "Only Steam has community playtime.");
+        Assert.That((result.CompletionCompared, result.CompletionAboveAverage, result.PlaytimeCompared, result.PlaytimeAboveAverage), Is.EqualTo((3, 1, 1, 1)));
+
+        // Only this year's unlocks with a known rate: 5% and 40%.
+        Assert.That((result.UnlocksWithRarity, result.RareUnlocks, result.AverageUnlockRarity), Is.EqualTo((2, 1, (double?)22.5)));
+    }
+
+    [Test]
+    public void HasNoCommunitySectionWithoutAnythingToCompare()
+    {
+        var titles = new Dictionary<(string, string), GameTitleRecord>(Titles);
+        titles[(ActivityPlatform.Steam, "20")] = Title(ActivityPlatform.Steam, "20", "Dirt Town", null);
+        titles[(ActivityPlatform.Steam, "20")].CommunityAverageMinutes = 600;
+
+        // Steam figures without the owner's lifetime minutes, and a set without the average player's completion.
+        var community = new CommunityData { AchievementSets = new[] { Set(ActivityPlatform.Steam, "20", "Dirt Town", 10, 5, null) } };
+        var review = YearReviewBuilder.Build(2026, London, new[] { Hour(ActivityPlatform.Steam, "20", Utc(2026, 5, 1, 20), 60) }, titles,
+            new[] { Unlock(ActivityPlatform.Steam, "20", "Dirt Town", "a", Utc(2026, 6, 1, 20), null) }, Now, null, community);
+
+        Assert.That(review.Community, Is.Null);
+    }
+
+    [Test]
     public void HasNoGamesSectionWithoutAnyGames()
     {
         Assert.That(Build(2026).Games, Is.Null);
     }
+
+    private static AchievementSyncRecord Set(string platform, string titleId, string name, int count, int unlocked, double? average) => new()
+    {
+        Platform = platform,
+        TitleId = titleId,
+        TitleName = name,
+        Marker = "m",
+        AchievementCount = count,
+        UnlockedCount = unlocked,
+        AverageCompletion = average
+    };
 
     private static TitlePlayYearRecord Play(string platform, string titleId, DateTime lastPlayed) => new()
     {

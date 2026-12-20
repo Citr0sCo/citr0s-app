@@ -16,6 +16,12 @@ public class GameTitleRecord
 
     /// <summary>When a store lookup (genres, and Xbox artwork) last ran, successful or not; lookups that found nothing are retried weekly.</summary>
     public DateTime? GenresCheckedAt { get; set; }
+    /// <summary>Steam only: the average owner's lifetime minutes in the game, from SteamSpy. Null when unknown.</summary>
+    public int? CommunityAverageMinutes { get; set; }
+    /// <summary>Steam only: the median owner's lifetime minutes in the game, from SteamSpy.</summary>
+    public int? CommunityMedianMinutes { get; set; }
+    /// <summary>When SteamSpy was last asked; figures are refreshed monthly.</summary>
+    public DateTime? CommunityCheckedAt { get; set; }
 
     public DateTime FirstSeenAt { get; set; }
     public DateTime LastSeenAt { get; set; }

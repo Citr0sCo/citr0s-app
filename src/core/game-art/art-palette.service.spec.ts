@@ -40,6 +40,67 @@ describe('ArtPaletteService', () => {
         expect(ArtPaletteService.accentOf(new Uint8ClampedArray(0))).toBe(FALLBACK_ART_COLOUR);
     });
 
+    describe('reading artwork', () => {
+        let requested: string[];
+        let serve: (url: string) => string;
+        let service: ArtPaletteService;
+
+        /** A solid-colour PNG as a data URL, drawn on a canvas. */
+        function solid(colour: string): string {
+            const canvas = document.createElement('canvas');
+            canvas.width = 8;
+            canvas.height = 8;
+            const context = canvas.getContext('2d')!;
+            context.fillStyle = colour;
+            context.fillRect(0, 0, 8, 8);
+            return canvas.toDataURL('image/png');
+        }
+
+        beforeEach(() => {
+            requested = [];
+            // Drawn up front: one test takes the canvas away.
+            const green = solid('rgb(30, 160, 60)');
+            serve = () => green;
+            // Real images, but each passthrough request is answered with a local data URL.
+            const setSource = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src')!.set!;
+            service = new ArtPaletteService();
+            spyOn(service as unknown as { createImage: () => HTMLImageElement }, 'createImage').and.callFake(() => {
+                const image = document.createElement('img');
+                Object.defineProperty(image, 'src', {set: (url: string) => {
+                    requested.push(url);
+                    setSource.call(image, serve(url));
+                }});
+                return image;
+            });
+        });
+
+        it('loads the art through the passthrough and reads its colour', async () => {
+            const accent = await service.getAccent('https://image.api.playstation.com/a.png');
+
+            expect(requested).toEqual([proxiedImageUrl('https://image.api.playstation.com/a.png')]);
+            expect(accent).toMatch(/^hsl\(13\d, \d+%, 68%\)$/);
+        });
+
+        it('reads each artwork only once', async () => {
+            const [first, second] = await Promise.all([service.getAccent('https://img/a.png'), service.getAccent('https://img/a.png')]);
+
+            expect(first).toBe(second);
+            expect(requested.length).toBe(1);
+        });
+
+        it('falls back to the brand colour when the art fails to load', async () => {
+            serve = () => 'data:image/png;base64,broken';
+
+            expect(await service.getAccent('https://img/missing.png')).toBe(FALLBACK_ART_COLOUR);
+        });
+
+        it('falls back to the brand colour when the canvas cannot be used', async () => {
+            spyOn(HTMLCanvasElement.prototype, 'getContext').and.returnValue(null);
+
+            expect(await service.getAccent('https://img/a.png')).toBe(FALLBACK_ART_COLOUR);
+        });
+    });
+
     it('resolves missing art to the brand colour without loading anything', async () => {
         expect(await new ArtPaletteService().getAccent(null)).toBe(FALLBACK_ART_COLOUR);
     });

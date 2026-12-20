@@ -551,3 +551,146 @@ $platforms: (
         font-size: 0.7rem;
     }
 }
+
+// ---------------------------------------------------------------------------
+// You vs the average player: paired bars, yours in the series colour, theirs in grey
+// ---------------------------------------------------------------------------
+
+$compare-average: rgba(255, 255, 255, 0.3);
+
+.compare-legend {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 14px;
+    color: $text-label;
+    font-size: 0.7rem;
+
+    &__key::before {
+        content: "";
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        margin-right: 6px;
+        vertical-align: -1px;
+        border-radius: 3px;
+    }
+
+    &__key--you::before {
+        background: var(--series-single);
+    }
+
+    &__key--average::before {
+        background: $compare-average;
+    }
+}
+
+.compare-list {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    // The game, then its comparisons; stacked on phones.
+    &__item {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+        align-items: center;
+        gap: 18px;
+        padding: 10px 12px;
+        background: $surface-raised;
+        border-radius: 10px;
+
+        @media (max-width: $mobile-width) {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 10px;
+        }
+    }
+
+    // One comparison takes the whole width; completion and playtime share it.
+    &__charts {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 18px;
+    }
+
+    &__game {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+    }
+
+    &__cover {
+        flex: 0 0 auto;
+        width: $cover-size;
+        height: $cover-size;
+        object-fit: cover;
+        border-radius: 8px;
+
+        &--placeholder {
+            display: grid;
+            place-items: center;
+            color: rgba(182, 151, 255, 0.75);
+            background: rgba(137, 87, 229, 0.16);
+        }
+    }
+
+    &__name {
+        min-width: 0;
+    }
+
+    &__title {
+        @include single-line;
+
+        font-size: 0.82rem;
+    }
+
+    &__meta {
+        @include single-line;
+
+        color: $text-muted;
+        font-size: 0.68rem;
+    }
+}
+
+.comparison {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+
+    &__label,
+    &__detail {
+        color: $text-muted;
+        font-size: 0.66rem;
+    }
+
+    // The bar's track takes the row, less a fixed column for the value, so widths stay comparable.
+    &__row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 46px;
+        align-items: center;
+        gap: 8px;
+    }
+
+    &__bar {
+        display: block;
+        // A sliver stays visible at 0% so the row still reads as a bar.
+        min-width: 3px;
+        height: 8px;
+        border-radius: 0 4px 4px 0;
+
+        &--you {
+            background: var(--series-single);
+        }
+
+        &--average {
+            background: $compare-average;
+        }
+    }
+
+    &__value {
+        font-size: 0.72rem;
+        font-weight: 600;
+    }
+}

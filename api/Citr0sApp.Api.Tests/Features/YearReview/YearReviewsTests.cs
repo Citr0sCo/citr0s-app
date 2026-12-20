@@ -60,6 +60,35 @@ public sealed class YearReviewsTests
     }
 
     [Test]
+    public async Task ComparesTheYearsGamesWithOtherPlayers()
+    {
+        _context.AchievementSyncs.Add(new AchievementSyncRecord
+        {
+            Platform = ActivityPlatform.Psn, TitleId = "NPWR1", TitleName = "GTA VI", Marker = "m", SyncedAt = Now,
+            AchievementCount = 50, UnlockedCount = 10, AverageCompletion = 12
+        });
+        _context.GameTitles.Add(new GameTitleRecord
+        {
+            Platform = ActivityPlatform.Steam, TitleId = "20", Title = "Dirt Town", FirstSeenAt = Now, LastSeenAt = Now,
+            CommunityAverageMinutes = 600, CommunityMedianMinutes = 240
+        });
+        _context.PlaytimeHours.Add(new PlaytimeHourRecord { Platform = ActivityPlatform.Steam, TitleId = "20", HourStart = new DateTime(2026, 12, 18, 20, 0, 0, DateTimeKind.Utc), Minutes = 30 });
+        _context.PlaytimeSnapshots.AddRange(
+            new PlaytimeSnapshotRecord { Platform = ActivityPlatform.Steam, TitleId = "20", Title = "Dirt Town", LifetimeMinutes = 700, CapturedAt = Now.AddDays(-2) },
+            new PlaytimeSnapshotRecord { Platform = ActivityPlatform.Steam, TitleId = "20", Title = "Dirt Town", LifetimeMinutes = 730, CapturedAt = Now.AddDays(-1) });
+        await _context.SaveChangesAsync();
+
+        var community = (await _reviews.Get(2026, Now, CancellationToken.None))!.Community!;
+
+        Assert.That(community.Games.Select(game => (game.Title, game.Completion, game.AverageCompletion, game.LifetimeMinutes, game.AverageMinutes)), Is.EqualTo(new[]
+        {
+            ("GTA VI", (double?)20, (double?)12, (int?)null, (int?)null),
+            ("Dirt Town", null, null, 730, 600)
+        }));
+        Assert.That((community.CompletionAboveAverage, community.PlaytimeAboveAverage), Is.EqualTo((1, 1)));
+    }
+
+    [Test]
     public async Task SavesAYearBeforeItsUnlocksArePrunedAndServesTheSavedCopyAfterwards()
     {
         var newYear = new DateTime(2027, 1, 1, 0, 5, 0, DateTimeKind.Utc);
