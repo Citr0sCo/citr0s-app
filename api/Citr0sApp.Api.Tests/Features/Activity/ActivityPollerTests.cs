@@ -227,7 +227,8 @@ public sealed class ActivityPollerTests
     private ActivityPoller CreatePoller(ActivityFeedCache cache, params IActivityProvider[] providers)
     {
         var genres = new GenreLookup(new FakePsnHttpClientFactory(_stores), NullLogger<GenreLookup>.Instance);
-        return new ActivityPoller(providers, cache, _services.GetRequiredService<IServiceScopeFactory>(), NullLogger<ActivityPoller>.Instance, _time, genres);
+        return new ActivityPoller(providers, cache, _services.GetRequiredService<IServiceScopeFactory>(), NullLogger<ActivityPoller>.Instance, _time, genres,
+            new Citr0sApp.Api.Features.YearReview.YearReviewSettings(TimeZoneInfo.Utc));
     }
 
     /// <summary>Answers the Steam store and Microsoft catalogue genre lookups; a null body is a 404.</summary>

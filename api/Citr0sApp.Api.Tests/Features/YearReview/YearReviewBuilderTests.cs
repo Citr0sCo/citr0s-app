@@ -1,0 +1,164 @@
+using Citr0sApp.Api.Data.Records;
+using Citr0sApp.Api.Features.Activity;
+using Citr0sApp.Api.Features.YearReview;
+using NUnit.Framework;
+
+namespace HomeBoxLanding.Api.Tests.Features.YearReview;
+
+[TestFixture]
+public sealed class YearReviewBuilderTests
+{
+    private static readonly TimeZoneInfo London = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
+    private static readonly DateTime Now = new(2027, 3, 1, 12, 0, 0, DateTimeKind.Utc);
+
+    private static readonly Dictionary<(string, string), GameTitleRecord> Titles = new()
+    {
+        [(ActivityPlatform.Steam, "20")] = Title(ActivityPlatform.Steam, "20", "Dirt Town", "Action|Racing"),
+        [(ActivityPlatform.Psn, "PPSA1")] = Title(ActivityPlatform.Psn, "PPSA1", "GTA VI", "ACTION|ADVENTURE"),
+        [(ActivityPlatform.Xbox, "9")] = Title(ActivityPlatform.Xbox, "9", "Forza", null)
+    };
+
+    [Test]
+    public void TotalsPlaytimeByGamePlatformAndMonth()
+    {
+        var review = Build(2026,
+            Hour(ActivityPlatform.Psn, "PPSA1", Utc(2026, 1, 5, 20), 60),
+            Hour(ActivityPlatform.Psn, "PPSA1", Utc(2026, 1, 6, 20), 60),
+            Hour(ActivityPlatform.Steam, "20", Utc(2026, 1, 6, 21), 30),
+            Hour(ActivityPlatform.Steam, "20", Utc(2026, 2, 1, 10), 45.4),
+            Hour(ActivityPlatform.Xbox, "9", Utc(2026, 2, 2, 10), 20));
+
+        var playtime = review.Playtime!;
+        Assert.That(playtime.TotalMinutes, Is.EqualTo(215));
+        Assert.That(playtime.GamesPlayed, Is.EqualTo(3));
+        Assert.That(playtime.TopGames.Select(game => (game.Title, game.Minutes)), Is.EqualTo(new[] { ("GTA VI", 120), ("Dirt Town", 75), ("Forza", 20) }));
+        Assert.That(playtime.TopGames[0].Share, Is.EqualTo(120 / 215.4).Within(0.0001));
+        Assert.That(playtime.Platforms.Select(platform => (platform.Platform, platform.Minutes)),
+            Is.EqualTo(new[] { (ActivityPlatform.Psn, 120), (ActivityPlatform.Steam, 75), (ActivityPlatform.Xbox, 20) }));
+
+        Assert.That(playtime.Months, Has.Count.EqualTo(12));
+        Assert.That(playtime.Months[0].Minutes, Is.EqualTo(150));
+        Assert.That(playtime.Months[0].TopGame!.Title, Is.EqualTo("GTA VI"));
+        Assert.That(playtime.Months[1].TopGame!.Title, Is.EqualTo("Dirt Town"));
+        Assert.That(playtime.Months[1].GamesPlayed, Is.EqualTo(2));
+        Assert.That(playtime.Months[2].TopGame, Is.Null);
+        Assert.That(playtime.TrackedFrom, Is.EqualTo(new DateOnly(2026, 1, 5)));
+    }
+
+    [Test]
+    public void CountsDaysWeekdaysAndHoursInTheLocalTimeZone()
+    {
+        // 23:30 UTC on Friday 3 July is 00:30 on Saturday 4 July in London (BST).
+        var review = Build(2026,
+            Hour(ActivityPlatform.Psn, "PPSA1", Utc(2026, 7, 3, 23), 30),
+            Hour(ActivityPlatform.Psn, "PPSA1", Utc(2026, 7, 4, 14), 60),
+            Hour(ActivityPlatform.Psn, "PPSA1", Utc(2026, 7, 5, 18), 90),
+            Hour(ActivityPlatform.Psn, "PPSA1", Utc(2026, 7, 7, 18), 10));
+
+        var playtime = review.Playtime!;
+        Assert.That(playtime.Weekdays.Select(day => day.Day).First(), Is.EqualTo(DayOfWeek.Monday));
+        Assert.That(playtime.Weekdays.Single(day => day.Day == DayOfWeek.Saturday).Minutes, Is.EqualTo(90));
+        Assert.That(playtime.Weekdays.Single(day => day.Day == DayOfWeek.Friday).Minutes, Is.Zero);
+        Assert.That(playtime.TimesOfDay.Select(slot => (slot.Label, slot.Minutes)),
+            Is.EqualTo(new[] { ("Night", 30), ("Morning", 0), ("Afternoon", 60), ("Evening", 100) }));
+        Assert.That(playtime.DaysPlayed, Is.EqualTo(3));
+        Assert.That(playtime.LongestStreak!.Days, Is.EqualTo(2));
+        Assert.That(playtime.LongestStreak.From, Is.EqualTo(new DateOnly(2026, 7, 4)));
+        Assert.That(playtime.BusiestDay!.Date, Is.EqualTo(new DateOnly(2026, 7, 4)));
+        Assert.That(playtime.BusiestDay.Minutes, Is.EqualTo(90));
+    }
+
+    [Test]
+    public void SplitsAGamesMinutesBetweenItsGenresAndSkipsGamesWithoutAny()
+    {
+        var review = Build(2026,
+            Hour(ActivityPlatform.Psn, "PPSA1", Utc(2026, 3, 1, 10), 60),
+            Hour(ActivityPlatform.Steam, "20", Utc(2026, 3, 2, 10), 40),
+            Hour(ActivityPlatform.Xbox, "9", Utc(2026, 3, 3, 10), 500));
+
+        // Action 30 + 20, Adventure 30, Racing 20; Forza has no genres.
+        Assert.That(review.Playtime!.Genres.Select(genre => (genre.Genre, genre.Minutes)),
+            Is.EqualTo(new[] { ("Action", 50), ("Adventure", 30), ("Racing", 20) }));
+        Assert.That(review.Playtime.Genres[0].Share, Is.EqualTo(0.5).Within(0.0001));
+    }
+
+    [Test]
+    public void KeepsOnlyTheYearsRowsByLocalDate()
+    {
+        // 31 Dec 2025 23:30 UTC is still 2025 in London (GMT); 31 Dec 2026 23:00 UTC is 2026.
+        var review = Build(2026,
+            Hour(ActivityPlatform.Psn, "PPSA1", Utc(2025, 12, 31, 23), 30),
+            Hour(ActivityPlatform.Psn, "PPSA1", Utc(2026, 12, 31, 23), 15));
+
+        Assert.That(review.Playtime!.TotalMinutes, Is.EqualTo(15));
+    }
+
+    [Test]
+    public void SummarisesUnlocksWithTrophiesGamerscoreAndTheRarest()
+    {
+        var review = Build(2026, Array.Empty<PlaytimeHourRecord>(),
+            Unlock(ActivityPlatform.Psn, "NPWR1", "GTA VI", "1", Utc(2026, 5, 2, 20), 62.4, "bronze"),
+            Unlock(ActivityPlatform.Psn, "NPWR1", "GTA VI", "2", Utc(2026, 5, 2, 21), 4.8, "gold"),
+            Unlock(ActivityPlatform.Psn, "NPWR1", "GTA VI", "3", Utc(2026, 9, 9, 9), 1.2, "platinum"),
+            Unlock(ActivityPlatform.Xbox, "9", "Forza", "a", Utc(2026, 9, 10, 9), 0.27, gamerscore: 100),
+            Unlock(ActivityPlatform.Steam, "20", "Dirt Town", "WIN", Utc(2026, 9, 11, 9), null));
+
+        Assert.That(review.Playtime, Is.Null);
+        var achievements = review.Achievements!;
+        Assert.That(achievements.Total, Is.EqualTo(5));
+        Assert.That(achievements.DaysWithUnlocks, Is.EqualTo(4));
+        Assert.That(achievements.BusiestDay!.Date, Is.EqualTo(new DateOnly(2026, 5, 2)));
+        Assert.That(achievements.Months[4].Count, Is.EqualTo(2));
+        Assert.That(achievements.Months[8].Count, Is.EqualTo(3));
+        Assert.That(achievements.TopGames[0].Title, Is.EqualTo("GTA VI"));
+        Assert.That(achievements.Rarest.Select(unlock => unlock.RarityPercent), Is.EqualTo(new[] { 0.27, 1.2, 4.8, 62.4 }));
+        Assert.That(achievements.Trophies!.Platinum, Is.EqualTo(1));
+        Assert.That(achievements.Trophies.Gold, Is.EqualTo(1));
+        Assert.That(achievements.Trophies.Bronze, Is.EqualTo(1));
+        Assert.That(achievements.Gamerscore, Is.EqualTo(100));
+        Assert.That(achievements.Platforms.Select(platform => (platform.Platform, platform.Count)).First(), Is.EqualTo((ActivityPlatform.Psn, 3)));
+    }
+
+    [Test]
+    public void MarksTheCurrentYearAsPartial()
+    {
+        Assert.That(Build(2027, Hour(ActivityPlatform.Psn, "PPSA1", Utc(2027, 1, 2, 10), 5)).IsPartial, Is.True);
+        Assert.That(Build(2026, Hour(ActivityPlatform.Psn, "PPSA1", Utc(2026, 1, 2, 10), 5)).IsPartial, Is.False);
+    }
+
+    private static Citr0sApp.Api.Features.YearReview.Types.YearReview Build(int year, params PlaytimeHourRecord[] hours) => Build(year, hours, Array.Empty<AchievementUnlockRecord>());
+
+    private static Citr0sApp.Api.Features.YearReview.Types.YearReview Build(int year, PlaytimeHourRecord[] hours, params AchievementUnlockRecord[] unlocks) =>
+        YearReviewBuilder.Build(year, London, hours, Titles, unlocks, Now);
+
+    private static DateTime Utc(int year, int month, int day, int hour) => new(year, month, day, hour, 0, 0, DateTimeKind.Utc);
+
+    private static PlaytimeHourRecord Hour(string platform, string titleId, DateTime hourStart, double minutes) => new()
+    {
+        Platform = platform,
+        TitleId = titleId,
+        HourStart = hourStart,
+        Minutes = minutes
+    };
+
+    private static GameTitleRecord Title(string platform, string titleId, string title, string? genres) => new()
+    {
+        Platform = platform,
+        TitleId = titleId,
+        Title = title,
+        Genres = genres
+    };
+
+    private static AchievementUnlockRecord Unlock(string platform, string titleId, string titleName, string id, DateTime unlockedAt, double? rarity, string? trophyType = null, int? gamerscore = null) => new()
+    {
+        Platform = platform,
+        TitleId = titleId,
+        TitleName = titleName,
+        AchievementId = id,
+        Name = "Achievement " + id,
+        UnlockedAt = unlockedAt,
+        RarityPercent = rarity,
+        TrophyType = trophyType,
+        Gamerscore = gamerscore
+    };
+}

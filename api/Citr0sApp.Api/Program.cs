@@ -2,6 +2,7 @@ using Citr0sApp.Api.Core.Events;
 using Citr0sApp.Api.Data;
 using Citr0sApp.Api.Features.Activity;
 using Citr0sApp.Api.Features.UptimeKuma;
+using Citr0sApp.Api.Features.YearReview;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -25,6 +26,8 @@ builder.Services.AddHttpClient(PsnAuthClient.HttpClientName)
 builder.Services.AddSingleton<PsnAuthClient>();
 builder.Services.AddSingleton<IActivityProvider, PsnActivityProvider>();
 builder.Services.AddSingleton<GenreLookup>();
+builder.Services.AddSingleton(services => YearReviewSettings.FromEnvironment(services.GetRequiredService<ILoggerFactory>().CreateLogger<YearReviewSettings>()));
+builder.Services.AddScoped<YearReviews>();
 builder.Services.AddHostedService<ActivityPoller>();
 
 var app = builder.Build();

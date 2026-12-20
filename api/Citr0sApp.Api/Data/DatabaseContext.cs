@@ -19,6 +19,7 @@ public class DatabaseContext : DbContext
     public DbSet<GameTitleRecord> GameTitles => Set<GameTitleRecord>();
     public DbSet<AchievementUnlockRecord> AchievementUnlocks => Set<AchievementUnlockRecord>();
     public DbSet<AchievementSyncRecord> AchievementSyncs => Set<AchievementSyncRecord>();
+    public DbSet<YearReviewRecord> YearReviews => Set<YearReviewRecord>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -89,6 +90,14 @@ public class DatabaseContext : DbContext
             entity.Property(sync => sync.Platform).HasMaxLength(16);
             entity.Property(sync => sync.TitleId).HasMaxLength(64);
             entity.Property(sync => sync.Marker).IsRequired();
+        });
+
+        modelBuilder.Entity<YearReviewRecord>(entity =>
+        {
+            entity.ToTable("year_reviews");
+            entity.HasKey(review => review.Year);
+            entity.Property(review => review.Year).ValueGeneratedNever();
+            entity.Property(review => review.Json).IsRequired();
         });
     }
 }
