@@ -34,6 +34,7 @@ public sealed class XboxActivityProviderTests
                 "name": "Diablo® II: Resurrected™",
                 "type": "Game",
                 "devices": ["XboxOne", "XboxSeries"],
+                "achievement": { "currentAchievements": 12, "totalAchievements": 40, "currentGamerscore": 300, "totalGamerscore": 1000 },
                 "displayImage": "http://images-eds.xboxlive.com/image?url=abc--",
                 "mediaItemType": "Application",
                 "images": null,
@@ -44,6 +45,7 @@ public sealed class XboxActivityProviderTests
                 "name": "Call of Duty®",
                 "type": "Game",
                 "devices": ["PC", "XboxOne", "XboxSeries"],
+                "achievement": { "currentAchievements": 0, "totalAchievements": 50, "currentGamerscore": 0, "totalGamerscore": 1000 },
                 "displayImage": "http://store-images.s-microsoft.com/image/apps.1.2.3",
                 "images": [
                   { "url": "https://store-images.s-microsoft.com/image/tile", "type": "Tile" },
@@ -130,6 +132,31 @@ public sealed class XboxActivityProviderTests
         }
         """;
 
+    // Trimmed from a real OpenXBL /achievements/player/{xuid}/{titleId} response.
+    private const string Achievements = """
+        {
+          "content": {
+            "achievements": [
+              {
+                "id": "25", "name": "The First Step", "progressState": "Achieved",
+                "progression": { "requirements": [], "timeUnlocked": "2026-07-29T15:33:58.8830000Z" },
+                "mediaAssets": [{ "name": "icon", "type": "Icon", "url": "https://images-eds-ssl.xboxlive.com/image?url=ach25" }],
+                "rarity": { "currentCategory": "Common", "currentPercentage": 11.08 },
+                "rewards": [{ "name": null, "value": "100", "type": "Gamerscore", "valueType": "Int" }]
+              },
+              {
+                "id": "26", "name": "Locked", "progressState": "NotStarted",
+                "progression": { "requirements": [], "timeUnlocked": "0001-01-01T00:00:00.0000000Z" },
+                "rarity": { "currentCategory": "Rare", "currentPercentage": 2.5 },
+                "rewards": [{ "value": "50", "type": "Gamerscore" }]
+              }
+            ],
+            "pagingInfo": { "continuationToken": null, "totalRecords": 2 }
+          },
+          "code": 200
+        }
+        """;
+
     private string? _originalApiKey;
 
     [SetUp]
@@ -203,6 +230,48 @@ public sealed class XboxActivityProviderTests
         Assert.That(result.Library.Gamerscore, Is.EqualTo(33176));
         Assert.That(result.Library.TotalPlaytimeMinutes, Is.Null);
         Assert.That(result.Library.Trophies, Is.Null);
+    }
+
+    [Test]
+    public async Task ListsTitlesWithUnlocksForTheAchievementSync()
+    {
+        var titles = (await CreateProvider(new StubHandler(TitleHistory, HttpStatusCode.OK, Stats, HttpStatusCode.OK)).Poll(CancellationToken.None)).AchievementTitles;
+
+        // Call of Duty has no unlocks; titles without achievement data are skipped too.
+        Assert.That(titles.Select(title => (title.TitleId, title.Marker)), Is.EqualTo(new[] { ("2041941014", "12/300") }));
+        Assert.That(titles[0].LastActivityAt, Is.EqualTo(new DateTime(2026, 12, 18, 18, 36, 53, 200, DateTimeKind.Utc).AddTicks(5124)));
+    }
+
+    [Test]
+    public async Task ReadsUnlockedAchievementsWithRarityAndGamerscore()
+    {
+        var handler = new StubHandler(TitleHistory, HttpStatusCode.OK, Stats, HttpStatusCode.OK) { AchievementsBody = Achievements };
+        var provider = CreateProvider(handler);
+        var title = (await provider.Poll(CancellationToken.None)).AchievementTitles.Single();
+
+        var unlocks = await provider.GetUnlocks(title, CancellationToken.None);
+
+        Assert.That(handler.Requests.Last().Url, Is.EqualTo("https://xbl.io/api/v2/achievements/player/2535400000000001/2041941014"));
+        var unlock = unlocks.Single();
+        Assert.That(unlock.AchievementId, Is.EqualTo("25"));
+        Assert.That(unlock.Name, Is.EqualTo("The First Step"));
+        Assert.That(unlock.UnlockedAt, Is.EqualTo(new DateTime(2026, 7, 29, 15, 33, 58, 883, DateTimeKind.Utc)));
+        Assert.That(unlock.RarityPercent, Is.EqualTo(11.08));
+        Assert.That(unlock.Gamerscore, Is.EqualTo(100));
+        Assert.That(unlock.IconUrl, Is.EqualTo("https://images-eds-ssl.xboxlive.com/image?url=ach25"));
+    }
+
+    [Test]
+    public async Task FailsTheUnlockReadWhenXboxLiveThrottles()
+    {
+        var handler = new StubHandler(TitleHistory, HttpStatusCode.OK, Stats, HttpStatusCode.OK)
+        {
+            AchievementsBody = """{"content":{"version":1,"currentRequests":31,"maxRequests":30,"periodInSeconds":300,"limitType":"Rate"},"code":200}"""
+        };
+        var provider = CreateProvider(handler);
+        var title = (await provider.Poll(CancellationToken.None)).AchievementTitles.Single();
+
+        Assert.ThrowsAsync<HttpRequestException>(() => provider.GetUnlocks(title, CancellationToken.None));
     }
 
     [Test]
@@ -300,17 +369,13 @@ public sealed class XboxActivityProviderTests
 
     private static XboxActivityProvider CreateProvider(StubHandler handler)
     {
-        return new XboxActivityProvider(new StubHttpClientFactory(new HttpClient(handler)), NullLogger<XboxActivityProvider>.Instance, new FixedTimeProvider(Now));
+        // A fresh client per call: the provider disposes each one.
+        return new XboxActivityProvider(new FakePsnHttpClientFactory(handler), NullLogger<XboxActivityProvider>.Instance, new FixedTimeProvider(Now));
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;
-    }
-
-    private sealed class StubHttpClientFactory(HttpClient client) : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => client;
     }
 
     private sealed class StubHandler(string historyBody, HttpStatusCode historyStatus, string statsBody, HttpStatusCode statsStatus) : HttpMessageHandler
@@ -321,12 +386,17 @@ public sealed class XboxActivityProviderTests
 
         public string? AccountBody { get; init; }
 
+        public string? AchievementsBody { get; init; }
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var url = request.RequestUri!.ToString();
             var apiKey = request.Headers.TryGetValues("X-Authorization", out var values) ? values.Single() : null;
             var body = request.Content == null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
             Requests.Add((url, apiKey, body));
+
+            if (url.Contains("/achievements/player/", StringComparison.Ordinal))
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(AchievementsBody ?? "{}", Encoding.UTF8, "application/json") };
 
             if (url.EndsWith("/account", StringComparison.Ordinal))
                 return new HttpResponseMessage(AccountStatus) { Content = new StringContent(AccountBody ?? Account, Encoding.UTF8, "application/json") };

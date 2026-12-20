@@ -27,6 +27,10 @@ internal sealed class FakePsn : HttpMessageHandler
         {"onlineId":"Citr0s_Test","aboutMe":"","avatars":[],"languages":["en-GB"],"isPlus":true,"isOfficiallyVerified":false,"isMe":true}
         """);
 
+    public Func<HttpResponseMessage> TrophyTitles { get; set; } = () => Json(HttpStatusCode.OK, """{"trophyTitles":[],"totalItemCount":0}""");
+    public Func<HttpResponseMessage> EarnedTrophies { get; set; } = () => Json(HttpStatusCode.OK, """{"trophies":[]}""");
+    public Func<HttpResponseMessage> TrophyNames { get; set; } = () => Json(HttpStatusCode.OK, """{"trophies":[]}""");
+
     public IEnumerable<string?> TokenGrantTypes => Requests
         .Where(request => request.Url.EndsWith("/oauth/token", StringComparison.Ordinal))
         .Select(request => request.Body?.Split('&').FirstOrDefault(part => part.StartsWith("grant_type=", StringComparison.Ordinal)));
@@ -54,6 +58,12 @@ internal sealed class FakePsn : HttpMessageHandler
             return Token(body ?? "");
         if (url.Contains("/gamelist/v2/users/me/titles", StringComparison.Ordinal))
             return Titles();
+        if (url.Contains("/trophy/v1/users/me/trophyTitles", StringComparison.Ordinal))
+            return TrophyTitles();
+        if (url.Contains("/trophy/v1/users/me/npCommunicationIds/", StringComparison.Ordinal))
+            return EarnedTrophies();
+        if (url.Contains("/trophy/v1/npCommunicationIds/", StringComparison.Ordinal))
+            return TrophyNames();
         if (url.EndsWith("/trophy/v1/users/me/trophySummary", StringComparison.Ordinal))
             return TrophySummary();
         if (url.EndsWith("/userProfile/v1/internal/users/1234567890123456789/profiles", StringComparison.Ordinal))

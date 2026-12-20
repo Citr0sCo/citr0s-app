@@ -11,7 +11,7 @@ namespace Citr0sApp.Api.Features.Activity;
 /// OpenXBL wraps Xbox Live's response as <c>{"content": {...}, "code": 200}</c>.
 /// Each poll makes 3 requests: title history, minutes played and the account (gamertag, gamerscore).
 /// </summary>
-public sealed class XboxActivityProvider : IActivityProvider
+public sealed class XboxActivityProvider : IActivityProvider, IAchievementReader
 {
     private const string BaseUrl = "https://xbl.io/api/v2";
     private const string MinutesPlayedStat = "MinutesPlayed";
@@ -21,6 +21,7 @@ public sealed class XboxActivityProvider : IActivityProvider
     private readonly ILogger<XboxActivityProvider> _logger;
     private readonly TimeProvider _timeProvider;
     private readonly string? _apiKey;
+    private string? _xuid;
 
     public XboxActivityProvider(IHttpClientFactory httpClientFactory, ILogger<XboxActivityProvider> logger, TimeProvider timeProvider)
     {
@@ -48,6 +49,7 @@ public sealed class XboxActivityProvider : IActivityProvider
         var historyContent = Unwrap(history.RootElement);
 
         var xuid = GetString(historyContent, "xuid");
+        _xuid = string.IsNullOrWhiteSpace(xuid) ? _xuid : xuid;
         if (!TryGetProperty(historyContent, "titles", out var titles) || titles.ValueKind != JsonValueKind.Array)
             throw new InvalidOperationException("OpenXBL did not return a titles list.");
 
@@ -71,6 +73,7 @@ public sealed class XboxActivityProvider : IActivityProvider
         {
             Entries = played.Take(MaxTitles).ToList(),
             Played = played,
+            AchievementTitles = titles.EnumerateArray().Select(ToAchievementTitle).OfType<AchievementTitle>().ToList(),
             Profile = account?.Profile,
             Library = new PlatformLibrary
             {
@@ -130,6 +133,113 @@ public sealed class XboxActivityProvider : IActivityProvider
             _logger.LogWarning(exception, "Reading the Xbox account failed; the profile link and gamerscore keep their last known values.");
             return null;
         }
+    }
+
+    /// <summary>Xbox One and Series titles with at least one unlock; the marker is the unlock count and gamerscore.</summary>
+    private static AchievementTitle? ToAchievementTitle(JsonElement title)
+    {
+        var entry = ToEntry(title);
+        if (entry?.LastPlayed is not { } lastPlayed || IsXbox360Only(title)
+            || !TryGetProperty(title, "achievement", out var achievement)
+            || GetInt(achievement, "currentAchievements") is not > 0)
+            return null;
+
+        return new AchievementTitle
+        {
+            TitleId = entry.TitleId,
+            TitleName = entry.Title,
+            Marker = $"{GetInt(achievement, "currentAchievements")}/{GetInt(achievement, "currentGamerscore")}",
+            LastActivityAt = lastPlayed
+        };
+    }
+
+    /// <summary>Xbox 360 games keep their achievements in a separate legacy service, which is not read.</summary>
+    private static bool IsXbox360Only(JsonElement title)
+    {
+        return TryGetProperty(title, "devices", out var devices) && devices.ValueKind == JsonValueKind.Array
+            && devices.EnumerateArray().All(device => "Xbox360".Equals(device.GetString(), StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>One request per title (more only for very long lists), keeping polls far below OpenXBL's 150 an hour.</summary>
+    public int TitlesPerPoll => 6;
+
+    public async Task<List<AchievementUnlock>> GetUnlocks(AchievementTitle title, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(_xuid))
+            throw new InvalidOperationException("The Xbox user ID is not known yet; it comes from the title history.");
+
+        // Long achievement lists (Ryse, S.T.A.L.K.E.R. 2) took over 20 seconds through OpenXBL.
+        using var client = _httpClientFactory.CreateClient();
+        client.Timeout = TimeSpan.FromSeconds(60);
+        client.DefaultRequestHeaders.Add("X-Authorization", _apiKey);
+        client.DefaultRequestHeaders.Add("Accept", "application/json");
+
+        var unlocks = new List<AchievementUnlock>();
+        string? continuation = null;
+        for (var page = 0; page < 5; page++)
+        {
+            var url = $"{BaseUrl}/achievements/player/{Uri.EscapeDataString(_xuid)}/{Uri.EscapeDataString(title.TitleId)}"
+                + (continuation == null ? string.Empty : $"?continuationToken={Uri.EscapeDataString(continuation)}");
+            using var response = await client.GetAsync(url, cancellationToken).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var content = Unwrap(document.RootElement);
+
+            if (TryGetProperty(content, "limitType", out _))
+                throw new HttpRequestException("Xbox Live rate-limited the achievements lookup.");
+            if (!TryGetProperty(content, "achievements", out var achievements) || achievements.ValueKind != JsonValueKind.Array)
+                throw new InvalidOperationException("OpenXBL did not return an achievements list.");
+
+            unlocks.AddRange(achievements.EnumerateArray().Select(ToUnlock).OfType<AchievementUnlock>());
+
+            continuation = TryGetProperty(content, "pagingInfo", out var paging) ? GetString(paging, "continuationToken") : null;
+            if (string.IsNullOrEmpty(continuation))
+                break;
+        }
+
+        return unlocks;
+    }
+
+    private static AchievementUnlock? ToUnlock(JsonElement achievement)
+    {
+        if (!"Achieved".Equals(GetString(achievement, "progressState"), StringComparison.OrdinalIgnoreCase)
+            || !TryGetProperty(achievement, "progression", out var progression)
+            || !DateTime.TryParse(GetString(progression, "timeUnlocked"), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var unlockedAt)
+            || unlockedAt.Year < 2000)
+            return null;
+
+        var id = GetString(achievement, "id");
+        if (string.IsNullOrWhiteSpace(id))
+            return null;
+
+        double? rarity = TryGetProperty(achievement, "rarity", out var rarityElement)
+            && TryGetProperty(rarityElement, "currentPercentage", out var percentage) && percentage.ValueKind == JsonValueKind.Number
+                ? percentage.GetDouble()
+                : null;
+
+        int? gamerscore = null;
+        if (TryGetProperty(achievement, "rewards", out var rewards) && rewards.ValueKind == JsonValueKind.Array)
+        {
+            gamerscore = rewards.EnumerateArray()
+                .Where(reward => "Gamerscore".Equals(GetString(reward, "type"), StringComparison.OrdinalIgnoreCase))
+                .Select(reward => GetInt(reward, "value"))
+                .FirstOrDefault(value => value.HasValue);
+        }
+
+        string? icon = null;
+        if (TryGetProperty(achievement, "mediaAssets", out var assets) && assets.ValueKind == JsonValueKind.Array)
+            icon = assets.EnumerateArray().Select(asset => GetString(asset, "url")).FirstOrDefault(url => !string.IsNullOrWhiteSpace(url));
+
+        return new AchievementUnlock
+        {
+            AchievementId = id,
+            Name = GetString(achievement, "name"),
+            IconUrl = icon,
+            UnlockedAt = unlockedAt,
+            RarityPercent = rarity,
+            Gamerscore = gamerscore
+        };
     }
 
     private static ActivityEntry? ToEntry(JsonElement title)

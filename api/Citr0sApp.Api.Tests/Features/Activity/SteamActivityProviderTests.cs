@@ -29,6 +29,61 @@ public sealed class SteamActivityProviderTests
     }
 
     [Test]
+    public async Task ReadsUnlockedAchievementsWithGlobalRarity()
+    {
+        var handler = new RouteHandler
+        {
+            ["GetPlayerAchievements"] = (HttpStatusCode.OK, """
+                {"playerstats":{"steamID":"76561198044950293","gameName":"Dirt Town","achievements":[
+                  {"apiname":"ACH_WIN","achieved":1,"unlocktime":1766100000,"name":"Winner","description":"Win a race"},
+                  {"apiname":"ACH_LOSE","achieved":0,"unlocktime":0,"name":"Loser","description":""}
+                ],"success":true}}
+                """),
+            ["GetGlobalAchievementPercentagesForApp"] = (HttpStatusCode.OK, """
+                {"achievementpercentages":{"achievements":[{"name":"ACH_WIN","percent":"12.5"},{"name":"ACH_LOSE","percent":80}]}}
+                """)
+        };
+        var provider = new SteamActivityProvider(new FakePsnHttpClientFactory(handler));
+
+        var unlocks = await provider.GetUnlocks(new AchievementTitle { TitleId = "20", TitleName = "Dirt Town" }, CancellationToken.None);
+
+        var unlock = unlocks.Single();
+        Assert.That(unlock.AchievementId, Is.EqualTo("ACH_WIN"));
+        Assert.That(unlock.Name, Is.EqualTo("Winner"));
+        Assert.That(unlock.UnlockedAt, Is.EqualTo(DateTimeOffset.FromUnixTimeSeconds(1766100000).UtcDateTime));
+        Assert.That(unlock.RarityPercent, Is.EqualTo(12.5));
+        Assert.That(handler.Urls[0], Does.Contain("appid=20&l=english"));
+        Assert.That(handler.Urls[1], Does.Contain("gameid=20"));
+    }
+
+    [Test]
+    public async Task TreatsGamesWithoutStatsAsHavingNoUnlocks()
+    {
+        var handler = new RouteHandler { ["GetPlayerAchievements"] = (HttpStatusCode.BadRequest, """{"playerstats":{"error":"Requested app has no stats","success":false}}""") };
+
+        var unlocks = await new SteamActivityProvider(new FakePsnHttpClientFactory(handler)).GetUnlocks(new AchievementTitle { TitleId = "30" }, CancellationToken.None);
+
+        Assert.That(unlocks, Is.Empty);
+        Assert.That(handler.Urls, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public async Task ListsPlayedGamesForTheAchievementSyncWithPlaytimeAsTheMarker()
+    {
+        const string body = """
+            {"response":{"games":[
+              {"appid":20,"name":"Dirt Town","playtime_2weeks":90,"playtime_forever":120,"img_icon_url":"","rtime_last_played":1766100000},
+              {"appid":40,"name":"Never Played","playtime_forever":0,"img_icon_url":"","rtime_last_played":0}
+            ]}}
+            """;
+        var provider = new SteamActivityProvider(new StubHttpClientFactory(new HttpClient(new StubHandler(HttpStatusCode.OK, body))));
+
+        var titles = (await provider.Poll(CancellationToken.None)).AchievementTitles;
+
+        Assert.That(titles.Select(title => (title.TitleId, title.Marker)), Is.EqualTo(new[] { ("20", "120") }));
+    }
+
+    [Test]
     public async Task ReturnsEveryRecentlyPlayedGameButOnlyTheNewestTenInTheFeed()
     {
         var games = string.Join(",", Enumerable.Range(1, 12).Select(id =>
@@ -103,6 +158,29 @@ public sealed class SteamActivityProviderTests
         var provider = new SteamActivityProvider(new StubHttpClientFactory(new HttpClient()));
 
         Assert.That(provider.IsConfigured, Is.False);
+    }
+
+    /// <summary>Answers by the first route key the URL contains.</summary>
+    private sealed class RouteHandler : HttpMessageHandler
+    {
+        private readonly Dictionary<string, (HttpStatusCode Status, string Body)> _routes = new();
+
+        public List<string> Urls { get; } = new();
+
+        public (HttpStatusCode Status, string Body) this[string key]
+        {
+            set => _routes[key] = value;
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var url = request.RequestUri!.ToString();
+            Urls.Add(url);
+            var route = _routes.FirstOrDefault(pair => url.Contains(pair.Key, StringComparison.Ordinal));
+            return Task.FromResult(route.Key == null
+                ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                : new HttpResponseMessage(route.Value.Status) { Content = new StringContent(route.Value.Body, Encoding.UTF8, "application/json") });
+        }
     }
 
     private sealed class StubHttpClientFactory(HttpClient client) : IHttpClientFactory

@@ -207,6 +207,70 @@ public sealed class PsnActivityProviderTests
         Assert.That(result.Profile, Is.Null);
     }
 
+    [Test]
+    public async Task ListsTrophySetsWithEarnedTrophies()
+    {
+        // Shapes from a real trophyTitles response (December 2026).
+        _psn.TrophyTitles = () => FakePsn.Json(HttpStatusCode.OK, """
+            {"trophyTitles":[
+              {"npServiceName":"trophy2","npCommunicationId":"NPWR21085_00","trophySetVersion":"01.00","trophyTitleName":"Grand Theft Auto VI","trophyTitlePlatform":"PS5",
+               "hasTrophyGroups":false,"definedTrophies":{"bronze":40,"silver":10,"gold":5,"platinum":1},"progress":45,
+               "earnedTrophies":{"bronze":26,"silver":0,"gold":1,"platinum":0},"hiddenFlag":false,"lastUpdatedDateTime":"2026-12-18T16:57:39Z"},
+              {"npServiceName":"trophy","npCommunicationId":"NPWR10000_00","trophyTitleName":"Never Played","trophyTitlePlatform":"PS4",
+               "earnedTrophies":{"bronze":0,"silver":0,"gold":0,"platinum":0},"lastUpdatedDateTime":"2017-01-01T10:00:00Z"}
+            ],"totalItemCount":2}
+            """);
+
+        var titles = (await CreateProvider().Poll(CancellationToken.None)).AchievementTitles;
+
+        var gta = titles.Single();
+        Assert.That(gta.TitleId, Is.EqualTo("NPWR21085_00"));
+        Assert.That(gta.TitleName, Is.EqualTo("Grand Theft Auto VI"));
+        Assert.That(gta.ServiceName, Is.EqualTo("trophy2"));
+        Assert.That(gta.LastActivityAt, Is.EqualTo(new DateTime(2026, 12, 18, 16, 57, 39, DateTimeKind.Utc)));
+        Assert.That(gta.Marker, Does.EndWith("/0,1,0,26"));
+    }
+
+    [Test]
+    public async Task StillPollsGamesWhenTrophyTitlesCannotBeRead()
+    {
+        _psn.TrophyTitles = () => FakePsn.Json(HttpStatusCode.InternalServerError, "{}");
+
+        var result = await CreateProvider().Poll(CancellationToken.None);
+
+        Assert.That(result.Entries, Has.Count.EqualTo(2));
+        Assert.That(result.AchievementTitles, Is.Empty);
+    }
+
+    [Test]
+    public async Task ReadsEarnedTrophiesWithNamesAndRarity()
+    {
+        _psn.EarnedTrophies = () => FakePsn.Json(HttpStatusCode.OK, """
+            {"trophySetVersion":"01.00","hasTrophyGroups":false,"lastUpdatedDateTime":"2026-12-18T16:57:39Z","totalItemCount":3,"trophies":[
+              {"trophyId":0,"trophyHidden":false,"earned":false,"trophyType":"platinum","trophyRare":0,"trophyEarnedRate":"0.1"},
+              {"trophyId":1,"trophyHidden":false,"earned":true,"earnedDateTime":"2026-11-19T00:50:26Z","trophyType":"bronze","trophyRare":3,"trophyEarnedRate":"62.4"},
+              {"trophyId":2,"trophyHidden":false,"earned":true,"earnedDateTime":"2026-12-02T21:05:00Z","trophyType":"gold","trophyRare":1,"trophyEarnedRate":"4.8"}
+            ]}
+            """);
+        _psn.TrophyNames = () => FakePsn.Json(HttpStatusCode.OK, """
+            {"trophySetVersion":"01.00","hasTrophyGroups":false,"totalItemCount":3,"trophies":[
+              {"trophyId":0,"trophyHidden":false,"trophyType":"platinum","trophyName":"Legend","trophyDetail":"All trophies","trophyIconUrl":"https://psnobj.example/0.png","trophyGroupId":"default"},
+              {"trophyId":1,"trophyHidden":false,"trophyType":"bronze","trophyName":"Welcome","trophyDetail":"Start","trophyIconUrl":"https://psnobj.example/1.png","trophyGroupId":"default"},
+              {"trophyId":2,"trophyHidden":false,"trophyType":"gold","trophyName":"Heist","trophyDetail":"Finish","trophyIconUrl":"https://psnobj.example/2.png","trophyGroupId":"default"}
+            ]}
+            """);
+        var title = new AchievementTitle { TitleId = "NPWR21085_00", TitleName = "Grand Theft Auto VI", ServiceName = "trophy2" };
+
+        var unlocks = await CreateProvider().GetUnlocks(title, CancellationToken.None);
+
+        Assert.That(unlocks.Select(unlock => (unlock.AchievementId, unlock.Name, unlock.TrophyType, unlock.RarityPercent)),
+            Is.EqualTo(new[] { ("1", (string?)"Welcome", (string?)"bronze", (double?)62.4), ("2", "Heist", "gold", 4.8) }));
+        Assert.That(unlocks[1].UnlockedAt, Is.EqualTo(new DateTime(2026, 12, 2, 21, 5, 0, DateTimeKind.Utc)));
+        Assert.That(unlocks[1].IconUrl, Is.EqualTo("https://psnobj.example/2.png"));
+        Assert.That(_psn.Requests.Select(request => request.Url), Has.Some.EndsWith("/trophy/v1/users/me/npCommunicationIds/NPWR21085_00/trophyGroups/all/trophies?npServiceName=trophy2"));
+        Assert.That(_psn.Requests.Select(request => request.Url), Has.Some.EndsWith("/trophy/v1/npCommunicationIds/NPWR21085_00/trophyGroups/all/trophies?npServiceName=trophy2"));
+    }
+
     [TestCase("PT142H30M33S", 8550)]
     [TestCase("PT6M6S", 6)]
     [TestCase("PT45S", 0)]
