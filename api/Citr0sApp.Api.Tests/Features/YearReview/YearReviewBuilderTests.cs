@@ -126,6 +126,65 @@ public sealed class YearReviewBuilderTests
         Assert.That(Build(2026, Hour(ActivityPlatform.Psn, "PPSA1", Utc(2026, 1, 2, 10), 5)).IsPartial, Is.False);
     }
 
+    [Test]
+    public void ListsEveryGameOfTheYearFromPlaytimeUnlocksAndReportedPlays()
+    {
+        var titles = new Dictionary<(string, string), GameTitleRecord>(Titles)
+        {
+            [(ActivityPlatform.Psn, "PPSA2")] = Title(ActivityPlatform.Psn, "PPSA2", "Grand Theft Auto® VI", "ACTION"),
+            [(ActivityPlatform.Steam, "30")] = Title(ActivityPlatform.Steam, "30", "Puzzler", "Puzzle")
+        };
+        titles[(ActivityPlatform.Psn, "PPSA2")].ArtUrl = "https://image.api.playstation.com/gta-hero.jpg";
+        var plays = new[]
+        {
+            Play(ActivityPlatform.Psn, "PPSA2", new DateTime(2026, 11, 1, 20, 0, 0, DateTimeKind.Utc)),
+            Play(ActivityPlatform.Steam, "30", new DateTime(2026, 3, 1, 20, 0, 0, DateTimeKind.Utc)),
+            Play(ActivityPlatform.Steam, "gone", new DateTime(2026, 3, 1, 20, 0, 0, DateTimeKind.Utc)),
+            Play(ActivityPlatform.Steam, "20", new DateTime(2025, 12, 1, 20, 0, 0, DateTimeKind.Utc))
+        };
+        var unlocks = new[]
+        {
+            // A trophy set (NPWR) of the PPSA2 game, matched by name.
+            Unlock(ActivityPlatform.Psn, "NPWR9", "Grand Theft Auto VI", "1", Utc(2026, 11, 1, 21), 50),
+            Unlock(ActivityPlatform.Psn, "NPWR9", "Grand Theft Auto VI", "2", Utc(2026, 11, 2, 21), 50),
+            Unlock(ActivityPlatform.Xbox, "77", "Halo", "3", Utc(2026, 4, 2, 21), 50)
+        };
+
+        var games = YearReviewBuilder.Build(2026, London, new[] { Hour(ActivityPlatform.Steam, "20", Utc(2026, 5, 1, 20), 30) }, titles, unlocks, Now, plays).Games!;
+
+        // Minutes first, then unlocks, then the latest play; "gone" (no title row) and last year's play are left out.
+        Assert.That(games.Games.Select(game => (game.Title, game.Minutes, game.Unlocks)), Is.EqualTo(new[]
+        {
+            ("Dirt Town", 30, 0),
+            ("Grand Theft Auto® VI", 0, 2),
+            ("Halo", 0, 1),
+            ("Puzzler", 0, 0)
+        }));
+        Assert.That(games.GamesPlayed, Is.EqualTo(4));
+        Assert.That(games.Games[1].ArtUrl, Is.EqualTo("https://image.api.playstation.com/gta-hero.jpg"));
+        Assert.That(games.Games[1].LastPlayed, Is.EqualTo(new DateTime(2026, 11, 1, 20, 0, 0, DateTimeKind.Utc)));
+        Assert.That(games.Platforms.Select(platform => (platform.Platform, platform.Count)),
+            Is.EqualTo(new[] { (ActivityPlatform.Steam, 2), (ActivityPlatform.Psn, 1), (ActivityPlatform.Xbox, 1) }));
+
+        // Dirt Town counts half to Action and half to Racing; GTA and Puzzler count fully; Halo has no genres.
+        Assert.That(games.Genres.Select(genre => (genre.Genre, genre.Games)), Is.EqualTo(new[] { ("Action", 2), ("Puzzle", 1), ("Racing", 1) }));
+        Assert.That(games.Genres[0].Share, Is.EqualTo(1.5 / 3).Within(0.0001));
+    }
+
+    [Test]
+    public void HasNoGamesSectionWithoutAnyGames()
+    {
+        Assert.That(Build(2026).Games, Is.Null);
+    }
+
+    private static TitlePlayYearRecord Play(string platform, string titleId, DateTime lastPlayed) => new()
+    {
+        Platform = platform,
+        TitleId = titleId,
+        Year = lastPlayed.Year,
+        LastPlayedAt = lastPlayed
+    };
+
     private static Citr0sApp.Api.Features.YearReview.Types.YearReview Build(int year, params PlaytimeHourRecord[] hours) => Build(year, hours, Array.Empty<AchievementUnlockRecord>());
 
     private static Citr0sApp.Api.Features.YearReview.Types.YearReview Build(int year, PlaytimeHourRecord[] hours, params AchievementUnlockRecord[] unlocks) =>

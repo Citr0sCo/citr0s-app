@@ -15,7 +15,7 @@ public static class ActivityRetention
     /// <summary>About 13 months: a full year plus time to build its review.</summary>
     public static readonly TimeSpan HourRetention = TimeSpan.FromDays(400);
 
-    public static async Task<(int Snapshots, int Hours, int Titles, int Unlocks)> Prune(DatabaseContext context, DateTime now, CancellationToken cancellationToken)
+    public static async Task<(int Snapshots, int Hours, int Titles, int Unlocks, int PlayYears)> Prune(DatabaseContext context, DateTime now, CancellationToken cancellationToken)
     {
         var snapshotCutoff = now - SnapshotRetention;
         var snapshots = await context.PlaytimeSnapshots
@@ -33,20 +33,27 @@ public static class ActivityRetention
             .ExecuteDeleteAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        // A title is only needed while its hours are; one seen recently stays so its genres are not looked up again.
+        // Played-in-year rows go with the unlocks: both cover 1 January of last year onwards.
+        var historyStart = AchievementSync.HistoryStart(now);
+        var playYears = await context.TitlePlayYears
+            .Where(row => row.Year < historyStart.Year)
+            .ExecuteDeleteAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        // A title is only needed while its hours or played-in-year rows are; one seen recently stays so its genres are not looked up again.
         var titles = await context.GameTitles
             .Where(title => title.LastSeenAt < hourCutoff
-                && !context.PlaytimeHours.Any(hour => hour.Platform == title.Platform && hour.TitleId == title.TitleId))
+                && !context.PlaytimeHours.Any(hour => hour.Platform == title.Platform && hour.TitleId == title.TitleId)
+                && !context.TitlePlayYears.Any(row => row.Platform == title.Platform && row.TitleId == title.TitleId))
             .ExecuteDeleteAsync(cancellationToken)
             .ConfigureAwait(false);
 
         // Unlocks are kept from 1 January of last year, as far back as the backfill reads.
-        var historyStart = AchievementSync.HistoryStart(now);
         var unlocks = await context.AchievementUnlocks
             .Where(unlock => unlock.UnlockedAt < historyStart)
             .ExecuteDeleteAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        return (snapshots, hours, titles, unlocks);
+        return (snapshots, hours, titles, unlocks, playYears);
     }
 }

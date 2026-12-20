@@ -6,7 +6,7 @@ namespace Citr0sApp.Api.Features.Activity;
 
 /// <summary>
 /// Looks up genres for Steam and Xbox titles from their public stores (PSN titles arrive with
-/// genres in the game list). Runs a few lookups per poll so the stores are never hammered; a
+/// genres in the game list), and wide artwork for Xbox titles, whose title history has none. Runs a few lookups per poll so the stores are never hammered; a
 /// lookup that finds nothing is retried after a week.
 /// </summary>
 public sealed class GenreLookup
@@ -30,9 +30,9 @@ public sealed class GenreLookup
     {
         var retryBefore = now - RetryAfter;
         var titles = await context.GameTitles
-            .Where(title => title.Genres == null
-                && (title.Platform == ActivityPlatform.Steam || title.Platform == ActivityPlatform.Xbox)
-                && (title.GenresCheckedAt == null || title.GenresCheckedAt < retryBefore))
+            .Where(title => (title.Genres == null && title.Platform == ActivityPlatform.Steam)
+                || (title.Platform == ActivityPlatform.Xbox && (title.Genres == null || title.ArtUrl == null)))
+            .Where(title => title.GenresCheckedAt == null || title.GenresCheckedAt < retryBefore)
             .OrderBy(title => title.GenresCheckedAt)
             .Take(LookupsPerPoll)
             .ToListAsync(cancellationToken)
@@ -47,9 +47,10 @@ public sealed class GenreLookup
         {
             try
             {
-                var genres = title.Platform == ActivityPlatform.Steam
-                    ? await GetSteamGenres(client, title.TitleId, cancellationToken).ConfigureAwait(false)
-                    : await GetXboxGenres(client, title.TitleId, cancellationToken).ConfigureAwait(false);
+                var (genres, artUrl) = title.Platform == ActivityPlatform.Steam
+                    ? (await GetSteamGenres(client, title.TitleId, cancellationToken).ConfigureAwait(false), null)
+                    : await GetXboxDetails(client, title.TitleId, cancellationToken).ConfigureAwait(false);
+                title.ArtUrl = artUrl ?? title.ArtUrl;
 
                 if (genres.Count > 0)
                     title.Genres = string.Join(PlaytimeSnapshotStore.GenreSeparator, genres);
@@ -84,14 +85,17 @@ public sealed class GenreLookup
             .ToList();
     }
 
-    /// <summary>Microsoft Store catalogue, looked up by Xbox title ID: <c>Products[0].Properties.Categories</c>.</summary>
-    private static async Task<List<string>> GetXboxGenres(HttpClient client, string titleId, CancellationToken cancellationToken)
+    /// <summary>
+    /// Microsoft Store catalogue, looked up by Xbox title ID: genres from <c>Products[0].Properties.Categories</c>,
+    /// artwork from <c>Products[0].LocalizedProperties[0].Images</c>.
+    /// </summary>
+    private static async Task<(List<string> Genres, string? ArtUrl)> GetXboxDetails(HttpClient client, string titleId, CancellationToken cancellationToken)
     {
         var url = $"{XboxCatalogUrl}?value={Uri.EscapeDataString(titleId)}&alternateId=XboxTitleId&market=GB&languages=en-GB&fieldsTemplate=details";
         using var document = await GetJson(client, url, cancellationToken).ConfigureAwait(false);
         if (!document.RootElement.TryGetProperty("Products", out var products) || products.ValueKind != JsonValueKind.Array || products.GetArrayLength() == 0
             || !products[0].TryGetProperty("Properties", out var properties) || properties.ValueKind != JsonValueKind.Object)
-            return new List<string>();
+            return (new List<string>(), null);
 
         var genres = new List<string>();
         if (properties.TryGetProperty("Categories", out var categories) && categories.ValueKind == JsonValueKind.Array)
@@ -99,7 +103,31 @@ public sealed class GenreLookup
         if (genres.Count == 0 && properties.TryGetProperty("Category", out var category) && category.ValueKind == JsonValueKind.String)
             genres.Add(category.GetString()!);
 
-        return genres.Where(genre => genre.Length > 0).Distinct().ToList();
+        return (genres.Where(genre => genre.Length > 0).Distinct().ToList(), GetXboxArtUrl(products[0]));
+    }
+
+    /// <summary>The widest hero image, sized down for a background. Store image links start with "//".</summary>
+    private static string? GetXboxArtUrl(JsonElement product)
+    {
+        if (!product.TryGetProperty("LocalizedProperties", out var localized) || localized.ValueKind != JsonValueKind.Array || localized.GetArrayLength() == 0
+            || !localized[0].TryGetProperty("Images", out var images) || images.ValueKind != JsonValueKind.Array)
+            return null;
+
+        string[] preference = { "TitledHeroArt", "SuperHeroArt", "BoxArt" };
+        var uri = images.EnumerateArray()
+            .Select(image => (
+                Purpose: image.TryGetProperty("ImagePurpose", out var purpose) ? purpose.GetString() : null,
+                Uri: image.TryGetProperty("Uri", out var link) ? link.GetString() : null))
+            .Where(image => image.Purpose != null && Array.IndexOf(preference, image.Purpose) >= 0 && !string.IsNullOrWhiteSpace(image.Uri))
+            .OrderBy(image => Array.IndexOf(preference, image.Purpose))
+            .Select(image => image.Uri!)
+            .FirstOrDefault();
+
+        if (uri == null)
+            return null;
+
+        var absolute = uri.StartsWith("//", StringComparison.Ordinal) ? "https:" + uri : uri;
+        return absolute + (absolute.Contains('?') ? "&" : "?") + "w=960";
     }
 
     private static async Task<JsonDocument> GetJson(HttpClient client, string url, CancellationToken cancellationToken)

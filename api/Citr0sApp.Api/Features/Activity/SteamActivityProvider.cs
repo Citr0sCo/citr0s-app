@@ -14,12 +14,14 @@ public sealed class SteamActivityProvider : IActivityProvider, IAchievementReade
     private const string StoreAssetsBaseUrl = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps";
 
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly TimeProvider _timeProvider;
     private readonly string? _apiKey;
     private readonly string _steamId;
 
-    public SteamActivityProvider(IHttpClientFactory httpClientFactory)
+    public SteamActivityProvider(IHttpClientFactory httpClientFactory, TimeProvider? timeProvider = null)
     {
         _httpClientFactory = httpClientFactory;
+        _timeProvider = timeProvider ?? TimeProvider.System;
         _apiKey = Environment.GetEnvironmentVariable("ASPNETCORE_STEAM_API_KEY");
         var steamId = Environment.GetEnvironmentVariable("ASPNETCORE_STEAM_ID");
         _steamId = string.IsNullOrWhiteSpace(steamId) ? DefaultSteamId : steamId;
@@ -52,10 +54,16 @@ public sealed class SteamActivityProvider : IActivityProvider, IAchievementReade
             .Select(ToEntry)
             .ToList();
 
+        var historyStart = new DateTimeOffset(AchievementSync.HistoryStart(_timeProvider.GetUtcNow().UtcDateTime)).ToUnixTimeSeconds();
+
         return new ActivityPollResult
         {
             Entries = played.Take(MaxTitles).ToList(),
             Played = played,
+            Titles = games
+                .Where(game => game.RtimeLastPlayed >= historyStart)
+                .Select(ToEntry)
+                .ToList(),
             // Steam's owned-games list has no achievement counts, so playtime is the marker: a title is read again after it was played.
             AchievementTitles = games
                 .Where(game => game.RtimeLastPlayed > 0 && game.PlaytimeForever > 0)
@@ -139,7 +147,8 @@ public sealed class SteamActivityProvider : IActivityProvider, IAchievementReade
             LastPlayed = DateTimeOffset.FromUnixTimeSeconds(game.RtimeLastPlayed).UtcDateTime,
             RecentMinutes = game.Playtime2weeks,
             LifetimeMinutes = game.PlaytimeForever,
-            RecentIsPartial = false
+            RecentIsPartial = false,
+            ArtUrl = $"{StoreAssetsBaseUrl}/{game.Appid}/header.jpg"
         };
     }
 

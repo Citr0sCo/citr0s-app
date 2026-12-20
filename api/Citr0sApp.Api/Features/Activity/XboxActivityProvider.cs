@@ -9,7 +9,8 @@ namespace Citr0sApp.Api.Features.Activity;
 /// come from the "MinutesPlayed" stat, which some titles do not publish: those entries keep
 /// LifetimeMinutes null and the dashboard shows their last-played date instead.
 /// OpenXBL wraps Xbox Live's response as <c>{"content": {...}, "code": 200}</c>.
-/// Each poll makes 3 requests: title history, minutes played and the account (gamertag, gamerscore).
+/// Each poll makes 4 requests: title history, minutes played, the account (gamertag, gamerpic,
+/// gamerscore) and presence (online status, last seen).
 /// </summary>
 public sealed class XboxActivityProvider : IActivityProvider, IAchievementReader
 {
@@ -68,13 +69,23 @@ public sealed class XboxActivityProvider : IActivityProvider, IAchievementReader
             await FillLifetimeMinutes(client, xuid, played, cancellationToken).ConfigureAwait(false);
 
         var account = await GetAccount(client, cancellationToken).ConfigureAwait(false);
+        var profile = account?.Profile;
+        if (profile != null)
+        {
+            var presence = await GetPresence(client, cancellationToken).ConfigureAwait(false);
+            profile.Status = presence?.Status;
+            profile.LastOnline = PresenceStatus.Latest(presence?.LastSeen, games.Max(game => game.LastPlayed));
+        }
+
+        var historyStart = AchievementSync.HistoryStart(_timeProvider.GetUtcNow().UtcDateTime);
 
         return new ActivityPollResult
         {
             Entries = played.Take(MaxTitles).ToList(),
             Played = played,
+            Titles = games.Where(game => game.LastPlayed >= historyStart).ToList(),
             AchievementTitles = titles.EnumerateArray().Select(ToAchievementTitle).OfType<AchievementTitle>().ToList(),
-            Profile = account?.Profile,
+            Profile = profile,
             Library = new PlatformLibrary
             {
                 PlayedCount = games.Count,
@@ -121,9 +132,15 @@ public sealed class XboxActivityProvider : IActivityProvider, IAchievementReader
                 .FirstOrDefault();
 
             var gamertag = Setting("Gamertag");
+            var gamerpic = Setting("GameDisplayPicRaw");
             var profile = string.IsNullOrWhiteSpace(gamertag)
                 ? null
-                : new PlatformProfile { Name = gamertag, Url = $"https://www.xbox.com/en-US/play/user/{Uri.EscapeDataString(gamertag)}" };
+                : new PlatformProfile
+                {
+                    Name = gamertag,
+                    Url = $"https://www.xbox.com/en-US/play/user/{Uri.EscapeDataString(gamertag)}",
+                    AvatarUrl = string.IsNullOrWhiteSpace(gamerpic) ? null : gamerpic
+                };
             int? gamerscore = int.TryParse(Setting("Gamerscore"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var score) ? score : null;
 
             return (profile, gamerscore);
@@ -131,6 +148,53 @@ public sealed class XboxActivityProvider : IActivityProvider, IAchievementReader
         catch (Exception exception) when ((exception is HttpRequestException or JsonException or TaskCanceledException) && !cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning(exception, "Reading the Xbox account failed; the profile link and gamerscore keep their last known values.");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Reads the owner's presence: <c>[{"state": "Online", "lastSeen": {"timestamp": "..."}}]</c>.
+    /// A failure is logged and leaves the status unknown for this poll.
+    /// </summary>
+    private async Task<(string? Status, DateTime? LastSeen)?> GetPresence(HttpClient client, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var response = await client.GetAsync($"{BaseUrl}/presence", cancellationToken).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
+
+            // Presence wraps an array: {"content":[{...}],"code":200}, which Unwrap leaves alone.
+            var content = TryGetProperty(document.RootElement, "content", out var wrapped) ? wrapped : document.RootElement;
+            if (TryGetProperty(content, "limitType", out _))
+            {
+                _logger.LogWarning("Xbox Live rate-limited the presence lookup; the Xbox status keeps its last known value.");
+                return null;
+            }
+
+            var presence = content.ValueKind == JsonValueKind.Array && content.GetArrayLength() > 0 ? content[0] : content;
+            if (presence.ValueKind != JsonValueKind.Object)
+                return null;
+
+            var status = GetString(presence, "state")?.ToLowerInvariant() switch
+            {
+                "online" => PresenceStatus.Online,
+                "away" => PresenceStatus.Away,
+                "offline" => PresenceStatus.Offline,
+                _ => null
+            };
+
+            DateTime? lastSeen = TryGetProperty(presence, "lastSeen", out var seen)
+                && DateTime.TryParse(GetString(seen, "timestamp"), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var timestamp)
+                    ? timestamp
+                    : null;
+
+            return (status, lastSeen);
+        }
+        catch (Exception exception) when ((exception is HttpRequestException or JsonException or TaskCanceledException) && !cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(exception, "Reading the Xbox presence failed; the status keeps its last known value.");
             return null;
         }
     }

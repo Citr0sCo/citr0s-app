@@ -94,9 +94,9 @@ public sealed class ActivityPoller : BackgroundService
 
                 var pruned = await ActivityRetention.Prune(context, now, cancellationToken).ConfigureAwait(false);
                 _lastPrunedAt = now;
-                if (pruned.Snapshots + pruned.Hours + pruned.Titles + pruned.Unlocks > 0)
-                    _logger.LogInformation("Pruned {Snapshots} old snapshots, {Hours} hourly playtime rows, {Titles} titles and {Unlocks} unlocks.",
-                        pruned.Snapshots, pruned.Hours, pruned.Titles, pruned.Unlocks);
+                if (pruned.Snapshots + pruned.Hours + pruned.Titles + pruned.Unlocks + pruned.PlayYears > 0)
+                    _logger.LogInformation("Pruned {Snapshots} old snapshots, {Hours} hourly playtime rows, {Titles} titles, {Unlocks} unlocks and {PlayYears} played-in-year rows.",
+                        pruned.Snapshots, pruned.Hours, pruned.Titles, pruned.Unlocks, pruned.PlayYears);
             }
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
@@ -127,6 +127,7 @@ public sealed class ActivityPoller : BackgroundService
             using var scope = _scopeFactory.CreateScope();
             var store = new PlaytimeSnapshotStore(scope.ServiceProvider.GetRequiredService<DatabaseContext>());
             await store.Record(result.Played.Count > 0 ? result.Played : result.Entries, now, cancellationToken).ConfigureAwait(false);
+            await store.RecordTitles(result.Titles, now, cancellationToken).ConfigureAwait(false);
             await store.FillDerivedRecentMinutes(result.Entries, now, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)

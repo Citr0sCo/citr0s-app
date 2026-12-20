@@ -13,6 +13,12 @@ public class ActivityPollResult
     /// </summary>
     public List<ActivityEntry> Played { get; set; } = new();
 
+    /// <summary>
+    /// Every title played since the start of last year, with the platform's last-played time. Kept
+    /// so the year in review can list the games of a year even where no hourly playtime exists.
+    /// </summary>
+    public List<ActivityEntry> Titles { get; set; } = new();
+
     /// <summary>Titles with an achievement set, for providers that implement <see cref="IAchievementReader"/>.</summary>
     public List<AchievementTitle> AchievementTitles { get; set; } = new();
 
@@ -27,6 +33,33 @@ public class PlatformProfile
 {
     public string Name { get; set; } = string.Empty;
     public string Url { get; set; } = string.Empty;
+    public string? AvatarUrl { get; set; }
+
+    /// <summary>"online", "away" or "offline"; null when the platform's presence could not be read this poll.</summary>
+    public string? Status { get; set; }
+
+    /// <summary>
+    /// The later of the platform's last-online time and the last time a game was played. Accounts
+    /// that appear offline stop updating the former, so the latter keeps this meaningful.
+    /// </summary>
+    public DateTime? LastOnline { get; set; }
+}
+
+public static class PresenceStatus
+{
+    public const string Online = "online";
+    public const string Away = "away";
+    public const string Offline = "offline";
+
+    /// <summary>The later of two optional times.</summary>
+    public static DateTime? Latest(DateTime? first, DateTime? second)
+    {
+        if (first == null)
+            return second;
+        if (second == null)
+            return first;
+        return first > second ? first : second;
+    }
 }
 
 /// <summary>

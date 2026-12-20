@@ -14,6 +14,9 @@ export interface IActivityEntryResponse {
 export interface IPlatformProfileResponse {
     Name: string;
     Url: string;
+    AvatarUrl?: string | null;
+    Status?: string | null;
+    LastOnline?: string | null;
 }
 
 export interface IPlatformLibraryResponse {

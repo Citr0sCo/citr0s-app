@@ -10,8 +10,8 @@ namespace Citr0sApp.Api.Features.Activity;
 /// Reads the owner's PS4/PS5 games from the PlayStation app's game list endpoint. It reports
 /// lifetime play duration per title (PS3/Vita are not covered); two-week minutes are derived
 /// from playtime snapshots. Each poll pages through the whole list (200 per request) for the
-/// library stats and reads the trophy summary; the online ID for the profile link is looked
-/// up once.
+/// library stats and reads the trophy summary and presence; the online ID and avatar for the
+/// profile are looked up once.
 /// </summary>
 public sealed class PsnActivityProvider : IActivityProvider, IAchievementReader
 {
@@ -56,6 +56,21 @@ public sealed class PsnActivityProvider : IActivityProvider, IAchievementReader
         if (_profile == null && accountId != null)
             _profile = await ReadProfile(client, accountId, cancellationToken).ConfigureAwait(false);
 
+        PlatformProfile? profile = null;
+        if (_profile != null)
+        {
+            var presence = accountId != null ? await ReadPresence(client, accountId, cancellationToken).ConfigureAwait(false) : null;
+            profile = new PlatformProfile
+            {
+                Name = _profile.Name,
+                Url = _profile.Url,
+                AvatarUrl = _profile.AvatarUrl,
+                Status = presence?.Status,
+                LastOnline = PresenceStatus.Latest(presence?.LastOnline, games.Max(game => game.LastPlayed))
+            };
+        }
+
+        var historyStart = AchievementSync.HistoryStart(_timeProvider.GetUtcNow().UtcDateTime);
         var played = games
             .Where(game => game.LastPlayed >= since)
             .OrderByDescending(game => game.LastPlayed)
@@ -65,9 +80,10 @@ public sealed class PsnActivityProvider : IActivityProvider, IAchievementReader
         {
             Entries = played.Take(MaxTitles).ToList(),
             Played = played,
+            Titles = games.Where(game => game.LastPlayed >= historyStart).ToList(),
             AchievementTitles = await ReadTrophyTitles(client, cancellationToken).ConfigureAwait(false),
             Library = library,
-            Profile = _profile
+            Profile = profile
         };
     }
 
@@ -237,11 +253,68 @@ public sealed class PsnActivityProvider : IActivityProvider, IAchievementReader
             if (string.IsNullOrWhiteSpace(onlineId))
                 return null;
 
-            return new PlatformProfile { Name = onlineId, Url = $"https://profile.playstation.com/{Uri.EscapeDataString(onlineId)}" };
+            return new PlatformProfile
+            {
+                Name = onlineId,
+                Url = $"https://profile.playstation.com/{Uri.EscapeDataString(onlineId)}",
+                AvatarUrl = GetAvatarUrl(document.RootElement)
+            };
         }
         catch (Exception exception) when ((exception is HttpRequestException or JsonException or TaskCanceledException or PsnAuthException) && !cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning(exception, "Reading the PSN profile failed; the profile link is retried on the next poll.");
+            return null;
+        }
+    }
+
+    /// <summary>The largest avatar, over HTTPS (PSN lists them as http:// links, which the HTTPS dashboard would block).</summary>
+    private static string? GetAvatarUrl(JsonElement profile)
+    {
+        if (!profile.TryGetProperty("avatars", out var avatars) || avatars.ValueKind != JsonValueKind.Array)
+            return null;
+
+        string[] preference = { "xl", "l", "m", "s" };
+        var url = avatars.EnumerateArray()
+            .Select(avatar => (Size: GetString(avatar, "size"), Url: GetString(avatar, "url")))
+            .Where(avatar => !string.IsNullOrWhiteSpace(avatar.Url))
+            .OrderBy(avatar => Array.IndexOf(preference, avatar.Size) is var index && index >= 0 ? index : preference.Length)
+            .Select(avatar => avatar.Url)
+            .FirstOrDefault();
+
+        return url != null && url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ? "https://" + url["http://".Length..] : url;
+    }
+
+    /// <summary>
+    /// Reads the owner's presence: <c>{"basicPresence": {"primaryPlatformInfo": {"onlineStatus": "offline", "lastOnlineDate": "..."}}}</c>.
+    /// A failure is logged and leaves the status unknown for this poll.
+    /// </summary>
+    private async Task<(string? Status, DateTime? LastOnline)?> ReadPresence(HttpClient client, string accountId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(await GetJson(client, $"{ApiBaseUrl}/userProfile/v1/internal/users/{Uri.EscapeDataString(accountId)}/basicPresences?type=primary", cancellationToken).ConfigureAwait(false));
+            if (!document.RootElement.TryGetProperty("basicPresence", out var presence) || presence.ValueKind != JsonValueKind.Object)
+                return null;
+
+            var platform = presence.TryGetProperty("primaryPlatformInfo", out var info) && info.ValueKind == JsonValueKind.Object ? info : presence;
+            var status = GetString(platform, "onlineStatus")?.ToLowerInvariant() switch
+            {
+                "online" => PresenceStatus.Online,
+                "standby" => PresenceStatus.Away,
+                "offline" => PresenceStatus.Offline,
+                _ => null
+            };
+
+            var lastOnlineText = GetString(platform, "lastOnlineDate") ?? GetString(presence, "lastAvailableDate");
+            DateTime? lastOnline = DateTime.TryParse(lastOnlineText, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var parsed)
+                ? parsed
+                : null;
+
+            return (status, lastOnline);
+        }
+        catch (Exception exception) when ((exception is HttpRequestException or JsonException or TaskCanceledException or PsnAuthException) && !cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(exception, "Reading the PSN presence failed; the status is retried on the next poll.");
             return null;
         }
     }
@@ -291,8 +364,26 @@ public sealed class PsnActivityProvider : IActivityProvider, IAchievementReader
             LastPlayed = lastPlayed,
             LifetimeMinutes = ParseDurationMinutes(GetString(title, "playDuration")),
             RecentMinutes = null,
-            Genres = GetGenres(title)
+            Genres = GetGenres(title),
+            ArtUrl = GetArtUrl(title)
         };
+    }
+
+    /// <summary>Wide artwork from the title's concept media, in order of how well it suits a background.</summary>
+    private static string? GetArtUrl(JsonElement title)
+    {
+        if (!title.TryGetProperty("concept", out var concept) || concept.ValueKind != JsonValueKind.Object
+            || !concept.TryGetProperty("media", out var media) || media.ValueKind != JsonValueKind.Object
+            || !media.TryGetProperty("images", out var images) || images.ValueKind != JsonValueKind.Array)
+            return null;
+
+        string[] preference = { "GAMEHUB_COVER_ART", "BACKGROUND_LAYER_ART", "FOUR_BY_THREE_BANNER" };
+        return images.EnumerateArray()
+            .Select(image => (Type: GetString(image, "type"), Url: GetString(image, "url")))
+            .Where(image => image.Type != null && Array.IndexOf(preference, image.Type) >= 0 && !string.IsNullOrWhiteSpace(image.Url))
+            .OrderBy(image => Array.IndexOf(preference, image.Type))
+            .Select(image => image.Url)
+            .FirstOrDefault();
     }
 
     private static List<string>? GetGenres(JsonElement title)

@@ -3,7 +3,7 @@ import {HttpClient} from "@angular/common/http";
 import {map, Observable} from "rxjs";
 import {environment} from "../../environments/environment";
 import {ActivityPlatform} from "../activity/types/activity-feed.type";
-import {IAchievementSummary, IGameMinutes, IPlaytimeSummary, IYearReview, IYearReviewYears, Weekday} from "./types/year-review.type";
+import {IAchievementSummary, IGameMinutes, IGameSummary, IPlaytimeSummary, IYearReview, IYearReviewYears, Weekday} from "./types/year-review.type";
 
 /* The API keeps .NET's PascalCase names; these are its shapes, loosely typed and mapped below. */
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -31,7 +31,27 @@ export class YearReviewService {
             generatedAt: new Date(review['GeneratedAt']),
             timeZone: review['TimeZone'],
             playtime: review['Playtime'] ? YearReviewService.mapPlaytime(review['Playtime']) : null,
-            achievements: review['Achievements'] ? YearReviewService.mapAchievements(review['Achievements']) : null
+            achievements: review['Achievements'] ? YearReviewService.mapAchievements(review['Achievements']) : null,
+            games: review['Games'] ? YearReviewService.mapGames(review['Games']) : null
+        };
+    }
+
+    private static mapGames(games: Json): IGameSummary {
+        return {
+            gamesPlayed: games['GamesPlayed'],
+            platforms: (games['Platforms'] ?? []).map((platform: Json) => ({platform: platform['Platform'] as ActivityPlatform, count: platform['Count']})),
+            games: (games['Games'] ?? []).map((game: Json) => ({
+                platform: game['Platform'] as ActivityPlatform,
+                titleId: game['TitleId'],
+                title: game['Title'],
+                imageUrl: game['ImageUrl'] ?? null,
+                artUrl: game['ArtUrl'] ?? null,
+                genres: game['Genres'] ?? [],
+                minutes: game['Minutes'] ?? 0,
+                unlocks: game['Unlocks'] ?? 0,
+                lastPlayed: game['LastPlayed'] ? new Date(game['LastPlayed']) : null
+            })),
+            genres: (games['Genres'] ?? []).map((genre: Json) => ({genre: genre['Genre'], games: genre['Games'], share: genre['Share']}))
         };
     }
 
@@ -41,6 +61,7 @@ export class YearReviewService {
             titleId: game['TitleId'],
             title: game['Title'],
             imageUrl: game['ImageUrl'] ?? null,
+            artUrl: game['ArtUrl'] ?? null,
             minutes: game['Minutes'],
             share: game['Share'],
             genres: game['Genres'] ?? []

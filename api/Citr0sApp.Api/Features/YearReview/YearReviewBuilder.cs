@@ -4,13 +4,14 @@ using Citr0sApp.Api.Features.YearReview.Types;
 
 namespace Citr0sApp.Api.Features.YearReview;
 
-/// <summary>Builds a year's review from hourly playtime, titles and unlocks. Pure: callers load the rows.</summary>
+/// <summary>Builds a year's review from hourly playtime, titles, unlocks and played-in-year rows. Pure: callers load the rows.</summary>
 public static class YearReviewBuilder
 {
     public const int TopGameCount = 10;
     public const int TopGenreCount = 8;
     public const int RarestCount = 5;
     public const int TopUnlockGameCount = 5;
+    public const int PlayedGameCount = 24;
 
     private static readonly (string Label, int From, int To)[] TimesOfDay =
     {
@@ -38,7 +39,8 @@ public static class YearReviewBuilder
         IEnumerable<PlaytimeHourRecord> hours,
         IReadOnlyDictionary<(string Platform, string TitleId), GameTitleRecord> titles,
         IEnumerable<AchievementUnlockRecord> unlocks,
-        DateTime now)
+        DateTime now,
+        IEnumerable<TitlePlayYearRecord>? playYears = null)
     {
         DateTime Local(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), timeZone);
 
@@ -50,6 +52,10 @@ public static class YearReviewBuilder
             .Select(unlock => (Unlock: unlock, Local: Local(unlock.UnlockedAt)))
             .Where(item => item.Local.Year == year)
             .ToList();
+        var localPlays = (playYears ?? Enumerable.Empty<TitlePlayYearRecord>())
+            .Where(row => row.Year == year)
+            .ToList();
+        var playtime = localHours.Count == 0 ? null : BuildPlaytime(localHours, titles);
 
         return new Types.YearReview
         {
@@ -57,8 +63,111 @@ public static class YearReviewBuilder
             IsPartial = Local(now).Year == year,
             GeneratedAt = now,
             TimeZone = timeZone.Id,
-            Playtime = localHours.Count == 0 ? null : BuildPlaytime(localHours, titles),
-            Achievements = localUnlocks.Count == 0 ? null : BuildAchievements(localUnlocks)
+            Playtime = playtime,
+            Achievements = localUnlocks.Count == 0 ? null : BuildAchievements(localUnlocks),
+            Games = BuildGames(localHours.Select(item => item.Hour), localUnlocks.Select(item => item.Unlock), localPlays, titles)
+        };
+    }
+
+    /// <summary>
+    /// Every title with tracked minutes, an unlock or a reported play in the year. Minutes rank first
+    /// because they are the truest measure; unlocks and recency order the games without them.
+    /// </summary>
+    private static GameSummary? BuildGames(
+        IEnumerable<PlaytimeHourRecord> hours,
+        IEnumerable<AchievementUnlockRecord> unlocks,
+        IEnumerable<TitlePlayYearRecord> plays,
+        IReadOnlyDictionary<(string, string), GameTitleRecord> titles)
+    {
+        var games = new Dictionary<(string Platform, string TitleId), PlayedGame>();
+        var minutes = new Dictionary<(string, string), double>();
+
+        PlayedGame Game(string platform, string titleId, string? fallbackTitle)
+        {
+            var key = (platform, titleId);
+            if (games.TryGetValue(key, out var game))
+                return game;
+
+            titles.TryGetValue(key, out var title);
+            game = new PlayedGame
+            {
+                Platform = platform,
+                TitleId = titleId,
+                Title = title?.Title ?? fallbackTitle ?? titleId,
+                ImageUrl = title?.ImageUrl,
+                ArtUrl = title?.ArtUrl,
+                Genres = GenreNames.Normalize(title?.Genres)
+            };
+            games[key] = game;
+            return game;
+        }
+
+        foreach (var hour in hours)
+        {
+            Game(hour.Platform, hour.TitleId, null);
+            minutes[(hour.Platform, hour.TitleId)] = minutes.GetValueOrDefault((hour.Platform, hour.TitleId)) + hour.Minutes;
+        }
+
+        foreach (var play in plays)
+        {
+            var game = Game(play.Platform, play.TitleId, null);
+            var lastPlayed = DateTime.SpecifyKind(play.LastPlayedAt, DateTimeKind.Utc);
+            if (game.LastPlayed == null || lastPlayed > game.LastPlayed)
+                game.LastPlayed = lastPlayed;
+        }
+
+        // Trophy sets have their own IDs (NPWR...), not the game's (PPSA...): match them to a played game by name.
+        foreach (var unlock in unlocks)
+        {
+            var name = MatchName(unlock.TitleName);
+            var game = games.GetValueOrDefault((unlock.Platform, unlock.TitleId))
+                ?? games.Values.FirstOrDefault(game => game.Platform == unlock.Platform && name.Length > 0 && MatchName(game.Title) == name)
+                ?? Game(unlock.Platform, unlock.TitleId, unlock.TitleName);
+            game.Unlocks++;
+        }
+
+        // A title known only by ID (its title row was cleaned up) has nothing to show.
+        var known = games.Values.Where(game => game.Title != game.TitleId || game.ImageUrl != null).ToList();
+        if (known.Count == 0)
+            return null;
+
+        foreach (var game in known)
+            game.Minutes = Round(minutes.GetValueOrDefault((game.Platform, game.TitleId)));
+
+        var ordered = known
+            .OrderByDescending(game => game.Minutes)
+            .ThenByDescending(game => game.Unlocks)
+            .ThenByDescending(game => game.LastPlayed ?? DateTime.MinValue)
+            .ThenBy(game => game.Title, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var byGenre = new Dictionary<string, (double Weight, int Games)>();
+        foreach (var game in ordered.Where(game => game.Genres.Count > 0))
+        {
+            foreach (var genre in game.Genres)
+            {
+                var current = byGenre.GetValueOrDefault(genre);
+                byGenre[genre] = (current.Weight + 1.0 / game.Genres.Count, current.Games + 1);
+            }
+        }
+
+        var classified = byGenre.Values.Sum(value => value.Weight);
+        return new GameSummary
+        {
+            GamesPlayed = ordered.Count,
+            Platforms = ordered
+                .GroupBy(game => game.Platform)
+                .Select(group => new PlatformCount { Platform = group.Key, Count = group.Count() })
+                .OrderByDescending(platform => platform.Count)
+                .ThenBy(platform => platform.Platform, StringComparer.Ordinal)
+                .ToList(),
+            Games = ordered.Take(PlayedGameCount).ToList(),
+            Genres = byGenre
+                .OrderByDescending(pair => pair.Value.Weight)
+                .ThenBy(pair => pair.Key, StringComparer.Ordinal)
+                .Take(TopGenreCount)
+                .Select(pair => new GenreGames { Genre = pair.Key, Games = pair.Value.Games, Share = classified > 0 ? pair.Value.Weight / classified : 0 })
+                .ToList()
         };
     }
 
@@ -138,6 +247,7 @@ public static class YearReviewBuilder
                     TitleId = group.Key.TitleId,
                     Title = title?.Title ?? group.Key.TitleId,
                     ImageUrl = title?.ImageUrl,
+                    ArtUrl = title?.ArtUrl,
                     Minutes = Round(minutes),
                     Share = total > 0 ? minutes / total : 0,
                     Genres = GenreNames.Normalize(title?.Genres)
@@ -242,6 +352,10 @@ public static class YearReviewBuilder
             Gamerscore = unlocks.Where(item => item.Unlock.Platform == ActivityPlatform.Xbox).Sum(item => item.Unlock.Gamerscore ?? 0)
         };
     }
+
+    /// <summary>Letters and digits only, lower case: "Grand Theft Auto® VI" and "grand theft auto VI" match.</summary>
+    private static string MatchName(string title) =>
+        new(title.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
 
     private static int Round(double minutes) => (int)Math.Round(minutes, MidpointRounding.AwayFromZero);
 }

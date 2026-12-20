@@ -221,6 +221,10 @@ public sealed class XboxActivityProviderTests
 
         Assert.That(result.Profile!.Name, Is.EqualTo("Citr0s Test"));
         Assert.That(result.Profile.Url, Is.EqualTo("https://www.xbox.com/en-US/play/user/Citr0s%20Test"));
+        Assert.That(result.Profile.AvatarUrl, Is.EqualTo("https://images-eds-ssl.xboxlive.com/image?url=pic"));
+        Assert.That(result.Profile.Status, Is.EqualTo(PresenceStatus.Offline));
+        // Presence (19 Dec 21:00) is later than the last game (18 Dec), and is read as UTC.
+        Assert.That(result.Profile.LastOnline, Is.EqualTo(new DateTime(2026, 12, 19, 21, 0, 0, DateTimeKind.Utc).AddTicks(1234567)));
 
         // Played: Diablo II, Call of Duty, Minecraft and Gears (older than two weeks). Not counted: ARC Raiders
         // (Win32-only), Netflix (app) and the title without a last-played time.
@@ -230,6 +234,36 @@ public sealed class XboxActivityProviderTests
         Assert.That(result.Library.Gamerscore, Is.EqualTo(33176));
         Assert.That(result.Library.TotalPlaytimeMinutes, Is.Null);
         Assert.That(result.Library.Trophies, Is.Null);
+    }
+
+    [Test]
+    public async Task UsesTheLastPlayedGameWhenPresenceIsStaleOrThrottled()
+    {
+        var stale = new StubHandler(TitleHistory, HttpStatusCode.OK, Stats, HttpStatusCode.OK)
+        {
+            PresenceBody = """{"content":[{"xuid":"1","state":"Online","lastSeen":{"timestamp":"2024-12-05T15:23:17.0688891"}}],"code":200}"""
+        };
+        var profile = (await CreateProvider(stale).Poll(CancellationToken.None)).Profile!;
+        Assert.That(profile.Status, Is.EqualTo(PresenceStatus.Online));
+        // Diablo II (18 Dec) is the latest game; apps such as Netflix do not count.
+        Assert.That(profile.LastOnline, Is.EqualTo(new DateTime(2026, 12, 18, 18, 36, 53, DateTimeKind.Utc).AddTicks(2005124)));
+
+        var throttled = new StubHandler(TitleHistory, HttpStatusCode.OK, Stats, HttpStatusCode.OK)
+        {
+            PresenceBody = """{"content":{"version":1,"currentRequests":11,"maxRequests":10,"periodInSeconds":15,"limitType":"Rate"},"code":200}"""
+        };
+        profile = (await CreateProvider(throttled).Poll(CancellationToken.None)).Profile!;
+        Assert.That(profile.Status, Is.Null);
+        Assert.That(profile.Name, Is.EqualTo("Citr0s Test"));
+    }
+
+    [Test]
+    public async Task ListsEveryTitlePlayedSinceLastYear()
+    {
+        var titles = (await CreateProvider(new StubHandler(TitleHistory, HttpStatusCode.OK, Stats, HttpStatusCode.OK)).Poll(CancellationToken.None)).Titles;
+
+        Assert.That(titles.Select(title => title.Title), Is.EqualTo(new[] { "Diablo® II: Resurrected™", "Call of Duty®", "Minecraft for iOS", "Gears of War: E-Day" }));
+        Assert.That(titles.All(title => title.ArtUrl == null), Is.True);
     }
 
     [Test]
@@ -388,6 +422,11 @@ public sealed class XboxActivityProviderTests
 
         public string? AchievementsBody { get; init; }
 
+        // Shape from a real OpenXBL /presence response (December 2026).
+        public string PresenceBody { get; init; } = """
+            {"content":[{"xuid":"2535400000000001","state":"Offline","lastSeen":{"deviceType":"Scarlett","titleId":"750323071","titleName":"Home","timestamp":"2026-12-19T21:00:00.1234567"}}],"code":200}
+            """;
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var url = request.RequestUri!.ToString();
@@ -397,6 +436,9 @@ public sealed class XboxActivityProviderTests
 
             if (url.Contains("/achievements/player/", StringComparison.Ordinal))
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(AchievementsBody ?? "{}", Encoding.UTF8, "application/json") };
+
+            if (url.EndsWith("/presence", StringComparison.Ordinal))
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(PresenceBody, Encoding.UTF8, "application/json") };
 
             if (url.EndsWith("/account", StringComparison.Ordinal))
                 return new HttpResponseMessage(AccountStatus) { Content = new StringContent(AccountBody ?? Account, Encoding.UTF8, "application/json") };

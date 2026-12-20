@@ -24,23 +24,48 @@
             </div>
             <p class="dashboard-hero__description">A small window into what I’m playing, what’s online, and how the network is behaving.</p>
             <div class="profile-links">
-                <a class="profile-links__link" routerLink="/year-in-review">
-                    <i class="fas fa-calendar-alt" aria-hidden="true"></i>Year in review →
-                </a>
                 <a class="profile-links__link" [href]="profile.profileUrl" target="_blank" rel="noopener noreferrer">
-                    <i [class]="getPlatformIcon('steam')" aria-hidden="true"></i>View Steam profile ↗
+                    <i [class]="getPlatformIcon('steam')" aria-hidden="true"></i>View Steam profile <span class="profile-links__arrow" aria-hidden="true">&#x2197;&#xFE0E;</span>
                 </a>
                 @for (console of getConsoleProfiles(); track console.platform) {
                     <a class="profile-links__link" [href]="console.profile.url" target="_blank" rel="noopener noreferrer">
-                        <i [class]="getPlatformIcon(console.platform)" aria-hidden="true"></i>View {{ getPlatformName(console.platform) }} profile ↗
+                        <i [class]="getPlatformIcon(console.platform)" aria-hidden="true"></i>View {{ getPlatformName(console.platform) }} profile <span class="profile-links__arrow" aria-hidden="true">&#x2197;&#xFE0E;</span>
                     </a>
                 }
             </div>
         </div>
-        <div class="hero-metric">
-            <span class="hero-metric__label">Recent playtime</span>
-            <strong class="hero-metric__value">{{ getRecentPlaytime() }}</strong>
-            <small class="hero-metric__caption">{{ getRecentPlaytimeCaption() }}</small>
+        <div class="dashboard-hero__side">
+            @if (getConsoleProfiles().length > 0) {
+                <ul class="console-badges" aria-label="Console profiles">
+                    @for (console of getConsoleProfiles(); track console.platform) {
+                        <li class="console-badges__item">
+                            <a class="console-badge console-badge--{{ console.platform }}" [href]="console.profile.url" target="_blank" rel="noopener noreferrer"
+                               [attr.aria-label]="getPlatformName(console.platform) + ' profile: ' + console.profile.name + ', ' + getConsoleStatusLabel(console.profile)">
+                                <span class="console-badge__avatar">
+                                    @if (console.profile.avatarUrl) {
+                                        <img class="console-badge__avatar-image" [src]="console.profile.avatarUrl" alt="">
+                                    } @else {
+                                        <i [class]="getPlatformIcon(console.platform)" aria-hidden="true"></i>
+                                    }
+                                </span>
+                                <span class="console-badge__text">
+                                    <span class="console-badge__name-row">
+                                        <span class="presence-dot presence-dot--{{ console.profile.status ?? 'unknown' }} console-badge__dot" aria-hidden="true"></span>
+                                        <strong class="console-badge__name">{{ console.profile.name }}</strong>
+                                        <i class="console-badge__platform" [class]="getPlatformIcon(console.platform)" aria-hidden="true"></i>
+                                    </span>
+                                    <small class="console-badge__state">{{ getConsoleStatusLabel(console.profile) }}</small>
+                                </span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            }
+            <div class="hero-metric">
+                <span class="hero-metric__label">Recent playtime</span>
+                <strong class="hero-metric__value">{{ getRecentPlaytime() }}</strong>
+                <small class="hero-metric__caption">{{ getRecentPlaytimeCaption() }}</small>
+            </div>
         </div>
     </section>
 
@@ -99,16 +124,16 @@
                 </div>
                 <div class="library-stats" *ngIf="ownedGameStats; else noLibraryStats">
                     <div class="library-stats__tile">
-                        <strong class="library-stats__value">{{ ownedGameStats.totalOwned }}</strong>
-                        <small class="library-stats__label">Total owned</small>
-                    </div>
-                    <div class="library-stats__tile">
                         <strong class="library-stats__value">{{ ownedGameStats.played }}</strong>
                         <small class="library-stats__label">Played</small>
                     </div>
                     <div class="library-stats__tile">
                         <strong class="library-stats__value">{{ ownedGameStats.recentlyActive }}</strong>
                         <small class="library-stats__label">Active recently</small>
+                    </div>
+                    <div class="library-stats__tile">
+                        <strong class="library-stats__value">{{ ownedGameStats.totalOwned }}</strong>
+                        <small class="library-stats__label">Total owned</small>
                     </div>
                     <div class="library-stats__tile">
                         <strong class="library-stats__value">{{ ownedGameStats.neverPlayedPercentage }}%</strong>
@@ -144,7 +169,6 @@
                             }
                         </ul>
                     }
-                    <p class="dashboard-card__note">Consoles only report games that have been played, not every game owned.</p>
                 </article>
             }
 
@@ -162,7 +186,9 @@
             </article>
         </div>
 
-        <aside class="dashboard__sidebar" aria-label="Connections and game servers">
+        <aside class="dashboard__sidebar" aria-label="This year, connections and game servers">
+            <year-so-far-card></year-so-far-card>
+
             <article class="dashboard-card dashboard-card--links">
             <div class="card-heading">
                 <div>

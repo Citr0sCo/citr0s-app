@@ -13,9 +13,34 @@ export interface IGameMinutes {
     titleId: string;
     title: string;
     imageUrl: string | null;
+    /** Wide artwork for backgrounds; fall back to imageUrl. */
+    artUrl: string | null;
     minutes: number;
     share: number;
     genres: string[];
+}
+
+/** A game played in the year, known from playtime, unlocks or the platform's last-played date. */
+export interface IPlayedGame {
+    platform: ActivityPlatform;
+    titleId: string;
+    title: string;
+    imageUrl: string | null;
+    artUrl: string | null;
+    genres: string[];
+    /** Tracked minutes; 0 when no hourly playtime was tracked for it. */
+    minutes: number;
+    unlocks: number;
+    lastPlayed: Date | null;
+}
+
+export interface IGameSummary {
+    gamesPlayed: number;
+    platforms: { platform: ActivityPlatform, count: number }[];
+    /** Most played first, then most unlocks, then most recent. */
+    games: IPlayedGame[];
+    /** Genres by how many of the year's games they cover. */
+    genres: { genre: string, games: number, share: number }[];
 }
 
 export interface IPlaytimeSummary {
@@ -64,4 +89,5 @@ export interface IYearReview {
     timeZone: string;
     playtime: IPlaytimeSummary | null;
     achievements: IAchievementSummary | null;
+    games: IGameSummary | null;
 }

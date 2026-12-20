@@ -1,3 +1,4 @@
+using Citr0sApp.Api.Features.Images;
 using Citr0sApp.Api.Core.Events;
 using Citr0sApp.Api.Data;
 using Citr0sApp.Api.Features.Activity;
@@ -28,6 +29,8 @@ builder.Services.AddSingleton<IActivityProvider, PsnActivityProvider>();
 builder.Services.AddSingleton<GenreLookup>();
 builder.Services.AddSingleton(services => YearReviewSettings.FromEnvironment(services.GetRequiredService<ILoggerFactory>().CreateLogger<YearReviewSettings>()));
 builder.Services.AddScoped<YearReviews>();
+builder.Services.AddHttpClient(GameImageController.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(15))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddHostedService<ActivityPoller>();
 
 var app = builder.Build();

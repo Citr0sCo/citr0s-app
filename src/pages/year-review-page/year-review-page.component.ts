@@ -1,13 +1,17 @@
-import {ChangeDetectionStrategy, Component, inject, OnDestroy, OnInit} from '@angular/core';
+import {ChangeDetectionStrategy, ChangeDetectorRef, Component, inject, OnDestroy, OnInit} from '@angular/core';
 import {ActivatedRoute, Router} from "@angular/router";
 import {Subject, switchMap, takeUntil, of, catchError, map, distinctUntilChanged} from 'rxjs';
 import {YearReviewService} from "../../services/year-review/year-review.service";
-import {IGameMinutes, IYearReview, Weekday} from "../../services/year-review/types/year-review.type";
+import {IGameMinutes, IPlayedGame, IYearReview, Weekday} from "../../services/year-review/types/year-review.type";
 import {ActivityPlatform} from "../../services/activity/types/activity-feed.type";
 import {IChartDatum} from "../../core/charts/chart.types";
+import {ArtPaletteService, FALLBACK_ART_COLOUR} from "../../core/game-art/art-palette.service";
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+/** One featured game and eight more: a full grid of four columns and three rows. */
+const SHOWCASE_GAMES = 9;
+const HERO_ART = 3;
 const PLATFORMS: Record<ActivityPlatform, { name: string, icon: string }> = {
     steam: {name: 'Steam', icon: 'fab fa-steam-symbol'},
     psn: {name: 'PlayStation', icon: 'fab fa-playstation'},
@@ -34,12 +38,16 @@ export class YearReviewPageComponent implements OnInit, OnDestroy {
     public review: IYearReview | null = null;
     public isLoading: boolean = true;
     public hasError: boolean = false;
+    /** One colour per showcase game, read from its art; the brand colour until then. */
+    public accents: string[] = [];
 
     private readonly _numberFormat: Intl.NumberFormat = new Intl.NumberFormat('en-GB');
     private readonly _destroy: Subject<void> = new Subject();
     private readonly _service: YearReviewService = inject(YearReviewService);
     private readonly _route: ActivatedRoute = inject(ActivatedRoute);
     private readonly _router: Router = inject(Router);
+    private readonly _palette: ArtPaletteService = inject(ArtPaletteService);
+    private readonly _changes: ChangeDetectorRef = inject(ChangeDetectorRef);
 
     public ngOnInit(): void {
         this._service.getYears()
@@ -70,6 +78,7 @@ export class YearReviewPageComponent implements OnInit, OnDestroy {
                 next: (review) => {
                     this.review = review;
                     this.isLoading = false;
+                    this.readAccents();
                 },
                 error: () => {
                     this.hasError = true;
@@ -121,9 +130,59 @@ export class YearReviewPageComponent implements OnInit, OnDestroy {
         return new Date(year, month - 1, day);
     }
 
-    public isTrackedFromLate(): boolean {
-        const from = this.review?.playtime?.trackedFrom;
-        return !!from && !from.endsWith('-01-01');
+    public getShowcaseGames(): IPlayedGame[] {
+        return this.review?.games?.games.slice(0, SHOWCASE_GAMES) ?? [];
+    }
+
+    /** Wide art of the top games, behind the hero. */
+    public getHeroArt(): string[] {
+        return (this.review?.games?.games ?? [])
+            .map((game) => game.artUrl)
+            .filter((url): url is string => !!url)
+            .slice(0, HERO_ART);
+    }
+
+    public getAccent(index: number): string {
+        return this.accents[index] ?? FALLBACK_ART_COLOUR;
+    }
+
+    /** What a game is known for this year: tracked time, then unlocks, then its last play. */
+    public getPlayedGameDetail(game: IPlayedGame): string {
+        const parts: string[] = [];
+        if (game.minutes > 0)
+            parts.push(this.formatMinutes(game.minutes));
+        if (game.unlocks > 0)
+            parts.push(`${this.formatNumber(game.unlocks)} ${game.unlocks === 1 ? 'unlock' : 'unlocks'}`);
+        if (parts.length === 0 && game.lastPlayed)
+            parts.push(`last played ${game.lastPlayed.toLocaleDateString('en-GB', {day: 'numeric', month: 'short'})}`);
+        return parts.join(' · ') || 'played';
+    }
+
+    public getPlatformGameCounts(): string {
+        return (this.review?.games?.platforms ?? [])
+            .map((platform) => `${this.formatNumber(platform.count)} on ${this.getPlatformName(platform.platform)}`)
+            .join(', ');
+    }
+
+    public getGameGenres(): IChartDatum[] {
+        return (this.review?.games?.genres ?? []).map((genre) => ({
+            key: genre.genre,
+            label: genre.genre,
+            value: genre.share,
+            valueLabel: `${this.formatNumber(genre.games)} ${genre.games === 1 ? 'game' : 'games'}`,
+            detail: this.formatShare(genre.share)
+        }));
+    }
+
+    /** Falls back from the wide art to the cover, then to the tile's plain background. */
+    public onArtError(event: Event, game: IPlayedGame): void {
+        const image = event.target as HTMLImageElement;
+        if (game.imageUrl && image.dataset['fallback'] !== 'cover' && image.src !== game.imageUrl) {
+            image.dataset['fallback'] = 'cover';
+            image.src = game.imageUrl;
+        } else {
+            image.hidden = true;
+        }
     }
 
     public getPlatformShares(): IPlatformShare[] {
@@ -215,6 +274,21 @@ export class YearReviewPageComponent implements OnInit, OnDestroy {
         return (this.review?.achievements?.platforms ?? [])
             .map((platform) => `${this.getPlatformName(platform.platform)} ${this.formatNumber(platform.count)}`)
             .join(' · ');
+    }
+
+    private readAccents(): void {
+        const review = this.review;
+        this.accents = [];
+        this.getShowcaseGames().forEach((game, index) => {
+            this._palette.getAccent(game.artUrl ?? game.imageUrl).then((accent) => {
+                if (this.review !== review)
+                    return;
+                const accents = [...this.accents];
+                accents[index] = accent;
+                this.accents = accents;
+                this._changes.markForCheck();
+            });
+        });
     }
 
     private weekdayDatum(day: Weekday, value: number, valueLabel: string): IChartDatum {

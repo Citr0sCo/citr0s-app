@@ -27,6 +27,12 @@ internal sealed class FakePsn : HttpMessageHandler
         {"onlineId":"Citr0s_Test","aboutMe":"","avatars":[],"languages":["en-GB"],"isPlus":true,"isOfficiallyVerified":false,"isMe":true}
         """);
 
+    // Shape from a real basicPresences response (December 2026).
+    public Func<HttpResponseMessage> Presence { get; set; } = () => Json(HttpStatusCode.OK, """
+        {"basicPresence":{"availability":"unavailable","lastAvailableDate":"2026-03-08T16:49:51.467Z",
+         "primaryPlatformInfo":{"onlineStatus":"offline","platform":"PS5","lastOnlineDate":"2026-12-19T22:10:00.000Z"}}}
+        """);
+
     public Func<HttpResponseMessage> TrophyTitles { get; set; } = () => Json(HttpStatusCode.OK, """{"trophyTitles":[],"totalItemCount":0}""");
     public Func<HttpResponseMessage> EarnedTrophies { get; set; } = () => Json(HttpStatusCode.OK, """{"trophies":[]}""");
     public Func<HttpResponseMessage> TrophyNames { get; set; } = () => Json(HttpStatusCode.OK, """{"trophies":[]}""");
@@ -68,6 +74,8 @@ internal sealed class FakePsn : HttpMessageHandler
             return TrophySummary();
         if (url.EndsWith("/userProfile/v1/internal/users/1234567890123456789/profiles", StringComparison.Ordinal))
             return Profile();
+        if (url.Contains("/userProfile/v1/internal/users/1234567890123456789/basicPresences", StringComparison.Ordinal))
+            return Presence();
 
         return new HttpResponseMessage(HttpStatusCode.NotFound);
     }

@@ -144,6 +144,70 @@ public sealed class ActivityPollerTests
     }
 
     [Test]
+    public async Task NotesTheYearEachTitleWasLastPlayedInWithItsArtwork()
+    {
+        var thisYear = Entry(ActivityPlatform.Psn, "ppsa1", 100, null, new DateTime(2026, 6, 1, 20, 0, 0, DateTimeKind.Utc));
+        thisYear.ArtUrl = "https://image.api.playstation.com/hero.jpg";
+        thisYear.Genres = new List<string> { "ACTION" };
+        var lastYear = Entry(ActivityPlatform.Psn, "ppsa2", 100, null, new DateTime(2025, 11, 2, 20, 0, 0, DateTimeKind.Utc));
+        var titles = new List<ActivityEntry> { thisYear, lastYear };
+        var poller = CreatePoller(new ActivityFeedCache(), new FakeProvider(ActivityPlatform.Psn, () => new List<ActivityEntry>()) { Titles = () => titles });
+
+        await poller.PollOnce(CancellationToken.None);
+        var later = Entry(ActivityPlatform.Psn, "ppsa1", 100, null, new DateTime(2026, 12, 19, 20, 0, 0, DateTimeKind.Utc));
+        titles = new List<ActivityEntry> { later, lastYear };
+        _time.Advance(TimeSpan.FromMinutes(15));
+        await poller.PollOnce(CancellationToken.None);
+
+        var rows = Query(context => context.TitlePlayYears.OrderBy(row => row.TitleId).ToList());
+        Assert.That(rows.Select(row => (row.TitleId, row.Year)), Is.EqualTo(new[] { ("ppsa1", 2026), ("ppsa2", 2025) }));
+        Assert.That(DateTime.SpecifyKind(rows[0].LastPlayedAt, DateTimeKind.Utc), Is.EqualTo(new DateTime(2026, 12, 19, 20, 0, 0, DateTimeKind.Utc)));
+
+        var title = Query(context => context.GameTitles.Single(game => game.TitleId == "ppsa1"));
+        Assert.That(title.ArtUrl, Is.EqualTo("https://image.api.playstation.com/hero.jpg"), "A poll without artwork keeps the artwork already found.");
+        Assert.That(title.Genres, Is.EqualTo("ACTION"));
+    }
+
+    [Test]
+    public async Task LooksUpXboxArtworkWithTheGenres()
+    {
+        _stores.Xbox = """
+            {"Products":[{"LocalizedProperties":[{"Images":[
+              {"ImagePurpose":"BoxArt","Uri":"//store-images.s-microsoft.com/image/apps.box"},
+              {"ImagePurpose":"TitledHeroArt","Uri":"//store-images.s-microsoft.com/image/apps.hero"}]}],
+              "Properties":{"Categories":["Shooter"]}}]}
+            """;
+
+        await CreatePoller(new ActivityFeedCache(),
+            new FakeProvider(ActivityPlatform.Xbox, () => new List<ActivityEntry> { Entry(ActivityPlatform.Xbox, "1234", 70, null) })).PollOnce(CancellationToken.None);
+
+        var title = Query(context => context.GameTitles.Single());
+        Assert.That(title.ArtUrl, Is.EqualTo("https://store-images.s-microsoft.com/image/apps.hero?w=960"));
+        Assert.That(title.Genres, Is.EqualTo("Shooter"));
+    }
+
+    [Test]
+    public async Task LooksUpAnXboxTitleWithGenresButNoArtwork()
+    {
+        Query(context =>
+        {
+            var now = _time.GetUtcNow().UtcDateTime;
+            context.GameTitles.Add(new GameTitleRecord { Platform = ActivityPlatform.Xbox, TitleId = "1234", Title = "Halo", Genres = "Shooter", FirstSeenAt = now, LastSeenAt = now });
+            context.GameTitles.Add(new GameTitleRecord { Platform = ActivityPlatform.Steam, TitleId = "20", Title = "Dirt", Genres = "Racing", FirstSeenAt = now, LastSeenAt = now });
+            context.SaveChanges();
+            return 0;
+        });
+        _stores.Xbox = """{"Products":[{"LocalizedProperties":[{"Images":[{"ImagePurpose":"SuperHeroArt","Uri":"https://store-images.s-microsoft.com/image/apps.super"}]}],"Properties":{}}]}""";
+
+        await CreatePoller(new ActivityFeedCache()).PollOnce(CancellationToken.None);
+
+        Assert.That(_stores.Requests, Has.Count.EqualTo(1), "A Steam title with genres needs no lookup.");
+        var title = Query(context => context.GameTitles.Single(game => game.TitleId == "1234"));
+        Assert.That(title.ArtUrl, Is.EqualTo("https://store-images.s-microsoft.com/image/apps.super?w=960"));
+        Assert.That(title.Genres, Is.EqualTo("Shooter"), "Genres found earlier are kept when the lookup finds none.");
+    }
+
+    [Test]
     public async Task StoresGenresFromThePollAndLooksUpTheRest()
     {
         var psn = Entry(ActivityPlatform.Psn, "ppsa1", 100, null);
@@ -209,6 +273,30 @@ public sealed class ActivityPollerTests
         Assert.That(Query(context => context.GameTitles.Select(title => title.TitleId).ToList()), Is.EqualTo(new[] { "old" }));
     }
 
+    [Test]
+    public async Task PrunesPlayedInYearRowsWithTheUnlocksAndKeepsTheirTitlesUntilThen()
+    {
+        var now = _time.GetUtcNow().UtcDateTime;
+        Query(context =>
+        {
+            context.TitlePlayYears.AddRange(
+                new TitlePlayYearRecord { Platform = ActivityPlatform.Psn, TitleId = "old", Year = 2024, LastPlayedAt = new DateTime(2024, 12, 1) },
+                new TitlePlayYearRecord { Platform = ActivityPlatform.Psn, TitleId = "kept", Year = 2025, LastPlayedAt = new DateTime(2025, 1, 2) });
+            context.GameTitles.AddRange(
+                new GameTitleRecord { Platform = ActivityPlatform.Psn, TitleId = "old", Title = "Old", FirstSeenAt = now.AddDays(-700), LastSeenAt = now.AddDays(-650) },
+                new GameTitleRecord { Platform = ActivityPlatform.Psn, TitleId = "kept", Title = "Kept", FirstSeenAt = now.AddDays(-700), LastSeenAt = now.AddDays(-650) });
+            context.SaveChanges();
+            return 0;
+        });
+
+        await CreatePoller(new ActivityFeedCache()).PollOnce(CancellationToken.None);
+
+        Assert.That(Query(context => context.TitlePlayYears.Select(row => row.TitleId).ToList()), Is.EqualTo(new[] { "kept" }));
+        Assert.That(Query(context => context.GameTitles.Select(title => title.TitleId).ToList()), Is.EqualTo(new[] { "kept" }));
+        Assert.That(Query(context => context.YearReviews.Select(review => review.Year).ToList()), Is.EqualTo(new[] { 2024 }),
+            "The 2024 review is saved before its last rows go.");
+    }
+
     private T Query<T>(Func<DatabaseContext, T> query)
     {
         using var scope = _services.CreateScope();
@@ -264,12 +352,18 @@ public sealed class ActivityPollerTests
     {
         public Func<List<ActivityEntry>> Next { get; set; } = next;
         public Func<List<ActivityEntry>>? Played { get; init; }
+        public Func<List<ActivityEntry>>? Titles { get; init; }
         public bool Configured { get; init; } = true;
         public string Platform => platform;
         public bool IsConfigured => Configured;
 
         public Task<ActivityPollResult> Poll(CancellationToken cancellationToken) =>
-            Task.FromResult(new ActivityPollResult { Entries = Next(), Played = Played?.Invoke() ?? new List<ActivityEntry>() });
+            Task.FromResult(new ActivityPollResult
+            {
+                Entries = Next(),
+                Played = Played?.Invoke() ?? new List<ActivityEntry>(),
+                Titles = Titles?.Invoke() ?? new List<ActivityEntry>()
+            });
     }
 
     private sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider

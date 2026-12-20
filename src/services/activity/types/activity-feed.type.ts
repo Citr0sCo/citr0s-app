@@ -15,9 +15,16 @@ export interface IActivityEntry {
     recentIsPartial: boolean;
 }
 
+export type PresenceStatus = 'online' | 'away' | 'offline';
+
 export interface IPlatformProfile {
     name: string;
     url: string;
+    avatarUrl: string | null;
+    /** Null when the platform did not say (a failed or throttled presence lookup). */
+    status: PresenceStatus | null;
+    /** The later of the platform's last-online time and the newest game played. */
+    lastOnline: Date | null;
 }
 
 export interface ITrophyCounts {

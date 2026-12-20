@@ -9,6 +9,9 @@ import { ActivityService } from '../../services/activity/activity.service';
 import { IActivityEntry, IActivityFeed } from '../../services/activity/types/activity-feed.type';
 import { ISteamOwnedGameStats } from '../../services/steam-api/types/steam-owned-game-stats.type';
 import { IUptimeKumaStatus, IUptimeKumaMonitor } from '../../services/uptime-kuma/types/uptime-kuma-status.type';
+import { YearReviewService } from '../../services/year-review/year-review.service';
+import { YearSoFarCardComponent } from './year-so-far-card/year-so-far-card.component';
+import { ArtPaletteService } from '../../core/game-art/art-palette.service';
 
 describe('DashboardPageComponent', () => {
     let component: DashboardPageComponent;
@@ -69,7 +72,13 @@ describe('DashboardPageComponent', () => {
                 platform: 'xbox',
                 lastUpdatedAt: new Date(),
                 isStale: false,
-                profile: { name: 'Citr0s', url: 'https://www.xbox.com/en-US/play/user/Citr0s' },
+                profile: {
+                    name: 'Citr0s',
+                    url: 'https://www.xbox.com/en-US/play/user/Citr0s',
+                    avatarUrl: null,
+                    status: null,
+                    lastOnline: null
+                },
                 library: {
                     playedCount: 334,
                     recentlyActiveCount: 2,
@@ -84,7 +93,13 @@ describe('DashboardPageComponent', () => {
                 platform: 'psn',
                 lastUpdatedAt: new Date(),
                 isStale: false,
-                profile: { name: 'Citr0s_PS', url: 'https://profile.playstation.com/Citr0s_PS' },
+                profile: {
+                    name: 'Citr0s_PS',
+                    url: 'https://profile.playstation.com/Citr0s_PS',
+                    avatarUrl: 'https://psn-rsc.prod.dl.playstation.net/avatar.png',
+                    status: 'offline',
+                    lastOnline: new Date(2026, 11, 18, 17, 40)
+                },
                 library: {
                     playedCount: 218,
                     recentlyActiveCount: 3,
@@ -142,14 +157,19 @@ describe('DashboardPageComponent', () => {
         steamApiSpy.getUserProfileDecoration.and.returnValue(of(null));
         steamApiSpy.getOwnedGameStats.and.returnValue(of(null));
         uptimeKumaSpy.getStatus.and.returnValue(of(null));
+        // The year card fetches on its own; an error keeps it hidden in these tests.
+        const yearReviewSpy = jasmine.createSpyObj('YearReviewService', ['getYears', 'getReview']);
+        yearReviewSpy.getYears.and.returnValue(throwError(() => new Error('offline')));
 
         await TestBed.configureTestingModule({
             imports: [HttpClientTestingModule],
-            declarations: [DashboardPageComponent],
+            declarations: [DashboardPageComponent, YearSoFarCardComponent],
             providers: [
                 { provide: SteamApiService, useValue: steamApiSpy },
                 { provide: UptimeKumaService, useValue: uptimeKumaSpy },
-                { provide: ActivityService, useValue: activitySpy }
+                { provide: ActivityService, useValue: activitySpy },
+                { provide: YearReviewService, useValue: yearReviewSpy },
+                { provide: ArtPaletteService, useValue: jasmine.createSpyObj('ArtPaletteService', ['getAccent']) }
             ]
         }).compileComponents();
 
@@ -294,21 +314,39 @@ describe('DashboardPageComponent', () => {
             expect(rows[0].textContent).toContain('1h 40m');
         });
 
-        it('should link the year in review from the header', () => {
-            const link = renderDashboard().querySelector('.profile-links .profile-links__link[routerLink]');
+        it('should leave the year in review to the sidebar card', () => {
+            const page = renderDashboard();
 
-            expect(link?.getAttribute('routerLink')).toBe('/year-in-review');
-            expect(link?.textContent?.trim()).toBe('Year in review →');
+            expect(page.querySelector('.profile-links [routerLink]')).toBeNull();
+            expect(page.querySelector('.dashboard__sidebar')?.firstElementChild?.tagName).toBe('YEAR-SO-FAR-CARD');
+        });
+
+        it('should show each console profile as a badge in its platform colour', () => {
+            const badges = Array.from(renderDashboard().querySelectorAll('.dashboard-hero__side .console-badge'));
+            const text = (badge: Element, selector: string) => badge.querySelector(selector)?.textContent?.trim();
+
+            expect(badges.map(badge => badge.classList.contains('console-badge--psn') || badge.classList.contains('console-badge--xbox'))).toEqual([true, true]);
+            expect(badges.map(badge => text(badge, '.console-badge__name'))).toEqual(['Citr0s_PS', 'Citr0s']);
+            expect(badges[0].getAttribute('href')).toBe('https://profile.playstation.com/Citr0s_PS');
+            expect(badges[0].querySelector('img')?.getAttribute('src')).toBe('https://psn-rsc.prod.dl.playstation.net/avatar.png');
+            expect(badges[0].querySelector('.presence-dot--offline')).not.toBeNull();
+            expect(text(badges[0], '.console-badge__state')).toBe('Offline · last online Dec 18, 17:40');
+            expect(badges[1].querySelector('img')).toBeNull();
+            expect(badges[1].querySelector('.console-badge__avatar .fa-xbox')).not.toBeNull();
+            expect(badges[1].querySelector('.presence-dot--unknown')).not.toBeNull();
+            expect(text(badges[1], '.console-badge__state')).toBe('Status unknown');
         });
 
         it('should link the Steam, PlayStation and Xbox profiles in the header', () => {
             const links = Array.from(renderDashboard().querySelectorAll('.profile-links .profile-links__link[target="_blank"]'));
 
+            // The arrow asks for text presentation (U+FE0E), so it draws like the quick links' arrow, not as an emoji.
             expect(links.map(link => link.textContent?.trim())).toEqual([
-                'View Steam profile ↗',
-                'View PlayStation profile ↗',
-                'View Xbox profile ↗'
+                'View Steam profile ↗\uFE0E',
+                'View PlayStation profile ↗\uFE0E',
+                'View Xbox profile ↗\uFE0E'
             ]);
+            expect(links.every(link => link.querySelector('.profile-links__arrow[aria-hidden="true"]'))).toBeTrue();
             expect(links[1].getAttribute('href')).toBe('https://profile.playstation.com/Citr0s_PS');
             expect(links[2].getAttribute('href')).toBe('https://www.xbox.com/en-US/play/user/Citr0s');
             expect(links[2].querySelector('i')?.classList).toContain('fa-xbox');
@@ -326,6 +364,15 @@ describe('DashboardPageComponent', () => {
             expect(tiles(cards[1])).toEqual(['334 Played', '2 Active recently', '33,176 Gamerscore', '2,012 Achievements']);
             expect(cards[1].querySelector('.trophy-counts')).toBeNull();
             expect(cards[1].querySelector('.card-heading__count')?.textContent?.trim()).toBe('334 played');
+            expect(cards.map(card => card.querySelector('.dashboard-card__note'))).toEqual([null, null]);
+        });
+
+        it('should order the Steam library like the console libraries', () => {
+            mockSteamApiService.getOwnedGameStats.and.returnValue(of(mockOwnedGameStats));
+            const steamCard = renderDashboard().querySelector('.dashboard-card--library') as HTMLElement;
+            const labels = Array.from(steamCard.querySelectorAll('.library-stats__label')).map(label => label.textContent?.trim());
+
+            expect(labels).toEqual(['Played', 'Active recently', 'Total owned', 'Never played']);
         });
 
         it('should show last played instead of playtime when minutes are unknown', () => {
@@ -338,10 +385,11 @@ describe('DashboardPageComponent', () => {
             expect(xboxRow.querySelector('.activity-list__cover-placeholder .fas.fa-gamepad')).not.toBeNull();
         });
 
-        it('should label partial recent playtime as since tracking began', () => {
+        it('should label recent playtime as the last two weeks even when tracking is newer', () => {
             const psnRow = renderDashboard().querySelectorAll('.activity-list__row')[2];
 
-            expect(psnRow.textContent).toContain('2h 0m since tracking began');
+            expect(psnRow.textContent).toContain('2h 0m in the last two weeks');
+            expect(renderDashboard().textContent).not.toContain('since tracking began');
         });
 
         it('should render the page while the activity feed is unavailable', () => {
@@ -472,13 +520,28 @@ describe('DashboardPageComponent', () => {
         });
     });
 
+    describe('Console status', () => {
+        const profile = { name: 'n', url: 'u', avatarUrl: null };
+
+        it('should say online, away, or when it was last online', () => {
+            const lastOnline = new Date(2026, 10, 17, 19, 19);
+
+            expect(component.getConsoleStatusLabel({ ...profile, status: 'online', lastOnline })).toBe('Online');
+            expect(component.getConsoleStatusLabel({ ...profile, status: 'away', lastOnline })).toBe('Away');
+            expect(component.getConsoleStatusLabel({ ...profile, status: 'offline', lastOnline })).toBe('Offline · last online Nov 17, 19:19');
+            expect(component.getConsoleStatusLabel({ ...profile, status: 'offline', lastOnline: null })).toBe('Offline');
+            expect(component.getConsoleStatusLabel({ ...profile, status: null, lastOnline })).toBe('Last online Nov 17, 19:19');
+            expect(component.getConsoleStatusLabel({ ...profile, status: null, lastOnline: null })).toBe('Status unknown');
+        });
+    });
+
     describe('Display Formatting Methods', () => {
         it('should total recent playtime across platforms, skipping unknown minutes', () => {
             component.activityFeed = mockActivity;
             
             const result = component.getRecentPlaytime();
             expect(result).toBe('3h 0m');
-            expect(component.getRecentPlaytimeCaption()).toBe('across tracked games, partly since tracking began');
+            expect(component.getRecentPlaytimeCaption()).toBe('across tracked games');
         });
 
         it('should return zero time when no activity data', () => {

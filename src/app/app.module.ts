@@ -14,6 +14,7 @@ import {YearReviewPageComponent} from "../pages/year-review-page/year-review-pag
 import {ColumnChartComponent} from "../core/charts/column-chart.component";
 import {BarListComponent} from "../core/charts/bar-list.component";
 import {YearReviewService} from "../services/year-review/year-review.service";
+import {YearSoFarCardComponent} from "../pages/dashboard-page/year-so-far-card/year-so-far-card.component";
 
 @NgModule({
     declarations: [
@@ -22,6 +23,7 @@ import {YearReviewService} from "../services/year-review/year-review.service";
         YearReviewPageComponent,
         ColumnChartComponent,
         BarListComponent,
+        YearSoFarCardComponent,
     ],
     bootstrap: [AppComponent],
     imports: [

@@ -22,6 +22,58 @@ public class YearReview
 
     /// <summary>Null when nothing was unlocked in this year.</summary>
     public AchievementSummary? Achievements { get; set; }
+
+    /// <summary>
+    /// Every game played in the year, from hourly playtime, unlocks and the platforms' last-played
+    /// dates, so it exists even before hourly playtime does. Null when no game is known.
+    /// </summary>
+    public GameSummary? Games { get; set; }
+}
+
+public class GameSummary
+{
+    public int GamesPlayed { get; set; }
+
+    /// <summary>Games played per platform, most first.</summary>
+    public List<PlatformCount> Platforms { get; set; } = new();
+
+    /// <summary>Most played first (tracked minutes), then most unlocks, then most recently played.</summary>
+    public List<PlayedGame> Games { get; set; } = new();
+
+    /// <summary>Genres by how many of the year's games they cover; each game counts once, split between its genres.</summary>
+    public List<GenreGames> Genres { get; set; } = new();
+}
+
+public class PlayedGame
+{
+    public string Platform { get; set; } = string.Empty;
+    public string TitleId { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string? ImageUrl { get; set; }
+
+    /// <summary>Wide artwork for backgrounds; the client falls back to ImageUrl.</summary>
+    public string? ArtUrl { get; set; }
+
+    public List<string> Genres { get; set; } = new();
+
+    /// <summary>Tracked minutes this year; 0 when no hourly playtime was tracked for it.</summary>
+    public int Minutes { get; set; }
+
+    public int Unlocks { get; set; }
+
+    /// <summary>The last play in the year that the platform reported, when known.</summary>
+    public DateTime? LastPlayed { get; set; }
+}
+
+public class GenreGames
+{
+    public string Genre { get; set; } = string.Empty;
+
+    /// <summary>Games tagged with this genre.</summary>
+    public int Games { get; set; }
+
+    /// <summary>Share of the year's classified games, 0-1.</summary>
+    public double Share { get; set; }
 }
 
 public class PlaytimeSummary
@@ -68,6 +120,10 @@ public class GameMinutes
     public string TitleId { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public string? ImageUrl { get; set; }
+
+    /// <summary>Wide artwork for backgrounds; the client falls back to ImageUrl.</summary>
+    public string? ArtUrl { get; set; }
+
     public int Minutes { get; set; }
 
     /// <summary>Share of the period's total playtime, 0-1.</summary>

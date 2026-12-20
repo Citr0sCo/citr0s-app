@@ -211,6 +211,20 @@ $cover-size: 38px;
         max-width: 690px;
     }
 
+    // Console badges at the top, recent playtime at the bottom.
+    &__side {
+        display: flex;
+        align-self: stretch;
+        flex-direction: column;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 22px;
+
+        @media (max-width: $tablet-width) {
+            align-items: flex-start;
+        }
+    }
+
     &__description {
         max-width: 540px;
         margin: 24px 0 0;
@@ -323,7 +337,108 @@ $cover-size: 38px;
     }
 }
 
-// Year in review and the Steam, PlayStation and Xbox profiles.
+// PlayStation and Xbox profiles: a smaller version of the Steam profile, in the platform's colour.
+.console-badges {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    @media (max-width: $tablet-width) {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: flex-start;
+    }
+}
+
+.console-badge {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 210px;
+    padding: 7px 14px 7px 7px;
+    color: $text-strong;
+    text-decoration: none;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    transition: filter 140ms ease, transform 140ms ease;
+
+    &:hover {
+        color: $text-strong;
+        filter: brightness(1.12);
+        transform: translateY(-1px);
+    }
+
+    // Brand colours; white text on both passes 4.5:1.
+    &--psn {
+        background: linear-gradient(135deg, #0070d1, #00439c);
+    }
+
+    &--xbox {
+        background: linear-gradient(135deg, #107c10, #0b5c0b);
+    }
+
+    &__avatar {
+        display: grid;
+        width: 38px;
+        height: 38px;
+        flex: 0 0 auto;
+        place-items: center;
+        overflow: hidden;
+        background: rgba(0, 0, 0, 0.2);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        border-radius: 9px;
+        font-size: 1.1rem;
+    }
+
+    &__avatar-image {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    &__text {
+        min-width: 0;
+    }
+
+    &__name-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    // A white ring keeps the light readable on the brand colour.
+    &__dot {
+        width: 8px;
+        height: 8px;
+        outline: 2px solid rgba(255, 255, 255, 0.85);
+    }
+
+    &__name {
+        @include single-line;
+        font-size: 0.85rem;
+        font-weight: 700;
+    }
+
+    &__platform {
+        margin-left: auto;
+        padding-left: 4px;
+        opacity: 0.75;
+        font-size: 0.8rem;
+    }
+
+    &__state {
+        display: block;
+        margin-top: 2px;
+        color: rgba(255, 255, 255, 0.85);
+        font-size: 0.66rem;
+    }
+}
+
+// The Steam, PlayStation and Xbox profiles.
 .profile-links {
     display: flex;
     flex-wrap: wrap;
@@ -343,12 +458,25 @@ $cover-size: 38px;
             color: $accent-light;
         }
     }
+
+    // The same arrow as the quick links. At this weight the browser would draw "↗" from the
+    // emoji font, so it gets the normal weight and the text-style selector (U+FE0E).
+    &__arrow {
+        color: rgba(255, 255, 255, 0.4);
+        font-size: 1rem;
+        font-weight: 400;
+        line-height: 1;
+    }
+
+    &__link:hover &__arrow {
+        color: rgba(255, 255, 255, 0.6);
+    }
 }
 
 // Recent playtime, to the right of the profile.
 .hero-metric {
     min-width: 150px;
-    padding: 16px 0 2px;
+    padding: 0 0 2px;
     text-align: right;
 
     @media (max-width: $tablet-width) {
