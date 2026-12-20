@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using Citr0sApp.Api.Features.SteamApi;
 using Citr0sApp.Api.Features.SteamApi.Types;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -8,7 +9,7 @@ namespace Citr0sApp.Api.Features.Activity;
 
 public sealed class SteamActivityProvider : IActivityProvider, IAchievementReader
 {
-    public const string DefaultSteamId = "76561198044950293";
+    public const string DefaultSteamId = SteamAccount.DefaultSteamId;
     private const int MaxTitles = 10;
     private const string SteamApiBaseUrl = "https://api.steampowered.com";
     private const string StoreAssetsBaseUrl = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps";
