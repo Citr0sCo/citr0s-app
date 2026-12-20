@@ -56,13 +56,15 @@ public sealed class PsnActivityProvider : IActivityProvider
         if (_profile == null && accountId != null)
             _profile = await ReadProfile(client, accountId, cancellationToken).ConfigureAwait(false);
 
+        var played = games
+            .Where(game => game.LastPlayed >= since)
+            .OrderByDescending(game => game.LastPlayed)
+            .ToList();
+
         return new ActivityPollResult
         {
-            Entries = games
-                .Where(game => game.LastPlayed >= since)
-                .OrderByDescending(game => game.LastPlayed)
-                .Take(MaxTitles)
-                .ToList(),
+            Entries = played.Take(MaxTitles).ToList(),
+            Played = played,
             Library = library,
             Profile = _profile
         };
@@ -184,8 +186,23 @@ public sealed class PsnActivityProvider : IActivityProvider
             StoreUrl = GetConceptUrl(title),
             LastPlayed = lastPlayed,
             LifetimeMinutes = ParseDurationMinutes(GetString(title, "playDuration")),
-            RecentMinutes = null
+            RecentMinutes = null,
+            Genres = GetGenres(title)
         };
+    }
+
+    private static List<string>? GetGenres(JsonElement title)
+    {
+        if (!title.TryGetProperty("concept", out var concept) || concept.ValueKind != JsonValueKind.Object
+            || !concept.TryGetProperty("genres", out var genres) || genres.ValueKind != JsonValueKind.Array)
+            return null;
+
+        var names = genres.EnumerateArray()
+            .Where(genre => genre.ValueKind == JsonValueKind.String)
+            .Select(genre => genre.GetString()!)
+            .Where(genre => genre.Length > 0)
+            .ToList();
+        return names.Count > 0 ? names : null;
     }
 
     private static string? GetConceptUrl(JsonElement title)

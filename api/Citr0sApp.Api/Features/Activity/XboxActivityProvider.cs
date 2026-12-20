@@ -56,20 +56,21 @@ public sealed class XboxActivityProvider : IActivityProvider
             .Select(ToEntry)
             .OfType<ActivityEntry>()
             .ToList();
-        var entries = games
+        var played = games
             .Where(entry => entry.LastPlayed >= since)
             .OrderByDescending(entry => entry.LastPlayed)
-            .Take(MaxTitles)
             .ToList();
 
-        if (entries.Count > 0 && !string.IsNullOrWhiteSpace(xuid))
-            await FillLifetimeMinutes(client, xuid, entries, cancellationToken).ConfigureAwait(false);
+        // One stats request covers every recently played title, so history is not limited to the feed.
+        if (played.Count > 0 && !string.IsNullOrWhiteSpace(xuid))
+            await FillLifetimeMinutes(client, xuid, played, cancellationToken).ConfigureAwait(false);
 
         var account = await GetAccount(client, cancellationToken).ConfigureAwait(false);
 
         return new ActivityPollResult
         {
-            Entries = entries,
+            Entries = played.Take(MaxTitles).ToList(),
+            Played = played,
             Profile = account?.Profile,
             Library = new PlatformLibrary
             {
@@ -91,10 +92,23 @@ public sealed class XboxActivityProvider : IActivityProvider
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
             using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
 
-            if (!TryGetProperty(Unwrap(document.RootElement), "profileUsers", out var users) || users.ValueKind != JsonValueKind.Array || users.GetArrayLength() == 0
+            var content = Unwrap(document.RootElement);
+
+            // Xbox Live throttles per endpoint, and OpenXBL passes its reply through with a 200.
+            if (TryGetProperty(content, "limitType", out _) && TryGetProperty(content, "maxRequests", out var maxRequests))
+            {
+                _logger.LogWarning(
+                    "Xbox Live rate-limited the account lookup ({Current} of {Max} requests per {Period} s); the Xbox profile link and gamerscore keep their last known values.",
+                    GetString(content, "currentRequests"), maxRequests.ToString(), GetString(content, "periodInSeconds"));
+                return null;
+            }
+
+            if (!TryGetProperty(content, "profileUsers", out var users) || users.ValueKind != JsonValueKind.Array || users.GetArrayLength() == 0
                 || !TryGetProperty(users[0], "settings", out var settings) || settings.ValueKind != JsonValueKind.Array)
             {
-                _logger.LogWarning("OpenXBL account response had no profile settings; the Xbox profile link and gamerscore are unavailable.");
+                // Keys only: the settings hold the owner's real name and bio.
+                var keys = content.ValueKind == JsonValueKind.Object ? string.Join(", ", content.EnumerateObject().Select(property => property.Name)) : content.ValueKind.ToString();
+                _logger.LogWarning("OpenXBL account response had no profile settings (got: {Keys}); the Xbox profile link and gamerscore keep their last known values.", keys);
                 return null;
             }
 

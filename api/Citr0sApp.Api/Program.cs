@@ -24,6 +24,7 @@ builder.Services.AddHttpClient(PsnAuthClient.HttpClientName)
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
 builder.Services.AddSingleton<PsnAuthClient>();
 builder.Services.AddSingleton<IActivityProvider, PsnActivityProvider>();
+builder.Services.AddSingleton<GenreLookup>();
 builder.Services.AddHostedService<ActivityPoller>();
 
 var app = builder.Build();

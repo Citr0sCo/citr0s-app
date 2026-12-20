@@ -29,6 +29,20 @@ public sealed class SteamActivityProviderTests
     }
 
     [Test]
+    public async Task ReturnsEveryRecentlyPlayedGameButOnlyTheNewestTenInTheFeed()
+    {
+        var games = string.Join(",", Enumerable.Range(1, 12).Select(id =>
+            "{\"appid\":" + id + ",\"name\":\"Game " + id + "\",\"playtime_2weeks\":10,\"playtime_forever\":100,\"img_icon_url\":\"\",\"rtime_last_played\":" + (1766000000 + id) + "}"));
+        var provider = new SteamActivityProvider(new StubHttpClientFactory(new HttpClient(new StubHandler(HttpStatusCode.OK, "{\"response\":{\"games\":[" + games + "]}}"))));
+
+        var result = await provider.Poll(CancellationToken.None);
+
+        Assert.That(result.Entries, Has.Count.EqualTo(10));
+        Assert.That(result.Entries[0].TitleId, Is.EqualTo("12"));
+        Assert.That(result.Played, Has.Count.EqualTo(12));
+    }
+
+    [Test]
     public async Task ReturnsRecentlyPlayedGamesNewestFirstWithImageFallbacks()
     {
         const string body = """

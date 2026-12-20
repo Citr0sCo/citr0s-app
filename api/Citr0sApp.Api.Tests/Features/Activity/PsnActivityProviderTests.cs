@@ -22,7 +22,7 @@ public sealed class PsnActivityProviderTests
               "category": "ps5_native_game",
               "service": "none(purchased)",
               "playCount": 56,
-              "concept": { "id": 10000730, "titleIds": ["PPSA01547_00"], "name": "Grand Theft Auto VI" },
+              "concept": { "id": 10000730, "titleIds": ["PPSA01547_00"], "name": "Grand Theft Auto VI", "genres": ["ACTION", "ADVENTURE"] },
               "firstPlayedDateTime": "2026-11-19T00:00:10.110000Z",
               "lastPlayedDateTime": "2026-12-18T17:40:45.120000Z",
               "playDuration": "PT142H30M33S"
@@ -93,8 +93,11 @@ public sealed class PsnActivityProviderTests
         Assert.That(gta.StoreUrl, Is.EqualTo("https://store.playstation.com/concept/10000730"));
         Assert.That(gta.ImageUrls, Is.EqualTo(new[] { "https://image.api.playstation.com/vulcan/ap/rnd/202606/1818/gta.png" }));
 
+        Assert.That(gta.Genres, Is.EqualTo(new[] { "ACTION", "ADVENTURE" }));
+
         var arc = entries[1];
         Assert.That(arc.StoreUrl, Is.Null);
+        Assert.That(arc.Genres, Is.Null);
         Assert.That(arc.ImageUrls, Is.EqualTo(new[]
         {
             "https://image.api.playstation.com/vulcan/ap/rnd/arc-gb.png",
