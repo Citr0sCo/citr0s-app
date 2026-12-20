@@ -2,8 +2,8 @@ import {inject, Injectable} from "@angular/core";
 import {HttpClient} from "@angular/common/http";
 import {map, Observable} from "rxjs";
 import {environment} from "../../environments/environment";
-import {ActivityPlatform, IActivityFeed} from "./types/activity-feed.type";
-import {IActivityFeedResponse} from "./types/activity-feed-response.type";
+import {ActivityPlatform, IActivityFeed, IPlatformLibrary} from "./types/activity-feed.type";
+import {IActivityFeedResponse, IPlatformLibraryResponse} from "./types/activity-feed-response.type";
 
 @Injectable()
 export class ActivityService {
@@ -29,10 +29,31 @@ export class ActivityService {
                         platforms: (response.Platforms ?? []).map((platform) => ({
                             platform: platform.Platform as ActivityPlatform,
                             lastUpdatedAt: platform.LastUpdatedAt ? new Date(platform.LastUpdatedAt) : null,
-                            isStale: platform.IsStale
+                            isStale: platform.IsStale,
+                            profile: platform.Profile ? {name: platform.Profile.Name, url: platform.Profile.Url} : null,
+                            library: platform.Library ? this.mapLibrary(platform.Library) : null
                         }))
                     };
                 })
             );
+    }
+
+    private mapLibrary(library: IPlatformLibraryResponse): IPlatformLibrary {
+        return {
+            playedCount: library.PlayedCount,
+            recentlyActiveCount: library.RecentlyActiveCount,
+            totalPlaytimeMinutes: library.TotalPlaytimeMinutes,
+            gamerscore: library.Gamerscore,
+            achievementsUnlocked: library.AchievementsUnlocked,
+            trophyLevel: library.TrophyLevel,
+            trophies: library.Trophies
+                ? {
+                    platinum: library.Trophies.Platinum,
+                    gold: library.Trophies.Gold,
+                    silver: library.Trophies.Silver,
+                    bronze: library.Trophies.Bronze
+                }
+                : null
+        };
     }
 }

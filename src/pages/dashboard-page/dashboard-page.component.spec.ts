@@ -63,7 +63,39 @@ describe('DashboardPageComponent', () => {
 
     const mockActivity: IActivityFeed = {
         entries: [steamEntry, xboxEntry, psnEntry],
-        platforms: [{ platform: 'steam', lastUpdatedAt: new Date(), isStale: false }]
+        platforms: [
+            { platform: 'steam', lastUpdatedAt: new Date(), isStale: false, profile: null, library: null },
+            {
+                platform: 'xbox',
+                lastUpdatedAt: new Date(),
+                isStale: false,
+                profile: { name: 'Citr0s', url: 'https://www.xbox.com/en-US/play/user/Citr0s' },
+                library: {
+                    playedCount: 334,
+                    recentlyActiveCount: 2,
+                    totalPlaytimeMinutes: null,
+                    gamerscore: 33176,
+                    achievementsUnlocked: 2012,
+                    trophyLevel: null,
+                    trophies: null
+                }
+            },
+            {
+                platform: 'psn',
+                lastUpdatedAt: new Date(),
+                isStale: false,
+                profile: { name: 'Citr0s_PS', url: 'https://profile.playstation.com/Citr0s_PS' },
+                library: {
+                    playedCount: 218,
+                    recentlyActiveCount: 3,
+                    totalPlaytimeMinutes: 6000,
+                    gamerscore: null,
+                    achievementsUnlocked: null,
+                    trophyLevel: 294,
+                    trophies: { platinum: 10, gold: 98, silver: 439, bronze: 2157 }
+                }
+            }
+        ]
     };
 
     const mockOwnedGameStats: ISteamOwnedGameStats = {
@@ -250,14 +282,43 @@ describe('DashboardPageComponent', () => {
             return fixture.nativeElement as HTMLElement;
         };
 
-        it('should render every platform in one list with a badge on each cover', () => {
+        it('should render every platform in one list with a brand icon badge on each cover', () => {
             const rows = Array.from(renderDashboard().querySelectorAll('.activity-row'));
 
             expect(rows.length).toBe(3);
-            expect(rows.map(row => row.querySelector('.platform-badge')?.textContent?.trim())).toEqual(['Steam', 'Xbox', 'PS']);
+            const iconClasses = (row: Element) => Array.from(row.querySelector('.platform-badge i')?.classList ?? []).sort().join(' ');
+            expect(rows.map(iconClasses)).toEqual(['fa-steam-symbol fab', 'fa-xbox fab', 'fa-playstation fab']);
+            expect(rows.map(row => row.querySelector('.platform-badge')?.getAttribute('aria-label'))).toEqual(['Steam', 'Xbox', 'PlayStation']);
             expect(rows[0].getAttribute('href')).toBe('https://store.steampowered.com/app/1');
             expect(rows[0].textContent).toContain('1h 0m in the last two weeks');
             expect(rows[0].textContent).toContain('1h 40m');
+        });
+
+        it('should link the Steam, PlayStation and Xbox profiles in the header', () => {
+            const links = Array.from(renderDashboard().querySelectorAll('.profile-links .profile-link'));
+
+            expect(links.map(link => link.textContent?.trim())).toEqual([
+                'View Steam profile ↗',
+                'View PlayStation profile ↗',
+                'View Xbox profile ↗'
+            ]);
+            expect(links[1].getAttribute('href')).toBe('https://profile.playstation.com/Citr0s_PS');
+            expect(links[2].getAttribute('href')).toBe('https://www.xbox.com/en-US/play/user/Citr0s');
+            expect(links[2].querySelector('i')?.classList).toContain('fa-xbox');
+            expect(links[2].querySelector('i')?.classList).toContain('fab');
+        });
+
+        it('should show a collection snapshot for each console library', () => {
+            const cards = Array.from(renderDashboard().querySelectorAll('.library-stats-card')).slice(1);
+            const tiles = (card: Element) => Array.from(card.querySelectorAll('.library-stat'))
+                .map(tile => `${tile.querySelector('strong')?.textContent?.trim()} ${tile.querySelector('small')?.textContent?.trim()}`);
+
+            expect(cards.map(card => card.querySelector('.eyebrow')?.textContent?.trim())).toEqual(['PlayStation library', 'Xbox library']);
+            expect(tiles(cards[0])).toEqual(['218 Played', '3 Active recently', '100h Total playtime', '294 Trophy level']);
+            expect(cards[0].querySelector('.trophy-counts')?.textContent).toContain('2,157 bronze');
+            expect(tiles(cards[1])).toEqual(['334 Played', '2 Active recently', '33,176 Gamerscore', '2,012 Achievements']);
+            expect(cards[1].querySelector('.trophy-counts')).toBeNull();
+            expect(cards[1].querySelector('.card-count')?.textContent?.trim()).toBe('334 played');
         });
 
         it('should show last played instead of playtime when minutes are unknown', () => {
@@ -266,7 +327,8 @@ describe('DashboardPageComponent', () => {
             expect(xboxRow.textContent).toContain('Last played Dec 18, 2026');
             expect(xboxRow.querySelector('.activity-total')).toBeNull();
             expect(xboxRow.hasAttribute('href')).toBe(false);
-            expect(xboxRow.querySelector('img')?.getAttribute('src')).toBe('assets/game-placeholder.svg');
+            expect(xboxRow.querySelector('img')).toBeNull();
+            expect(xboxRow.querySelector('.activity-cover-placeholder .fas.fa-gamepad')).not.toBeNull();
         });
 
         it('should label partial recent playtime as since tracking began', () => {
@@ -290,18 +352,21 @@ describe('DashboardPageComponent', () => {
             expect(element.querySelector('.activity-card .card-empty')?.textContent).toContain('No recent activity is available.');
         });
 
-        it('should fall back through the cover candidates and then to the placeholder', () => {
-            const image = document.createElement('img');
-            const event = { target: image } as unknown as Event;
+        it('should fall back through the cover candidates and then to the gamepad icon', () => {
+            const firstRow = (): Element => (fixture.nativeElement as HTMLElement).querySelectorAll('.activity-row')[0];
+            renderDashboard();
+            const image = firstRow().querySelector('img') as HTMLImageElement;
+            expect(image.getAttribute('src')).toBe('https://example.com/game-1.png');
 
-            component.onCoverError(event, steamEntry);
+            image.dispatchEvent(new Event('error'));
+            fixture.detectChanges();
             expect(image.getAttribute('src')).toBe('https://example.com/game-1-header.jpg');
+            expect(firstRow().querySelector('.activity-cover-placeholder')).toBeNull();
 
-            component.onCoverError(event, steamEntry);
-            expect(image.getAttribute('src')).toBe('assets/game-placeholder.svg');
-
-            component.onCoverError(event, steamEntry);
-            expect(image.getAttribute('src')).toBe('assets/game-placeholder.svg');
+            image.dispatchEvent(new Event('error'));
+            fixture.detectChanges();
+            expect(firstRow().querySelector('img')).toBeNull();
+            expect(firstRow().querySelector('.activity-cover-placeholder .fas.fa-gamepad')).not.toBeNull();
         });
     });
 

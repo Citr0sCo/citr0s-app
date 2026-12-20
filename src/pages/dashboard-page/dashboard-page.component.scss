@@ -157,9 +157,21 @@
     line-height: 1.7;
 }
 
+.profile-links,
+.trophy-counts {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.profile-links {
+    gap: 6px 18px;
+    margin-top: 16px;
+}
+
 .profile-link {
     display: inline-flex;
-    margin-top: 16px;
+    align-items: center;
+    gap: 6px;
     color: #b697ff;
     font-size: 0.75rem;
     font-weight: 600;
@@ -240,6 +252,24 @@
     margin-top: 5px;
     color: rgba(255, 255, 255, 0.45);
     font-size: 0.63rem;
+}
+
+.trophy-counts,
+.library-note {
+    margin: 12px 0 0;
+}
+
+.trophy-counts {
+    gap: 6px 16px;
+    padding: 0;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 0.68rem;
+    list-style: none;
+}
+
+.library-note {
+    color: rgba(255, 255, 255, 0.38);
+    font-size: 0.62rem;
 }
 
 .dashboard-sidebar {
@@ -333,17 +363,30 @@
     object-fit: cover;
 }
 
+.activity-cover-placeholder,
+.platform-badge {
+    display: grid;
+    place-items: center;
+}
+
+.activity-cover-placeholder {
+    width: 38px;
+    height: 38px;
+    color: rgba(182, 151, 255, 0.75);
+    font-size: 1.05rem;
+    border-radius: 8px;
+    background: rgba(137, 87, 229, 0.16);
+}
+
 .platform-badge {
     position: absolute;
     right: -6px;
     bottom: -5px;
-    padding: 1px 4px;
+    width: 16px;
+    height: 16px;
     color: #fff;
-    font-size: 0.5rem;
-    font-weight: 700;
-    line-height: 1.3;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    font-size: 0.55rem;
+    line-height: 1;
     border: 1px solid rgba(0, 0, 0, 0.45);
     border-radius: 4px;
     background: #1b2838;

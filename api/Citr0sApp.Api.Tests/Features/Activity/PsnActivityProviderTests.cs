@@ -48,9 +48,8 @@ public sealed class PsnActivityProviderTests
               "playDuration": "PT63H39M52S"
             }
           ],
-          "nextOffset": 50,
           "previousOffset": 0,
-          "totalItemCount": 218
+          "totalItemCount": 3
         }
         """;
 
@@ -80,7 +79,7 @@ public sealed class PsnActivityProviderTests
     [Test]
     public async Task ReturnsGamesPlayedInTheLastTwoWeeksWithLifetimeMinutes()
     {
-        var entries = await CreateProvider().GetRecentActivity(CancellationToken.None);
+        var entries = (await CreateProvider().Poll(CancellationToken.None)).Entries;
 
         Assert.That(entries.Select(entry => entry.Title), Is.EqualTo(new[] { "Grand Theft Auto VI", "ARC Raiders" }));
 
@@ -115,7 +114,7 @@ public sealed class PsnActivityProviderTests
             ? FakePsn.Json(HttpStatusCode.Unauthorized, "{}")
             : FakePsn.Json(HttpStatusCode.OK, Titles);
 
-        var entries = await CreateProvider().GetRecentActivity(CancellationToken.None);
+        var entries = (await CreateProvider().Poll(CancellationToken.None)).Entries;
 
         Assert.That(entries, Has.Count.EqualTo(2));
         Assert.That(calls, Is.EqualTo(2));
@@ -127,7 +126,7 @@ public sealed class PsnActivityProviderTests
     {
         _psn.Titles = () => FakePsn.Json(HttpStatusCode.Unauthorized, "{}");
 
-        Assert.ThrowsAsync<HttpRequestException>(() => CreateProvider().GetRecentActivity(CancellationToken.None));
+        Assert.ThrowsAsync<HttpRequestException>(() => CreateProvider().Poll(CancellationToken.None));
     }
 
     [Test]
@@ -135,7 +134,74 @@ public sealed class PsnActivityProviderTests
     {
         _psn.Authorize = () => FakePsn.Redirect("com.scee.psxandroid.scecompcall://redirect/?error=login_required");
 
-        Assert.ThrowsAsync<PsnAuthException>(() => CreateProvider().GetRecentActivity(CancellationToken.None));
+        Assert.ThrowsAsync<PsnAuthException>(() => CreateProvider().Poll(CancellationToken.None));
+    }
+
+    [Test]
+    public async Task ReturnsLibraryStatsTrophiesAndTheProfileLink()
+    {
+        var result = await CreateProvider().Poll(CancellationToken.None);
+
+        Assert.That(result.Library!.PlayedCount, Is.EqualTo(3));
+        Assert.That(result.Library.RecentlyActiveCount, Is.EqualTo(2));
+        Assert.That(result.Library.TotalPlaytimeMinutes, Is.EqualTo((142 * 60 + 30) + (16 * 60 + 4) + (63 * 60 + 39)));
+        Assert.That(result.Library.TrophyLevel, Is.EqualTo(294));
+        Assert.That(result.Library.Trophies!.Platinum, Is.EqualTo(10));
+        Assert.That(result.Library.Trophies.Gold, Is.EqualTo(98));
+        Assert.That(result.Library.Trophies.Silver, Is.EqualTo(439));
+        Assert.That(result.Library.Trophies.Bronze, Is.EqualTo(2157));
+        Assert.That(result.Library.Gamerscore, Is.Null);
+
+        Assert.That(result.Profile!.Name, Is.EqualTo("Citr0s_Test"));
+        Assert.That(result.Profile.Url, Is.EqualTo("https://profile.playstation.com/Citr0s_Test"));
+    }
+
+    [Test]
+    public async Task LooksUpTheProfileOnlyOnce()
+    {
+        var provider = CreateProvider();
+
+        await provider.Poll(CancellationToken.None);
+        var second = await provider.Poll(CancellationToken.None);
+
+        Assert.That(second.Profile!.Name, Is.EqualTo("Citr0s_Test"));
+        Assert.That(_psn.Requests.Count(request => request.Url.Contains("/userProfile/")), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task PagesThroughTheWholeGameList()
+    {
+        _psn.Titles = () => _psn.Requests.Last().Url.Contains("offset=0")
+            ? FakePsn.Json(HttpStatusCode.OK, """
+                {"titles":[{"titleId":"A","name":"A","lastPlayedDateTime":"2026-12-19T10:00:00Z","playDuration":"PT2H"}],
+                 "nextOffset":200,"previousOffset":0,"totalItemCount":201}
+                """)
+            : FakePsn.Json(HttpStatusCode.OK, """
+                {"titles":[{"titleId":"B","name":"B","lastPlayedDateTime":"2025-01-01T10:00:00Z","playDuration":"PT1H"}],
+                 "previousOffset":0,"totalItemCount":201}
+                """);
+
+        var result = await CreateProvider().Poll(CancellationToken.None);
+
+        var pages = _psn.Requests.Where(request => request.Url.Contains("/gamelist/")).Select(request => request.Url).ToList();
+        Assert.That(pages, Has.Count.EqualTo(2));
+        Assert.That(pages[0], Does.Contain("limit=200&offset=0"));
+        Assert.That(pages[1], Does.Contain("limit=200&offset=200"));
+        Assert.That(result.Library!.PlayedCount, Is.EqualTo(2));
+        Assert.That(result.Library.TotalPlaytimeMinutes, Is.EqualTo(180));
+        Assert.That(result.Entries.Select(entry => entry.TitleId), Is.EqualTo(new[] { "A" }));
+    }
+
+    [Test]
+    public async Task StillReturnsGamesWhenTrophiesCannotBeRead()
+    {
+        _psn.TrophySummary = () => FakePsn.Json(HttpStatusCode.ServiceUnavailable, "{}");
+
+        var result = await CreateProvider().Poll(CancellationToken.None);
+
+        Assert.That(result.Entries, Has.Count.EqualTo(2));
+        Assert.That(result.Library!.Trophies, Is.Null);
+        Assert.That(result.Profile, Is.Null);
     }
 
     [TestCase("PT142H30M33S", 8550)]
@@ -152,6 +218,6 @@ public sealed class PsnActivityProviderTests
     private PsnActivityProvider CreateProvider()
     {
         var factory = new FakePsnHttpClientFactory(_psn);
-        return new PsnActivityProvider(factory, new PsnAuthClient(factory, NullLogger<PsnAuthClient>.Instance, _clock), _clock);
+        return new PsnActivityProvider(factory, new PsnAuthClient(factory, NullLogger<PsnAuthClient>.Instance, _clock), NullLogger<PsnActivityProvider>.Instance, _clock);
     }
 }

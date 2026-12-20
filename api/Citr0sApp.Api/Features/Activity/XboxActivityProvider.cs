@@ -9,6 +9,7 @@ namespace Citr0sApp.Api.Features.Activity;
 /// come from the "MinutesPlayed" stat, which some titles do not publish: those entries keep
 /// LifetimeMinutes null and the dashboard shows their last-played date instead.
 /// OpenXBL wraps Xbox Live's response as <c>{"content": {...}, "code": 200}</c>.
+/// Each poll makes 3 requests: title history, minutes played and the account (gamertag, gamerscore).
 /// </summary>
 public sealed class XboxActivityProvider : IActivityProvider
 {
@@ -33,7 +34,7 @@ public sealed class XboxActivityProvider : IActivityProvider
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(_apiKey);
 
-    public async Task<List<ActivityEntry>> GetRecentActivity(CancellationToken cancellationToken)
+    public async Task<ActivityPollResult> Poll(CancellationToken cancellationToken)
     {
         using var client = _httpClientFactory.CreateClient();
         client.Timeout = TimeSpan.FromSeconds(20);
@@ -51,9 +52,11 @@ public sealed class XboxActivityProvider : IActivityProvider
             throw new InvalidOperationException("OpenXBL did not return a titles list.");
 
         var since = _timeProvider.GetUtcNow().UtcDateTime - RecentPlaytimeCalculator.Window;
-        var entries = titles.EnumerateArray()
+        var games = titles.EnumerateArray()
             .Select(ToEntry)
             .OfType<ActivityEntry>()
+            .ToList();
+        var entries = games
             .Where(entry => entry.LastPlayed >= since)
             .OrderByDescending(entry => entry.LastPlayed)
             .Take(MaxTitles)
@@ -62,7 +65,57 @@ public sealed class XboxActivityProvider : IActivityProvider
         if (entries.Count > 0 && !string.IsNullOrWhiteSpace(xuid))
             await FillLifetimeMinutes(client, xuid, entries, cancellationToken).ConfigureAwait(false);
 
-        return entries;
+        var account = await GetAccount(client, cancellationToken).ConfigureAwait(false);
+
+        return new ActivityPollResult
+        {
+            Entries = entries,
+            Profile = account?.Profile,
+            Library = new PlatformLibrary
+            {
+                PlayedCount = games.Count,
+                RecentlyActiveCount = games.Count(game => game.LastPlayed >= since),
+                AchievementsUnlocked = TryGetProperty(historyContent, "achievementSummary", out var summary) ? GetInt(summary, "totalAchievementsUnlocked") : null,
+                Gamerscore = account?.Gamerscore
+            }
+        };
+    }
+
+    /// <summary>Reads the gamertag and gamerscore. A failure is logged and leaves both unknown for this poll.</summary>
+    private async Task<(PlatformProfile? Profile, int? Gamerscore)?> GetAccount(HttpClient client, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var response = await client.GetAsync($"{BaseUrl}/account", cancellationToken).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
+
+            if (!TryGetProperty(Unwrap(document.RootElement), "profileUsers", out var users) || users.ValueKind != JsonValueKind.Array || users.GetArrayLength() == 0
+                || !TryGetProperty(users[0], "settings", out var settings) || settings.ValueKind != JsonValueKind.Array)
+            {
+                _logger.LogWarning("OpenXBL account response had no profile settings; the Xbox profile link and gamerscore are unavailable.");
+                return null;
+            }
+
+            string? Setting(string id) => settings.EnumerateArray()
+                .Where(setting => id.Equals(GetString(setting, "id"), StringComparison.OrdinalIgnoreCase))
+                .Select(setting => GetString(setting, "value"))
+                .FirstOrDefault();
+
+            var gamertag = Setting("Gamertag");
+            var profile = string.IsNullOrWhiteSpace(gamertag)
+                ? null
+                : new PlatformProfile { Name = gamertag, Url = $"https://www.xbox.com/en-US/play/user/{Uri.EscapeDataString(gamertag)}" };
+            int? gamerscore = int.TryParse(Setting("Gamerscore"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var score) ? score : null;
+
+            return (profile, gamerscore);
+        }
+        catch (Exception exception) when ((exception is HttpRequestException or JsonException or TaskCanceledException) && !cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(exception, "Reading the Xbox account failed; the profile link and gamerscore keep their last known values.");
+            return null;
+        }
     }
 
     private static ActivityEntry? ToEntry(JsonElement title)
@@ -233,6 +286,11 @@ public sealed class XboxActivityProvider : IActivityProvider
 
         value = default;
         return false;
+    }
+
+    private static int? GetInt(JsonElement element, string name)
+    {
+        return int.TryParse(GetString(element, name), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : null;
     }
 
     private static string? GetString(JsonElement element, string name)

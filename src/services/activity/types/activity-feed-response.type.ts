@@ -11,10 +11,27 @@ export interface IActivityEntryResponse {
     RecentIsPartial: boolean;
 }
 
+export interface IPlatformProfileResponse {
+    Name: string;
+    Url: string;
+}
+
+export interface IPlatformLibraryResponse {
+    PlayedCount: number;
+    RecentlyActiveCount: number;
+    TotalPlaytimeMinutes: number | null;
+    Gamerscore: number | null;
+    AchievementsUnlocked: number | null;
+    TrophyLevel: number | null;
+    Trophies: { Platinum: number; Gold: number; Silver: number; Bronze: number } | null;
+}
+
 export interface IActivityPlatformStatusResponse {
     Platform: string;
     LastUpdatedAt: string | null;
     IsStale: boolean;
+    Profile?: IPlatformProfileResponse | null;
+    Library?: IPlatformLibraryResponse | null;
 }
 
 export interface IActivityFeedResponse {

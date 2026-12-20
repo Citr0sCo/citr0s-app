@@ -19,4 +19,8 @@ public class ActivityPlatformStatus
 
     /// <summary>True when the latest poll failed and the entries are from an earlier poll.</summary>
     public bool IsStale { get; set; }
+
+    public PlatformProfile? Profile { get; set; }
+
+    public PlatformLibrary? Library { get; set; }
 }

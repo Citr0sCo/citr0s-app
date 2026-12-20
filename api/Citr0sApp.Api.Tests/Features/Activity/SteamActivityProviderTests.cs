@@ -41,7 +41,7 @@ public sealed class SteamActivityProviderTests
         var handler = new StubHandler(HttpStatusCode.OK, body);
         var provider = new SteamActivityProvider(new StubHttpClientFactory(new HttpClient(handler)));
 
-        var entries = await provider.GetRecentActivity(CancellationToken.None);
+        var entries = (await provider.Poll(CancellationToken.None)).Entries;
 
         Assert.That(provider.IsConfigured, Is.True);
         Assert.That(handler.RequestedUrl, Does.Contain($"steamid={SteamActivityProvider.DefaultSteamId}"));
@@ -70,7 +70,7 @@ public sealed class SteamActivityProviderTests
     {
         var provider = new SteamActivityProvider(new StubHttpClientFactory(new HttpClient(new StubHandler(HttpStatusCode.InternalServerError, "oops"))));
 
-        Assert.ThrowsAsync<HttpRequestException>(() => provider.GetRecentActivity(CancellationToken.None));
+        Assert.ThrowsAsync<HttpRequestException>(() => provider.Poll(CancellationToken.None));
     }
 
     [Test]
@@ -78,7 +78,7 @@ public sealed class SteamActivityProviderTests
     {
         var provider = new SteamActivityProvider(new StubHttpClientFactory(new HttpClient(new StubHandler(HttpStatusCode.OK, """{"response":{}}"""))));
 
-        Assert.ThrowsAsync<InvalidOperationException>(() => provider.GetRecentActivity(CancellationToken.None));
+        Assert.ThrowsAsync<InvalidOperationException>(() => provider.Poll(CancellationToken.None));
     }
 
     [Test]

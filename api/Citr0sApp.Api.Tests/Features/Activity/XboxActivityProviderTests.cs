@@ -108,6 +108,28 @@ public sealed class XboxActivityProviderTests
         }
         """;
 
+    // Trimmed from a real OpenXBL /account response; the gamertag and xuid are fake.
+    private const string Account = """
+        {
+          "content": {
+            "profileUsers": [
+              {
+                "id": "2535400000000001",
+                "hostId": "2535400000000001",
+                "settings": [
+                  { "id": "Gamertag", "value": "Citr0s Test" },
+                  { "id": "GameDisplayPicRaw", "value": "https://images-eds-ssl.xboxlive.com/image?url=pic" },
+                  { "id": "Gamerscore", "value": "33176" },
+                  { "id": "AccountTier", "value": "Gold" }
+                ],
+                "isSponsoredUser": false
+              }
+            ]
+          },
+          "code": 200
+        }
+        """;
+
     private string? _originalApiKey;
 
     [SetUp]
@@ -128,7 +150,7 @@ public sealed class XboxActivityProviderTests
     {
         var handler = new StubHandler(TitleHistory, HttpStatusCode.OK, Stats, HttpStatusCode.OK);
 
-        var entries = await CreateProvider(handler).GetRecentActivity(CancellationToken.None);
+        var entries = (await CreateProvider(handler).Poll(CancellationToken.None)).Entries;
 
         // ARC Raiders (Win32-only PC game), Netflix (app), Gears (older than two weeks) and the title without history are dropped.
         Assert.That(entries.Select(entry => entry.Title), Is.EqualTo(new[] { "Diablo® II: Resurrected™", "Call of Duty®", "Minecraft for iOS" }));
@@ -162,6 +184,38 @@ public sealed class XboxActivityProviderTests
         Assert.That(handler.Requests[1].Body, Does.Contain("\"xuids\":[\"2535400000000001\"]"));
         Assert.That(handler.Requests[1].Body, Does.Contain("{\"name\":\"MinutesPlayed\",\"titleId\":\"2001700854\"}"));
         Assert.That(handler.Requests[1].Body, Does.Not.Contain("1768546828"));
+        Assert.That(handler.Requests[2].Url, Is.EqualTo("https://xbl.io/api/v2/account"));
+    }
+
+    [Test]
+    public async Task ReturnsTheProfileLinkAndLibraryStats()
+    {
+        var result = await CreateProvider(new StubHandler(TitleHistory, HttpStatusCode.OK, Stats, HttpStatusCode.OK)).Poll(CancellationToken.None);
+
+        Assert.That(result.Profile!.Name, Is.EqualTo("Citr0s Test"));
+        Assert.That(result.Profile.Url, Is.EqualTo("https://www.xbox.com/en-US/play/user/Citr0s%20Test"));
+
+        // Played: Diablo II, Call of Duty, Minecraft and Gears (older than two weeks). Not counted: ARC Raiders
+        // (Win32-only), Netflix (app) and the title without a last-played time.
+        Assert.That(result.Library!.PlayedCount, Is.EqualTo(4));
+        Assert.That(result.Library.RecentlyActiveCount, Is.EqualTo(3));
+        Assert.That(result.Library.AchievementsUnlocked, Is.EqualTo(2012));
+        Assert.That(result.Library.Gamerscore, Is.EqualTo(33176));
+        Assert.That(result.Library.TotalPlaytimeMinutes, Is.Null);
+        Assert.That(result.Library.Trophies, Is.Null);
+    }
+
+    [Test]
+    public async Task StillReturnsGamesWhenTheAccountCannotBeRead()
+    {
+        var handler = new StubHandler(TitleHistory, HttpStatusCode.OK, Stats, HttpStatusCode.OK) { AccountStatus = HttpStatusCode.ServiceUnavailable };
+
+        var result = await CreateProvider(handler).Poll(CancellationToken.None);
+
+        Assert.That(result.Entries, Has.Count.EqualTo(3));
+        Assert.That(result.Profile, Is.Null);
+        Assert.That(result.Library!.Gamerscore, Is.Null);
+        Assert.That(result.Library.PlayedCount, Is.EqualTo(4));
     }
 
     [Test]
@@ -170,7 +224,7 @@ public sealed class XboxActivityProviderTests
         const string history = """{"xuid":"1","titles":[{"titleId":"5","name":"Halo","type":"Game","devices":["XboxSeries"],"titleHistory":{"lastTimePlayed":"2026-12-19T10:00:00Z"}}]}""";
         const string stats = """{"statlistscollection":[{"stats":[{"titleid":"5","name":"MinutesPlayed","value":"42"}]}]}""";
 
-        var entries = await CreateProvider(new StubHandler(history, HttpStatusCode.OK, stats, HttpStatusCode.OK)).GetRecentActivity(CancellationToken.None);
+        var entries = (await CreateProvider(new StubHandler(history, HttpStatusCode.OK, stats, HttpStatusCode.OK)).Poll(CancellationToken.None)).Entries;
 
         Assert.That(entries.Single().LifetimeMinutes, Is.EqualTo(42));
     }
@@ -188,7 +242,7 @@ public sealed class XboxActivityProviderTests
     {
         var handler = new StubHandler(TitleHistory, HttpStatusCode.OK, "rate limited", HttpStatusCode.TooManyRequests);
 
-        var entries = await CreateProvider(handler).GetRecentActivity(CancellationToken.None);
+        var entries = (await CreateProvider(handler).Poll(CancellationToken.None)).Entries;
 
         Assert.That(entries, Has.Count.EqualTo(3));
         Assert.That(entries.All(entry => entry.LifetimeMinutes == null), Is.True);
@@ -199,7 +253,7 @@ public sealed class XboxActivityProviderTests
     {
         var handler = new StubHandler("""{"code":"ERROR","message":"API key required."}""", HttpStatusCode.Unauthorized, Stats, HttpStatusCode.OK);
 
-        Assert.ThrowsAsync<HttpRequestException>(() => CreateProvider(handler).GetRecentActivity(CancellationToken.None));
+        Assert.ThrowsAsync<HttpRequestException>(() => CreateProvider(handler).Poll(CancellationToken.None));
     }
 
     [Test]
@@ -207,7 +261,7 @@ public sealed class XboxActivityProviderTests
     {
         var handler = new StubHandler("""{"content":{"xuid":"1"},"code":200}""", HttpStatusCode.OK, Stats, HttpStatusCode.OK);
 
-        Assert.ThrowsAsync<InvalidOperationException>(() => CreateProvider(handler).GetRecentActivity(CancellationToken.None));
+        Assert.ThrowsAsync<InvalidOperationException>(() => CreateProvider(handler).Poll(CancellationToken.None));
     }
 
     [Test]
@@ -215,10 +269,10 @@ public sealed class XboxActivityProviderTests
     {
         var handler = new StubHandler("""{"xuid":"1","titles":[]}""", HttpStatusCode.OK, Stats, HttpStatusCode.OK);
 
-        var entries = await CreateProvider(handler).GetRecentActivity(CancellationToken.None);
+        var entries = (await CreateProvider(handler).Poll(CancellationToken.None)).Entries;
 
         Assert.That(entries, Is.Empty);
-        Assert.That(handler.Requests, Has.Count.EqualTo(1));
+        Assert.That(handler.Requests.Select(request => request.Url), Does.Not.Contain("https://xbl.io/api/v2/player/stats"));
     }
 
     [Test]
@@ -248,12 +302,17 @@ public sealed class XboxActivityProviderTests
     {
         public List<(string Url, string? ApiKey, string? Body)> Requests { get; } = new();
 
+        public HttpStatusCode AccountStatus { get; init; } = HttpStatusCode.OK;
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var url = request.RequestUri!.ToString();
             var apiKey = request.Headers.TryGetValues("X-Authorization", out var values) ? values.Single() : null;
             var body = request.Content == null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
             Requests.Add((url, apiKey, body));
+
+            if (url.EndsWith("/account", StringComparison.Ordinal))
+                return new HttpResponseMessage(AccountStatus) { Content = new StringContent(Account, Encoding.UTF8, "application/json") };
 
             var isStats = url.EndsWith("/player/stats", StringComparison.Ordinal);
             return new HttpResponseMessage(isStats ? statsStatus : historyStatus)
