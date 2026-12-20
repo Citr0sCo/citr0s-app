@@ -84,6 +84,33 @@ public sealed class SteamActivityProviderTests
     }
 
     [Test]
+    public async Task ListsEveryGamePlayedSinceLastYearWithStoreHeaderArt()
+    {
+        // 1 Jan 2025 00:00 UTC is 1735689600: the history for a poll in December 2026 starts there.
+        const string body = """
+            {"response":{"games":[
+              {"appid":20,"name":"Dirt Town","playtime_forever":120,"img_icon_url":"","rtime_last_played":1766100000},
+              {"appid":30,"name":"Last year","playtime_forever":50,"img_icon_url":"","rtime_last_played":1735689600},
+              {"appid":40,"name":"Before that","playtime_forever":50,"img_icon_url":"","rtime_last_played":1735689599},
+              {"appid":50,"name":"Never Played","playtime_forever":0,"img_icon_url":"","rtime_last_played":0}
+            ]}}
+            """;
+        var provider = new SteamActivityProvider(new StubHttpClientFactory(new HttpClient(new StubHandler(HttpStatusCode.OK, body))),
+            new FixedTimeProvider(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero)));
+
+        var titles = (await provider.Poll(CancellationToken.None)).Titles;
+
+        Assert.That(titles.Select(title => title.TitleId), Is.EquivalentTo(new[] { "20", "30" }));
+        Assert.That(titles.Single(title => title.TitleId == "20").ArtUrl,
+            Is.EqualTo("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/20/header.jpg"));
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    [Test]
     public async Task ReturnsEveryRecentlyPlayedGameButOnlyTheNewestTenInTheFeed()
     {
         var games = string.Join(",", Enumerable.Range(1, 12).Select(id =>

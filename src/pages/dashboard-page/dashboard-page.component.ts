@@ -1,4 +1,5 @@
-import {ChangeDetectionStrategy, Component, inject, OnDestroy, OnInit} from '@angular/core';
+import {ChangeDetectionStrategy, Component, inject, LOCALE_ID, OnDestroy, OnInit} from '@angular/core';
+import {formatDate} from '@angular/common';
 import {Subject, takeUntil} from 'rxjs';
 import {SteamApiService} from "../../services/steam-api/steam-api.service";
 import {ISteamUserProfile} from "../../services/steam-api/types/steam-user-profile.type";
@@ -72,6 +73,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     private readonly _steamApiService: SteamApiService = inject(SteamApiService);
     private readonly _uptimeKumaService: UptimeKumaService = inject(UptimeKumaService);
     private readonly _activityService: ActivityService = inject(ActivityService);
+    private readonly _locale: string = inject(LOCALE_ID);
 
     public ngOnInit(): void {
         this.currentYear = new Date().getFullYear();
@@ -153,9 +155,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     }
 
     public getRecentPlaytimeCaption(): string {
-        return this.activityFeed?.entries.some((entry) => entry.recentIsPartial)
-            ? 'across tracked games, partly since tracking began'
-            : 'across tracked games';
+        return 'across tracked games';
     }
 
     public getPlatformName(platform: ActivityPlatform): string {
@@ -170,6 +170,21 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
         return this.getConsoleStatuses()
             .filter((status) => status.profile !== null)
             .map((status) => ({platform: status.platform, profile: status.profile as IPlatformProfile}));
+    }
+
+    /** "Online", "Away", or when it was last online; "Status unknown" when the platform says neither. */
+    public getConsoleStatusLabel(profile: IPlatformProfile): string {
+        const lastOnline = profile.lastOnline ? formatDate(profile.lastOnline, 'MMM d, HH:mm', this._locale) : null;
+        switch (profile.status) {
+            case 'online':
+                return 'Online';
+            case 'away':
+                return 'Away';
+            case 'offline':
+                return lastOnline ? `Offline · last online ${lastOnline}` : 'Offline';
+            default:
+                return lastOnline ? `Last online ${lastOnline}` : 'Status unknown';
+        }
     }
 
     public getConsoleLibraries(): IConsoleLibrary[] {
@@ -205,8 +220,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
         if (entry.recentMinutes === null)
             return null;
 
-        const period = entry.recentIsPartial ? 'since tracking began' : 'in the last two weeks';
-        return `${this.displayTimeFrom(entry.recentMinutes)} ${period}`;
+        return `${this.displayTimeFrom(entry.recentMinutes)} in the last two weeks`;
     }
 
     private getConsoleStatuses(): IActivityPlatformStatus[] {

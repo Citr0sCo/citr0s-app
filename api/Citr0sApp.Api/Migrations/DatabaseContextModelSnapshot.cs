@@ -15,7 +15,7 @@ partial class DatabaseContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220112742_AddYearReviews";
+    public override string LastMigrationId => "20261220120733_AddTitleArtAndPlayYears";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -108,6 +108,9 @@ partial class DatabaseContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("TitleId")
                     .HasMaxLength(64)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ArtUrl")
                     .HasColumnType("TEXT");
 
                 b.Property<DateTime>("FirstSeenAt")
@@ -203,6 +206,29 @@ partial class DatabaseContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Platform", "TitleId", "CapturedAt");
 
                 b.ToTable("playtime_snapshots");
+            });
+
+        modelBuilder.Entity("Citr0sApp.Api.Data.Records.TitlePlayYearRecord", b =>
+            {
+                b.Property<string>("Platform")
+                    .HasMaxLength(16)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("TitleId")
+                    .HasMaxLength(64)
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Year")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime>("LastPlayedAt")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Platform", "TitleId", "Year");
+
+                b.HasIndex("Year");
+
+                b.ToTable("title_play_years");
             });
 
         modelBuilder.Entity("Citr0sApp.Api.Data.Records.YearReviewRecord", b =>

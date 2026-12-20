@@ -64,7 +64,13 @@ describe('ActivityService', () => {
                 Platform: 'psn',
                 LastUpdatedAt: '2026-12-20T10:00:00Z',
                 IsStale: false,
-                Profile: {Name: 'Citr0s', Url: 'https://profile.playstation.com/Citr0s'},
+                Profile: {
+                    Name: 'Citr0s',
+                    Url: 'https://profile.playstation.com/Citr0s',
+                    AvatarUrl: 'https://psn-rsc.prod.dl.playstation.net/avatar.png',
+                    Status: 'offline',
+                    LastOnline: '2026-12-19T22:10:00Z'
+                },
                 Library: {
                     PlayedCount: 218,
                     RecentlyActiveCount: 3,
@@ -77,7 +83,13 @@ describe('ActivityService', () => {
             }]
         });
 
-        expect(feed?.platforms[0].profile).toEqual({name: 'Citr0s', url: 'https://profile.playstation.com/Citr0s'});
+        expect(feed?.platforms[0].profile).toEqual({
+            name: 'Citr0s',
+            url: 'https://profile.playstation.com/Citr0s',
+            avatarUrl: 'https://psn-rsc.prod.dl.playstation.net/avatar.png',
+            status: 'offline',
+            lastOnline: new Date('2026-12-19T22:10:00Z')
+        });
         expect(feed?.platforms[0].library).toEqual({
             playedCount: 218,
             recentlyActiveCount: 3,
@@ -87,5 +99,18 @@ describe('ActivityService', () => {
             trophyLevel: 294,
             trophies: {platinum: 10, gold: 98, silver: 439, bronze: 2157}
         });
+    });
+
+    it('should leave unknown presence empty', () => {
+        let feed: IActivityFeed | undefined;
+        service.getActivity().subscribe((result) => feed = result);
+
+        httpTesting.expectOne(`${environment.apiBaseUrl}/api/activity`).flush({
+            HasError: false,
+            Entries: [],
+            Platforms: [{Platform: 'xbox', LastUpdatedAt: null, IsStale: false, Profile: {Name: 'Citr0s', Url: 'https://x', Status: 'busy'}}]
+        });
+
+        expect(feed?.platforms[0].profile).toEqual({name: 'Citr0s', url: 'https://x', avatarUrl: null, status: null, lastOnline: null});
     });
 });

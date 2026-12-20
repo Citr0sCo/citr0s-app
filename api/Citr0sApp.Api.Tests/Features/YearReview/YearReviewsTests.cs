@@ -80,6 +80,20 @@ public sealed class YearReviewsTests
     }
 
     [Test]
+    public async Task ServesAYearKnownOnlyFromReportedPlays()
+    {
+        _context.GameTitles.Add(new GameTitleRecord { Platform = ActivityPlatform.Steam, TitleId = "20", Title = "Dirt Town", FirstSeenAt = Now, LastSeenAt = Now });
+        _context.TitlePlayYears.Add(new TitlePlayYearRecord { Platform = ActivityPlatform.Steam, TitleId = "20", Year = 2024, LastPlayedAt = new DateTime(2024, 8, 1, 20, 0, 0, DateTimeKind.Utc) });
+        await _context.SaveChangesAsync();
+
+        Assert.That(await _reviews.GetYears(CancellationToken.None), Is.EqualTo(new[] { 2026, 2025, 2024 }));
+        var review = (await _reviews.Get(2024, Now, CancellationToken.None))!;
+        Assert.That(review.Playtime, Is.Null);
+        Assert.That(review.Achievements, Is.Null);
+        Assert.That(review.Games!.Games.Single().Title, Is.EqualTo("Dirt Town"));
+    }
+
+    [Test]
     public async Task SavesNothingWhileNoRowsAreDueForCleanup()
     {
         Assert.That(await _reviews.SaveYearsBeforePruning(Now - ActivityRetention.HourRetention, AchievementSync.HistoryStart(Now), Now, CancellationToken.None), Is.Empty);

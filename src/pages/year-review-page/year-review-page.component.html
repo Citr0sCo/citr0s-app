@@ -1,6 +1,13 @@
 <main class="year-review">
-    <header class="year-review__hero">
-        <div>
+    <header class="year-review__hero" [style.--hero-accent]="getAccent(0)">
+        @if (getHeroArt().length > 0) {
+            <div class="year-review__hero-art" aria-hidden="true">
+                @for (artUrl of getHeroArt(); track artUrl) {
+                    <img class="year-review__hero-art-image" [src]="artUrl" alt="" (error)="$any($event.target).hidden = true">
+                }
+            </div>
+        }
+        <div class="year-review__hero-copy">
             <a class="year-review__back-link" routerLink="/welcome"><i class="fas fa-arrow-left" aria-hidden="true"></i> Dashboard</a>
             <span class="year-review__eyebrow">Year in review</span>
             <h1 class="year-review__title">{{ selectedYear ?? 'Your year' }} in games</h1>
@@ -12,12 +19,6 @@
                         A saved summary of the whole year.
                     } @else {
                         The whole year across Steam, PlayStation and Xbox.
-                    }
-                    @if (isTrackedFromLate()) {
-                        Playtime is tracked from {{ toDate(review.playtime!.trackedFrom) | date : 'd MMMM y' }}.
-                    }
-                    @if (!review.playtime) {
-                        Playtime wasn't tracked yet this year, so this year is told through achievements and trophies.
                     }
                 </p>
             }
@@ -38,6 +39,11 @@
                     <strong class="hero-figure__value">{{ formatMinutes(playtime.totalMinutes) }}</strong>
                     <span class="hero-figure__caption">played across {{ playtime.gamesPlayed }} {{ playtime.gamesPlayed === 1 ? 'game' : 'games' }}</span>
                 </div>
+            } @else if (review?.games; as games) {
+                <div class="hero-figure">
+                    <strong class="hero-figure__value">{{ formatNumber(games.gamesPlayed) }}</strong>
+                    <span class="hero-figure__caption">{{ games.gamesPlayed === 1 ? 'game' : 'games' }} played</span>
+                </div>
             } @else if (review?.achievements; as achievements) {
                 <div class="hero-figure">
                     <strong class="hero-figure__value">{{ formatNumber(achievements.total) }}</strong>
@@ -54,6 +60,37 @@
     } @else if (!review) {
         <p class="year-review__message">There's no gaming data yet. It fills in as games are played.</p>
     } @else {
+        @if (review.games; as games) {
+            <section class="review-card" aria-labelledby="games-heading">
+                <h2 class="review-card__title" id="games-heading">Games of the year</h2>
+                <p class="review-card__lead">{{ formatNumber(games.gamesPlayed) }} {{ games.gamesPlayed === 1 ? 'game' : 'games' }} played: {{ getPlatformGameCounts() }}</p>
+                <ol class="game-wall">
+                    @for (game of getShowcaseGames(); track game.platform + game.titleId; let index = $index) {
+                        <li class="game-wall__tile" [class.game-wall__tile--featured]="index === 0" [style.--game-accent]="getAccent(index)">
+                            @if (game.artUrl ?? game.imageUrl; as artUrl) {
+                                <img class="game-wall__art" [src]="artUrl" alt="" loading="lazy" (error)="onArtError($event, game)">
+                            }
+                            <span class="game-wall__rank">{{ index + 1 }}</span>
+                            <span class="game-wall__text">
+                                <strong class="game-wall__title">{{ game.title }}</strong>
+                                <small class="game-wall__detail"><i class="game-wall__icon" [class]="getPlatformIcon(game.platform)" aria-hidden="true"></i>{{ getPlayedGameDetail(game) }}</small>
+                                @if (index === 0 && game.genres.length > 0) {
+                                    <small class="game-wall__genres">{{ game.genres.join(' · ') }}</small>
+                                }
+                            </span>
+                        </li>
+                    }
+                </ol>
+            </section>
+
+            @if (games.genres.length > 0) {
+                <section class="review-card" aria-labelledby="game-genres-heading">
+                    <h2 class="review-card__title" id="game-genres-heading">Genres by game</h2>
+                    <bar-list [data]="getGameGenres()" label="Games played by genre"></bar-list>
+                </section>
+            }
+        }
+
         @if (review.playtime; as playtime) {
             <section class="stat-grid" aria-label="Playtime highlights">
                 <div class="stat-tile">
@@ -148,13 +185,12 @@
                 <section class="review-card" aria-labelledby="times-heading">
                     <h2 class="review-card__title" id="times-heading">Time of day</h2>
                     <bar-list [data]="getTimeOfDayPlaytime()" label="Playtime by time of day"></bar-list>
-                    <p class="review-card__note">Platforms report some sessions only when they end, so hours can lean late.</p>
                 </section>
             </div>
 
             @if (playtime.genres.length > 0) {
                 <section class="review-card" aria-labelledby="genres-heading">
-                    <h2 class="review-card__title" id="genres-heading">Genres</h2>
+                    <h2 class="review-card__title" id="genres-heading">Genres by playtime</h2>
                     <bar-list [data]="getGenres()" label="Share of playtime by genre"></bar-list>
                 </section>
             }

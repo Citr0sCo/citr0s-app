@@ -73,10 +73,52 @@ $cover-size: 38px;
         align-items: flex-end;
         justify-content: space-between;
         gap: 24px;
+        --hero-accent: #{$accent};
+
+        position: relative;
+        overflow: hidden;
         padding: clamp(24px, 5vw, 46px);
         background:
-            radial-gradient(circle at 85% 20%, rgba(137, 87, 229, 0.28), transparent 34%),
+            radial-gradient(circle at 85% 20%, color-mix(in srgb, var(--hero-accent) 30%, transparent), transparent 40%),
             linear-gradient(135deg, rgba(33, 28, 47, 0.98), rgba(16, 15, 24, 0.98));
+        border-color: color-mix(in srgb, var(--hero-accent) 35%, transparent);
+    }
+
+    // The top games' art across the right of the hero, fading into it from the left.
+    &__hero-art {
+        position: absolute;
+        inset: 0 0 0 35%;
+        display: flex;
+        gap: 2px;
+        opacity: 0.5;
+        mask-image: linear-gradient(90deg, transparent, #000 45%);
+        pointer-events: none;
+
+        // Darkens the right edge, where the year picker and the big number sit.
+        &::after {
+            position: absolute;
+            inset: 0;
+            content: "";
+            background: linear-gradient(90deg, transparent 35%, rgba(16, 15, 24, 0.85));
+        }
+
+        @media (max-width: $mobile-width) {
+            inset: 0;
+            opacity: 0.25;
+        }
+    }
+
+    &__hero-art-image {
+        flex: 1 1 0;
+        min-width: 0;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    // Copy and the year picker sit above the art.
+    &__hero-copy,
+    &__hero-side {
+        position: relative;
     }
 
     &__back-link {
@@ -164,6 +206,7 @@ $cover-size: 38px;
         font-size: 3.2rem;
         line-height: 1;
         letter-spacing: -0.04em;
+        text-shadow: 0 2px 16px rgba(0, 0, 0, 0.6);
     }
 
     &__caption {
@@ -224,11 +267,10 @@ $cover-size: 38px;
         font-size: 0.85rem;
     }
 
-    &__note {
-        margin: 12px 0 0;
-        color: rgba(255, 255, 255, 0.6);
-        font-size: 0.66rem;
-        line-height: 1.5;
+    &__lead {
+        margin: -8px 0 16px;
+        color: $text-muted;
+        font-size: 0.75rem;
     }
 }
 
@@ -237,6 +279,112 @@ $cover-size: 38px;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
     gap: 20px;
+}
+
+// ---------------------------------------------------------------------------
+// Games of the year: art tiles, the top game twice the size, each edged in its art's colour
+// ---------------------------------------------------------------------------
+
+.game-wall {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    @media (max-width: $mobile-width) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    &__tile {
+        --game-accent: #{$accent};
+
+        position: relative;
+        display: flex;
+        align-items: flex-end;
+        min-width: 0;
+        aspect-ratio: 16 / 9;
+        overflow: hidden;
+        background: linear-gradient(135deg, color-mix(in srgb, var(--game-accent) 35%, #17151f), #17151f);
+        border-bottom: 3px solid var(--game-accent);
+        border-radius: 12px;
+
+        // Darkens the bottom of the art so the title stays readable.
+        &::after {
+            position: absolute;
+            inset: 0;
+            content: "";
+            background: linear-gradient(180deg, transparent 30%, rgba(10, 9, 14, 0.88));
+        }
+
+        &--featured {
+            grid-row: span 2;
+            grid-column: span 2;
+
+            @media (max-width: $mobile-width) {
+                grid-row: auto;
+            }
+        }
+    }
+
+    &__art {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 500ms ease;
+    }
+
+    &__tile:hover &__art {
+        transform: scale(1.05);
+    }
+
+    &__rank {
+        position: absolute;
+        top: 8px;
+        left: 8px;
+        z-index: 1;
+        min-width: 22px;
+        padding: 2px 6px;
+        color: #17151f;
+        font-size: 0.68rem;
+        font-weight: 800;
+        text-align: center;
+        background: var(--game-accent);
+        border-radius: 6px;
+    }
+
+    &__text {
+        position: relative;
+        z-index: 1;
+        min-width: 0;
+        padding: 10px 12px;
+    }
+
+    &__title {
+        @include single-line;
+        color: $text-strong;
+        font-size: 0.8rem;
+    }
+
+    &__tile--featured &__title {
+        font-size: 1.3rem;
+        letter-spacing: -0.02em;
+    }
+
+    &__detail,
+    &__genres {
+        @include single-line;
+        margin-top: 2px;
+        color: $text-label;
+        font-size: 0.66rem;
+    }
+
+    &__icon {
+        margin-right: 5px;
+    }
 }
 
 // ---------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 namespace Citr0sApp.Api.Data.Records;
 
-/// <summary>Name, cover and genres of a title that has been played since tracking began.</summary>
+/// <summary>Name, cover, artwork and genres of a title played recently enough for the year in review.</summary>
 public class GameTitleRecord
 {
     public string Platform { get; set; } = string.Empty;
@@ -8,10 +8,13 @@ public class GameTitleRecord
     public string Title { get; set; } = string.Empty;
     public string? ImageUrl { get; set; }
 
+    /// <summary>Wide artwork for backgrounds: from the platform's list (Steam, PSN) or the store lookup (Xbox).</summary>
+    public string? ArtUrl { get; set; }
+
     /// <summary>Genres as the platform or its store names them, separated by '|'. Null until looked up.</summary>
     public string? Genres { get; set; }
 
-    /// <summary>When a genre lookup last ran, successful or not; lookups that found nothing are retried weekly.</summary>
+    /// <summary>When a store lookup (genres, and Xbox artwork) last ran, successful or not; lookups that found nothing are retried weekly.</summary>
     public DateTime? GenresCheckedAt { get; set; }
 
     public DateTime FirstSeenAt { get; set; }

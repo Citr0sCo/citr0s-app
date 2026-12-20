@@ -7,13 +7,15 @@ import {YearReviewService} from '../../services/year-review/year-review.service'
 import {IYearReview} from '../../services/year-review/types/year-review.type';
 import {ColumnChartComponent} from '../../core/charts/column-chart.component';
 import {BarListComponent} from '../../core/charts/bar-list.component';
+import {ArtPaletteService, FALLBACK_ART_COLOUR} from '../../core/game-art/art-palette.service';
 
 describe('YearReviewPageComponent', () => {
     let harness: RouterTestingHarness;
     let component: YearReviewPageComponent;
     let service: jasmine.SpyObj<YearReviewService>;
+    let palette: jasmine.SpyObj<ArtPaletteService>;
 
-    const game = {platform: 'steam' as const, titleId: '1', title: 'Hades II', imageUrl: null, minutes: 600, share: 0.75, genres: ['Action', 'RPG']};
+    const game = {platform: 'steam' as const, titleId: '1', title: 'Hades II', imageUrl: null, artUrl: null, minutes: 600, share: 0.75, genres: ['Action', 'RPG']};
     const review: IYearReview = {
         year: 2026,
         isPartial: true,
@@ -45,6 +47,16 @@ describe('YearReviewPageComponent', () => {
             rarest: [{platform: 'psn', title: 'Astro Bot', name: 'Speedrunner', iconUrl: null, rarityPercent: 0.27, trophyType: 'gold', unlockedAt: new Date('2026-12-21T20:00:00Z')}],
             trophies: {platinum: 1, gold: 2, silver: 3, bronze: 4},
             gamerscore: 50
+        },
+        games: {
+            gamesPlayed: 3,
+            platforms: [{platform: 'psn', count: 2}, {platform: 'steam', count: 1}],
+            games: [
+                {platform: 'steam', titleId: '1', title: 'Hades II', imageUrl: 'https://img/hades.png', artUrl: 'https://img/hades-hero.jpg', genres: ['Action', 'RPG'], minutes: 600, unlocks: 3, lastPlayed: null},
+                {platform: 'psn', titleId: 'p1', title: 'Astro Bot', imageUrl: 'https://img/astro.png', artUrl: null, genres: [], minutes: 0, unlocks: 10, lastPlayed: null},
+                {platform: 'psn', titleId: 'p2', title: 'Gran Turismo 7', imageUrl: null, artUrl: null, genres: ['Racing'], minutes: 0, unlocks: 0, lastPlayed: new Date(2026, 1, 9)}
+            ],
+            genres: [{genre: 'Action', games: 1, share: 0.25}, {genre: 'RPG', games: 1, share: 0.25}, {genre: 'Racing', games: 1, share: 0.5}]
         }
     };
 
@@ -52,12 +64,15 @@ describe('YearReviewPageComponent', () => {
         service = jasmine.createSpyObj<YearReviewService>('YearReviewService', ['getYears', 'getReview']);
         service.getYears.and.returnValue(of({years, currentYear: 2026}));
         service.getReview.and.callFake((year: number) => of({...shown, year}));
+        palette = jasmine.createSpyObj<ArtPaletteService>('ArtPaletteService', ['getAccent']);
+        palette.getAccent.and.callFake((url: string | null) => Promise.resolve(url ? `accent of ${url}` : FALLBACK_ART_COLOUR));
 
         await TestBed.configureTestingModule({
             declarations: [YearReviewPageComponent, ColumnChartComponent, BarListComponent],
             providers: [
                 provideRouter([{path: 'year-in-review', component: YearReviewPageComponent}, {path: 'year-in-review/:year', component: YearReviewPageComponent}]),
-                {provide: YearReviewService, useValue: service}
+                {provide: YearReviewService, useValue: service},
+                {provide: ArtPaletteService, useValue: palette}
             ]
         }).compileComponents();
 
@@ -78,7 +93,37 @@ describe('YearReviewPageComponent', () => {
         expect(text()).toContain('2026 in games');
         expect(text()).toContain('13h');
         expect(text()).toContain('So far this year');
-        expect(text()).toContain('Playtime is tracked from 20 December 2026');
+        expect(text()).not.toContain('tracked from');
+        expect(text()).not.toContain('lean late');
+    });
+
+    it('should show the games of the year with their art, most played first', async () => {
+        await create();
+        const page = harness.routeNativeElement as HTMLElement;
+        const tiles = Array.from(page.querySelectorAll('.game-wall__tile'));
+        const tileText = (tile: Element, selector: string) => tile.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim();
+
+        expect(text()).toContain('3 games played: 2 on PlayStation, 1 on Steam');
+        expect(tiles.map((tile) => tileText(tile, '.game-wall__title'))).toEqual(['Hades II', 'Astro Bot', 'Gran Turismo 7']);
+        expect(tiles[0].classList).toContain('game-wall__tile--featured');
+        expect(tiles.map((tile) => tileText(tile, '.game-wall__detail'))).toEqual(['10h · 3 unlocks', '10 unlocks', 'last played 9 Feb']);
+        expect(tileText(tiles[0], '.game-wall__genres')).toBe('Action · RPG');
+        expect(tiles.map((tile) => tile.querySelector('img')?.getAttribute('src') ?? null)).toEqual(['https://img/hades-hero.jpg', 'https://img/astro.png', null]);
+        expect(Array.from(page.querySelectorAll('.year-review__hero-art-image')).map((image) => image.getAttribute('src'))).toEqual(['https://img/hades-hero.jpg']);
+        expect(component.getGameGenres().map((genre) => [genre.label, genre.valueLabel])).toEqual([['Action', '1 game'], ['RPG', '1 game'], ['Racing', '1 game']]);
+    });
+
+    it('should colour each game from its art', async () => {
+        await create();
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+        const tiles = Array.from((harness.routeNativeElement as HTMLElement).querySelectorAll('.game-wall__tile')) as HTMLElement[];
+
+        expect(tiles.map((tile) => tile.style.getPropertyValue('--game-accent'))).toEqual([
+            'accent of https://img/hades-hero.jpg',
+            'accent of https://img/astro.png',
+            FALLBACK_ART_COLOUR
+        ]);
     });
 
     it('should open the year in the address', async () => {
@@ -151,10 +196,16 @@ describe('YearReviewPageComponent', () => {
         expect([date.getFullYear(), date.getMonth(), date.getDate()]).toEqual([2026, 2, 29]);
     });
 
-    it('should tell the year through unlocks when playtime was not tracked', async () => {
+    it('should lead with the games played when playtime was not tracked', async () => {
         await create([2026], '/year-in-review', {...review, playtime: null});
 
-        expect(text()).toContain("Playtime wasn't tracked yet");
+        expect(text()).not.toContain("wasn't tracked");
+        expect(text()).toContain('3 games played');
+    });
+
+    it('should lead with the unlocks when only achievements are known', async () => {
+        await create([2026], '/year-in-review', {...review, playtime: null, games: null});
+
         expect(text()).toContain('achievements and trophies unlocked');
     });
 });

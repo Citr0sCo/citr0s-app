@@ -22,7 +22,13 @@ public sealed class PsnActivityProviderTests
               "category": "ps5_native_game",
               "service": "none(purchased)",
               "playCount": 56,
-              "concept": { "id": 10000730, "titleIds": ["PPSA01547_00"], "name": "Grand Theft Auto VI", "genres": ["ACTION", "ADVENTURE"] },
+              "concept": {
+                "id": 10000730, "titleIds": ["PPSA01547_00"], "name": "Grand Theft Auto VI", "genres": ["ACTION", "ADVENTURE"],
+                "media": { "images": [
+                  { "url": "https://image.api.playstation.com/vulcan/ap/rnd/gta-banner.jpg", "format": "UNKNOWN", "type": "FOUR_BY_THREE_BANNER" },
+                  { "url": "https://image.api.playstation.com/vulcan/ap/rnd/gta-hero.jpg", "format": "UNKNOWN", "type": "GAMEHUB_COVER_ART" }
+                ] }
+              },
               "firstPlayedDateTime": "2026-11-19T00:00:10.110000Z",
               "lastPlayedDateTime": "2026-12-18T17:40:45.120000Z",
               "playDuration": "PT142H30M33S"
@@ -168,7 +174,46 @@ public sealed class PsnActivityProviderTests
         var second = await provider.Poll(CancellationToken.None);
 
         Assert.That(second.Profile!.Name, Is.EqualTo("Citr0s_Test"));
-        Assert.That(_psn.Requests.Count(request => request.Url.Contains("/userProfile/")), Is.EqualTo(1));
+        Assert.That(_psn.Requests.Count(request => request.Url.EndsWith("/profiles", StringComparison.Ordinal)), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task ReturnsTheAvatarAndPresenceWithTheLaterOfLastOnlineAndLastPlayed()
+    {
+        _psn.Profile = () => FakePsn.Json(HttpStatusCode.OK, """
+            {"onlineId":"Citr0s_Test","avatars":[{"size":"s","url":"http://psn-rsc.prod.dl.playstation.net/avatar-s.png"},
+             {"size":"xl","url":"http://psn-rsc.prod.dl.playstation.net/avatar-xl.png"},{"size":"m","url":"http://psn-rsc.prod.dl.playstation.net/avatar-m.png"}]}
+            """);
+
+        var profile = (await CreateProvider().Poll(CancellationToken.None)).Profile!;
+
+        Assert.That(profile.AvatarUrl, Is.EqualTo("https://psn-rsc.prod.dl.playstation.net/avatar-xl.png"));
+        Assert.That(profile.Status, Is.EqualTo(PresenceStatus.Offline));
+        Assert.That(profile.LastOnline, Is.EqualTo(new DateTime(2026, 12, 19, 22, 10, 0, DateTimeKind.Utc)));
+    }
+
+    [Test]
+    public async Task UsesTheLastPlayedGameWhenPresenceIsOlderOrMissing()
+    {
+        _psn.Presence = () => FakePsn.Json(HttpStatusCode.OK, """{"basicPresence":{"availability":"availableToPlay","primaryPlatformInfo":{"onlineStatus":"standby","lastOnlineDate":"2026-01-01T00:00:00Z"}}}""");
+        var profile = (await CreateProvider().Poll(CancellationToken.None)).Profile!;
+        Assert.That(profile.Status, Is.EqualTo(PresenceStatus.Away));
+        Assert.That(profile.LastOnline, Is.EqualTo(new DateTime(2026, 12, 18, 17, 40, 45, 120, DateTimeKind.Utc)));
+
+        _psn.Presence = () => new HttpResponseMessage(HttpStatusCode.Forbidden);
+        profile = (await CreateProvider().Poll(CancellationToken.None)).Profile!;
+        Assert.That(profile.Status, Is.Null);
+        Assert.That(profile.LastOnline, Is.EqualTo(new DateTime(2026, 12, 18, 17, 40, 45, 120, DateTimeKind.Utc)));
+    }
+
+    [Test]
+    public async Task ListsEveryTitlePlayedSinceLastYearWithArtwork()
+    {
+        var result = await CreateProvider().Poll(CancellationToken.None);
+
+        Assert.That(result.Titles.Select(title => title.Title), Is.EqualTo(new[] { "Grand Theft Auto VI", "ARC Raiders", "Crimson Desert Enhanced" }));
+        Assert.That(result.Titles[0].ArtUrl, Is.EqualTo("https://image.api.playstation.com/vulcan/ap/rnd/gta-hero.jpg"));
+        Assert.That(result.Titles[1].ArtUrl, Is.Null);
     }
 
     [Test]

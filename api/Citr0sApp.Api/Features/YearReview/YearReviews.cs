@@ -23,7 +23,7 @@ public sealed class YearReviews
         _timeZone = settings.TimeZone;
     }
 
-    /// <summary>Every year with tracked playtime, unlocks or a saved review, newest first.</summary>
+    /// <summary>Every year with tracked playtime, unlocks, a reported play or a saved review, newest first.</summary>
     public async Task<List<int>> GetYears(CancellationToken cancellationToken)
     {
         var years = new SortedSet<int>(await _context.YearReviews.Select(review => review.Year).ToListAsync(cancellationToken).ConfigureAwait(false));
@@ -34,6 +34,7 @@ public sealed class YearReviews
         AddRange(years,
             await _context.AchievementUnlocks.MinAsync(unlock => (DateTime?)unlock.UnlockedAt, cancellationToken).ConfigureAwait(false),
             await _context.AchievementUnlocks.MaxAsync(unlock => (DateTime?)unlock.UnlockedAt, cancellationToken).ConfigureAwait(false));
+        years.UnionWith(await _context.TitlePlayYears.Select(row => row.Year).Distinct().ToListAsync(cancellationToken).ConfigureAwait(false));
 
         return years.Reverse().ToList();
     }
@@ -50,7 +51,7 @@ public sealed class YearReviews
         }
 
         var built = await Build(year, now, cancellationToken).ConfigureAwait(false);
-        return built.Playtime == null && built.Achievements == null ? null : built;
+        return IsEmpty(built) ? null : built;
     }
 
     /// <summary>
@@ -67,13 +68,15 @@ public sealed class YearReviews
         AddRange(years,
             await _context.AchievementUnlocks.MinAsync(unlock => (DateTime?)unlock.UnlockedAt, cancellationToken).ConfigureAwait(false),
             await _context.AchievementUnlocks.Where(unlock => unlock.UnlockedAt < unlocksBefore).MaxAsync(unlock => (DateTime?)unlock.UnlockedAt, cancellationToken).ConfigureAwait(false));
+        // Played-in-year rows are pruned with the unlocks (see ActivityRetention).
+        years.UnionWith(await _context.TitlePlayYears.Where(row => row.Year < unlocksBefore.Year).Select(row => row.Year).Distinct().ToListAsync(cancellationToken).ConfigureAwait(false));
 
         var alreadySaved = await _context.YearReviews.Select(review => review.Year).ToListAsync(cancellationToken).ConfigureAwait(false);
         var saved = new List<int>();
         foreach (var year in years.Except(alreadySaved))
         {
             var review = await Build(year, now, cancellationToken).ConfigureAwait(false);
-            if (review.Playtime == null && review.Achievements == null)
+            if (IsEmpty(review))
                 continue;
 
             _context.YearReviews.Add(new YearReviewRecord { Year = year, GeneratedAt = now, Json = JsonSerializer.Serialize(review, JsonOptions) });
@@ -96,9 +99,14 @@ public sealed class YearReviews
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var titles = (await _context.GameTitles.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false))
             .ToDictionary(title => (title.Platform, title.TitleId));
+        var plays = await _context.TitlePlayYears.AsNoTracking()
+            .Where(row => row.Year == year)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
 
-        return YearReviewBuilder.Build(year, _timeZone, hours, titles, unlocks, now);
+        return YearReviewBuilder.Build(year, _timeZone, hours, titles, unlocks, now, plays);
     }
+
+    private static bool IsEmpty(Types.YearReview review) => review.Playtime == null && review.Achievements == null && review.Games == null;
 
     /// <summary>Adds every local year from the first instant to the last.</summary>
     private void AddRange(SortedSet<int> years, DateTime? first, DateTime? last)

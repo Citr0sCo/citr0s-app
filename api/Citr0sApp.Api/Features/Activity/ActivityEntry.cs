@@ -29,6 +29,10 @@ public class ActivityEntry
     /// <summary>True when RecentMinutes was derived from less than two weeks of snapshots.</summary>
     public bool RecentIsPartial { get; set; }
 
+    /// <summary>Wide artwork for backgrounds, when the platform's own list has it. Not sent to the client.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? ArtUrl { get; set; }
+
     /// <summary>Genres as the platform names them, when the poll already returns them (PSN). Not sent to the client.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public List<string>? Genres { get; set; }

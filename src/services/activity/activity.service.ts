@@ -2,8 +2,10 @@ import {inject, Injectable} from "@angular/core";
 import {HttpClient} from "@angular/common/http";
 import {map, Observable} from "rxjs";
 import {environment} from "../../environments/environment";
-import {ActivityPlatform, IActivityFeed, IPlatformLibrary} from "./types/activity-feed.type";
-import {IActivityFeedResponse, IPlatformLibraryResponse} from "./types/activity-feed-response.type";
+import {ActivityPlatform, IActivityFeed, IPlatformLibrary, IPlatformProfile, PresenceStatus} from "./types/activity-feed.type";
+import {IActivityFeedResponse, IPlatformLibraryResponse, IPlatformProfileResponse} from "./types/activity-feed-response.type";
+
+const PRESENCE_STATUSES: PresenceStatus[] = ['online', 'away', 'offline'];
 
 @Injectable()
 export class ActivityService {
@@ -30,12 +32,23 @@ export class ActivityService {
                             platform: platform.Platform as ActivityPlatform,
                             lastUpdatedAt: platform.LastUpdatedAt ? new Date(platform.LastUpdatedAt) : null,
                             isStale: platform.IsStale,
-                            profile: platform.Profile ? {name: platform.Profile.Name, url: platform.Profile.Url} : null,
+                            profile: platform.Profile ? this.mapProfile(platform.Profile) : null,
                             library: platform.Library ? this.mapLibrary(platform.Library) : null
                         }))
                     };
                 })
             );
+    }
+
+    private mapProfile(profile: IPlatformProfileResponse): IPlatformProfile {
+        const status = PRESENCE_STATUSES.find((known) => known === profile.Status) ?? null;
+        return {
+            name: profile.Name,
+            url: profile.Url,
+            avatarUrl: profile.AvatarUrl ?? null,
+            status,
+            lastOnline: profile.LastOnline ? new Date(profile.LastOnline) : null
+        };
     }
 
     private mapLibrary(library: IPlatformLibraryResponse): IPlatformLibrary {

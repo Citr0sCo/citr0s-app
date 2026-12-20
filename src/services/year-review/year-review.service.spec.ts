@@ -91,6 +91,38 @@ describe('YearReviewService', () => {
 
         expect(review?.playtime).toBeNull();
         expect(review?.achievements).toBeNull();
+        expect(review?.games).toBeNull();
         expect(review?.isSaved).toBeTrue();
+    });
+
+    it('should map the games of the year', () => {
+        let review: IYearReview | undefined;
+        service.getReview(2026).subscribe((result) => review = result);
+
+        httpTesting.expectOne(`${environment.apiBaseUrl}/api/year-review/2026`).flush({
+            HasError: false,
+            Review: {
+                Year: 2026, IsPartial: true, IsSaved: false, GeneratedAt: '2026-12-20T12:00:00Z', TimeZone: 'UTC', Playtime: null, Achievements: null,
+                Games: {
+                    GamesPlayed: 2,
+                    Platforms: [{Platform: 'psn', Count: 2}],
+                    Games: [
+                        {Platform: 'psn', TitleId: 'p1', Title: 'Astro Bot', ImageUrl: 'https://img/a.png', ArtUrl: 'https://img/a-hero.jpg', Genres: ['Platformer'], Minutes: 0, Unlocks: 4, LastPlayed: '2026-06-03T20:00:00Z'},
+                        {Platform: 'psn', TitleId: 'p2', Title: 'GT7', ImageUrl: null, ArtUrl: null, Genres: null, Minutes: 0, Unlocks: 0, LastPlayed: null}
+                    ],
+                    Genres: [{Genre: 'Platformer', Games: 1, Share: 1}]
+                }
+            }
+        });
+
+        expect(review?.games).toEqual({
+            gamesPlayed: 2,
+            platforms: [{platform: 'psn', count: 2}],
+            games: [
+                {platform: 'psn', titleId: 'p1', title: 'Astro Bot', imageUrl: 'https://img/a.png', artUrl: 'https://img/a-hero.jpg', genres: ['Platformer'], minutes: 0, unlocks: 4, lastPlayed: new Date('2026-06-03T20:00:00Z')},
+                {platform: 'psn', titleId: 'p2', title: 'GT7', imageUrl: null, artUrl: null, genres: [], minutes: 0, unlocks: 0, lastPlayed: null}
+            ],
+            genres: [{genre: 'Platformer', games: 1, share: 1}]
+        });
     });
 });
