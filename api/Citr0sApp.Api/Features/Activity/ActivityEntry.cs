@@ -1,0 +1,31 @@
+namespace Citr0sApp.Api.Features.Activity;
+
+public static class ActivityPlatform
+{
+    public const string Steam = "steam";
+    public const string Psn = "psn";
+    public const string Xbox = "xbox";
+}
+
+/// <summary>A recently played title as a platform provider reports it.</summary>
+public class ActivityEntry
+{
+    public string Platform { get; set; } = string.Empty;
+    public string TitleId { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>Cover images in preference order; the client falls back through them.</summary>
+    public List<string> ImageUrls { get; set; } = new();
+
+    public string? StoreUrl { get; set; }
+    public DateTime? LastPlayed { get; set; }
+
+    /// <summary>Minutes in the last two weeks, or null when the platform does not report it.</summary>
+    public int? RecentMinutes { get; set; }
+
+    /// <summary>Lifetime minutes, or null when the platform does not report it for this title.</summary>
+    public int? LifetimeMinutes { get; set; }
+
+    /// <summary>True when RecentMinutes was derived from less than two weeks of snapshots.</summary>
+    public bool RecentIsPartial { get; set; }
+}

@@ -1,5 +1,6 @@
 using Citr0sApp.Api.Core.Events;
 using Citr0sApp.Api.Data;
+using Citr0sApp.Api.Features.Activity;
 using Citr0sApp.Api.Features.UptimeKuma;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,6 +16,10 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddHttpClient();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<UptimeKumaService>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<ActivityFeedCache>();
+builder.Services.AddSingleton<IActivityProvider, SteamActivityProvider>();
+builder.Services.AddHostedService<ActivityPoller>();
 
 var app = builder.Build();
 

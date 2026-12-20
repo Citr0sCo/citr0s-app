@@ -1,9 +1,9 @@
-<div class="dashboard-loading" *ngIf="!profile || !profileDecoration || !activity">
+<div class="dashboard-loading" *ngIf="!profile || !profileDecoration">
     <span class="loading-pulse"></span>
     Loading Citr0s dashboard…
 </div>
 
-<main class="dashboard" *ngIf="profile && profileDecoration && activity">
+<main class="dashboard" *ngIf="profile && profileDecoration">
     <section class="dashboard-hero" aria-labelledby="profile-heading">
         <div class="hero-copy">
             <span class="eyebrow">Citr0s personal dashboard</span>
@@ -28,7 +28,7 @@
         <div class="hero-metric">
             <span>Recent playtime</span>
             <strong>{{ getRecentPlaytime() }}</strong>
-            <small>across tracked games</small>
+            <small>{{ getRecentPlaytimeCaption() }}</small>
         </div>
     </section>
 
@@ -37,26 +37,35 @@
             <article class="dashboard-card activity-card">
             <div class="card-heading">
                 <div>
-                    <span class="eyebrow">Steam</span>
+                    <span class="eyebrow">Gaming</span>
                     <h2>Recent activity</h2>
                 </div>
-                <span class="card-count">{{ activity.games.length }} games</span>
+                <span class="card-count" *ngIf="activityFeed">{{ activityFeed.entries.length }} games</span>
             </div>
 
-            <div class="activity-list" *ngIf="activity.games.length; else noActivity">
-                @for (game of activity.games | slice:0:5; track game.appId) {
-                    <a class="activity-row" [href]="'https://store.steampowered.com/app/' + game.appId" target="_blank" rel="noopener noreferrer">
-                        <img [src]="game.iconUrl" [alt]="game.name + ' icon'">
-                        <span class="activity-game">
-                            <strong>{{ game.name }}</strong>
-                            <small>{{ displayTimeFrom(game.playtimeLastTwoWeeksInMinutes) }} in the last two weeks</small>
+            <div class="activity-list" *ngIf="activityFeed?.entries?.length; else noActivity">
+                @for (entry of activityFeed!.entries | slice:0:5; track entry.platform + ':' + entry.titleId) {
+                    <a class="activity-row" [attr.href]="entry.storeUrl" target="_blank" rel="noopener noreferrer">
+                        <span class="activity-cover">
+                            <img [src]="getCoverUrl(entry)" [alt]="entry.title + ' cover'" (error)="onCoverError($event, entry)">
+                            <span class="platform-badge platform-badge--{{ entry.platform }}" [attr.title]="getPlatformName(entry.platform)">{{ getPlatformBadge(entry.platform) }}</span>
                         </span>
-                        <span class="activity-total">{{ displayTimeFrom(game.playtimeForeverInMinutes) }}<small>lifetime</small></span>
+                        <span class="activity-game">
+                            <strong>{{ entry.title }}</strong>
+                            @if (getEntryRecentLabel(entry); as recentLabel) {
+                                <small>{{ recentLabel }}</small>
+                            } @else if (entry.lastPlayed) {
+                                <small>Last played {{ entry.lastPlayed | date : 'MMM d, y' }}</small>
+                            }
+                        </span>
+                        @if (entry.lifetimeMinutes !== null) {
+                            <span class="activity-total">{{ displayTimeFrom(entry.lifetimeMinutes) }}<small>lifetime</small></span>
+                        }
                     </a>
                 }
             </div>
             <ng-template #noActivity>
-                <p class="card-empty">No recent Steam activity is available.</p>
+                <p class="card-empty">{{ isActivityLoading ? 'Loading recent activity…' : 'No recent activity is available.' }}</p>
             </ng-template>
             </article>
 

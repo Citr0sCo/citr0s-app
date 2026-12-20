@@ -4,13 +4,9 @@ import {map, Observable} from "rxjs";
 import {environment} from "../../environments/environment";
 import {ISteamUserProfile} from "./types/steam-user-profile.type";
 import {ISteamUserProfileDecoration} from "./types/steam-user-profile-decoration.type";
-import {ISteamUserActivity} from "./types/steam-user-activity.type";
 import {ISteamOwnedGameStats} from "./types/steam-owned-game-stats.type";
-import {ISteamGameSummary} from "./types/steam-game-summary.type";
 import {
-    ISteamGameSummaryResponse,
     ISteamOwnedGameStatsResponse,
-    ISteamUserActivityResponse,
     ISteamUserProfileDecorationResponse,
     ISteamUserProfileResponse
 } from "./types/steam-api-response.type";
@@ -58,26 +54,6 @@ export class SteamApiService {
                         recentlyActive: response.RecentlyActive,
                         playedPercentage: response.PlayedPercentage,
                         neverPlayedPercentage: response.NeverPlayedPercentage
-                    };
-                })
-            );
-    }
-
-    public getUserActivity(steamId: string): Observable<ISteamUserActivity> {
-        return this._httpClient.get<ISteamUserActivityResponse>(`${environment.apiBaseUrl}/api/steam/${steamId}/activity`)
-            .pipe(
-                map((response: ISteamUserActivityResponse): ISteamUserActivity => {
-                    return {
-                        total: response.Total,
-                        games: response.Games.map(((game: ISteamGameSummaryResponse): ISteamGameSummary => {
-                            return {
-                                appId: game.AppId,
-                                iconUrl: game.IconUrl,
-                                name: game.Name,
-                                playtimeForeverInMinutes: game.PlaytimeForeverInMinutes,
-                                playtimeLastTwoWeeksInMinutes: game.PlaytimeLastTwoWeeksInMinutes
-                            };
-                        })),
                     };
                 })
             );
