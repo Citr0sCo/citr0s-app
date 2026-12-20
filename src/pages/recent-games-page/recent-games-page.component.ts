@@ -17,6 +17,12 @@ const PLATFORMS: Record<ActivityPlatform, { name: string, icon: string, unlockNo
 const PLATFORM_ORDER: ActivityPlatform[] = ['steam', 'psn', 'xbox'];
 const HERO_ART = 3;
 
+/** A game card's background: its wide artwork, or its cover (blurred) when it has none. */
+export interface IGameBackdrop {
+    url: string;
+    isCover: boolean;
+}
+
 export interface ICommunitySummary {
     completionCompared: number;
     completionAboveAverage: number;
@@ -40,6 +46,8 @@ export class RecentGamesPageComponent implements OnInit, OnDestroy {
     public hasError: boolean = false;
 
     private readonly _failedCovers: Set<string> = new Set();
+    /** Games whose background failed to load: shown on the plain card instead. */
+    private readonly _failedBackdrops: Set<string> = new Set();
     private readonly _numberFormat: Intl.NumberFormat = new Intl.NumberFormat('en-GB');
     private readonly _destroy: Subject<void> = new Subject();
     private readonly _service: ActivityService = inject(ActivityService);
@@ -180,6 +188,18 @@ export class RecentGamesPageComponent implements OnInit, OnDestroy {
 
     public isRare(unlock: IRecentUnlock): boolean {
         return unlock.rarityPercent !== null && unlock.rarityPercent < 10;
+    }
+
+    public getBackdrop(game: IRecentGame): IGameBackdrop | null {
+        if (this._failedBackdrops.has(this.getGameKey(game)))
+            return null;
+        if (game.artUrl)
+            return {url: game.artUrl, isCover: false};
+        return this.hasCover(game) ? {url: game.imageUrls[0], isCover: true} : null;
+    }
+
+    public onBackdropError(game: IRecentGame): void {
+        this._failedBackdrops.add(this.getGameKey(game));
     }
 
     public getGameKey(game: IRecentGame): string {
