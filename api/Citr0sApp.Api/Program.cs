@@ -19,6 +19,7 @@ builder.Services.AddSingleton<UptimeKumaService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ActivityFeedCache>();
 builder.Services.AddSingleton<IActivityProvider, SteamActivityProvider>();
+builder.Services.AddSingleton<IActivityProvider, XboxActivityProvider>();
 builder.Services.AddHostedService<ActivityPoller>();
 
 var app = builder.Build();
