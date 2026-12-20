@@ -16,6 +16,9 @@ services:
             - ASPNETCORE_STEAM_ID=<YOUR_STEAM_ID_64>
             # Personal API key from https://xbl.io (free tier: 150 requests/hour; each poll uses 2)
             - ASPNETCORE_OPENXBL_API_KEY=<YOUR_OPENXBL_API_KEY>
+            # PSN: put your NPSSO in ./assets/psn-npsso.txt (re-read on every sign-in, so renewing
+            # needs no restart), or set ASPNETCORE_PSN_NPSSO. ASPNETCORE_PSN_NPSSO_FILE overrides the path.
+            # - ASPNETCORE_PSN_NPSSO=<YOUR_NPSSO>
             # How often the background poller refreshes /api/activity (minutes, default 10)
             - ASPNETCORE_ACTIVITY_POLL_MINUTES=10
         volumes:
