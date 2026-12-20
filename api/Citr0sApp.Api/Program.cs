@@ -2,6 +2,8 @@ using Citr0sApp.Api.Features.Images;
 using Citr0sApp.Api.Core.Events;
 using Citr0sApp.Api.Data;
 using Citr0sApp.Api.Features.Activity;
+using Citr0sApp.Api.Features.Sources;
+using Citr0sApp.Api.Features.SteamApi;
 using Citr0sApp.Api.Features.UptimeKuma;
 using Citr0sApp.Api.Features.YearReview;
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +20,8 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddHttpClient();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<UptimeKumaService>();
+builder.Services.AddSingleton<SteamApiService>();
+builder.Services.AddSingleton<SourceSnapshots>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ActivityFeedCache>();
 builder.Services.AddSingleton<IActivityProvider, SteamActivityProvider>();
@@ -34,6 +38,7 @@ builder.Services.AddScoped<RecentGames>();
 builder.Services.AddHttpClient(GameImageController.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(15))
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddHostedService<ActivityPoller>();
+builder.Services.AddHostedService<SourcePoller>();
 
 var app = builder.Build();
 

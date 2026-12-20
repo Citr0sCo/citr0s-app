@@ -22,6 +22,7 @@ public class DatabaseContext : DbContext
     public DbSet<YearReviewRecord> YearReviews => Set<YearReviewRecord>();
     public DbSet<TitlePlayYearRecord> TitlePlayYears => Set<TitlePlayYearRecord>();
     public DbSet<PlatformProfileRecord> PlatformProfiles => Set<PlatformProfileRecord>();
+    public DbSet<SourceSnapshotRecord> SourceSnapshots => Set<SourceSnapshotRecord>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -118,6 +119,14 @@ public class DatabaseContext : DbContext
             entity.Property(profile => profile.Platform).HasMaxLength(16);
             entity.Property(profile => profile.Name).IsRequired();
             entity.Property(profile => profile.Url).IsRequired();
+        });
+
+        modelBuilder.Entity<SourceSnapshotRecord>(entity =>
+        {
+            entity.ToTable("source_snapshots");
+            entity.HasKey(snapshot => snapshot.Key);
+            entity.Property(snapshot => snapshot.Key).HasMaxLength(128);
+            entity.Property(snapshot => snapshot.Json).IsRequired();
         });
     }
 }
