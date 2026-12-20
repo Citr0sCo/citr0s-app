@@ -50,10 +50,15 @@ services:
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
       - ASPNETCORE_URLS=http://+:80
+      # Your own Steam account: an API key and your 17-digit SteamID64
+      - ASPNETCORE_STEAM_API_KEY=<YOUR_STEAM_API_KEY>
+      - ASPNETCORE_STEAM_ID=<YOUR_STEAM_ID_64>
     volumes:
       - ./assets:/web-api/app/assets
 
 ```
+
+[`examples/docker-compose.yml`](examples/docker-compose.yml) lists every setting, including Xbox, PlayStation and Uptime Kuma.
 
 ---
 

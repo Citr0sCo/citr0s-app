@@ -5,7 +5,10 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Citr0sApp.Api.Features.SteamApi;
 
-/// <summary>Serves the configured Steam account's profile, decoration and library stats as last polled; never calls Steam.</summary>
+/// <summary>
+/// Serves the configured Steam account's (ASPNETCORE_STEAM_ID) profile, decoration and library
+/// stats as last polled; never calls Steam.
+/// </summary>
 [ApiController]
 [Route("api/steam")]
 public class SteamApiController : ControllerBase
@@ -17,21 +20,22 @@ public class SteamApiController : ControllerBase
         _snapshots = snapshots;
     }
 
-    [HttpGet("{steamId}")]
-    public Task<ActionResult<SteamUserProfileResponse>> GetUserProfile(string steamId, CancellationToken cancellationToken) =>
-        Serve<SteamUserProfileResponse>(steamId, SourceKeys.SteamProfile, cancellationToken);
+    [HttpGet("profile")]
+    public Task<ActionResult<SteamUserProfileResponse>> GetUserProfile(CancellationToken cancellationToken) =>
+        Serve<SteamUserProfileResponse>(SourceKeys.SteamProfile, cancellationToken);
 
-    [HttpGet("{steamId}/decoration")]
-    public Task<ActionResult<SteamUserProfileDecorationResponse>> GetUserProfileDecoration(string steamId, CancellationToken cancellationToken) =>
-        Serve<SteamUserProfileDecorationResponse>(steamId, SourceKeys.SteamDecoration, cancellationToken);
+    [HttpGet("decoration")]
+    public Task<ActionResult<SteamUserProfileDecorationResponse>> GetUserProfileDecoration(CancellationToken cancellationToken) =>
+        Serve<SteamUserProfileDecorationResponse>(SourceKeys.SteamDecoration, cancellationToken);
 
-    [HttpGet("{steamId}/stats")]
-    public Task<ActionResult<SteamUserOwnedGameStatsResponse>> GetOwnedGameStats(string steamId, CancellationToken cancellationToken) =>
-        Serve<SteamUserOwnedGameStatsResponse>(steamId, SourceKeys.SteamStats, cancellationToken);
+    [HttpGet("stats")]
+    public Task<ActionResult<SteamUserOwnedGameStatsResponse>> GetOwnedGameStats(CancellationToken cancellationToken) =>
+        Serve<SteamUserOwnedGameStatsResponse>(SourceKeys.SteamStats, cancellationToken);
 
-    private async Task<ActionResult<T>> Serve<T>(string steamId, Func<string, string> key, CancellationToken cancellationToken) where T : CommunicationResponse, new()
+    private async Task<ActionResult<T>> Serve<T>(Func<string, string> key, CancellationToken cancellationToken) where T : CommunicationResponse, new()
     {
-        var saved = steamId == SteamAccount.Id ? await _snapshots.Get<T>(key(steamId), cancellationToken) : null;
+        var steamId = SteamAccount.Id;
+        var saved = steamId != null ? await _snapshots.Get<T>(key(steamId), cancellationToken) : null;
         if (saved != null)
             return Ok(saved);
 
@@ -39,10 +43,10 @@ public class SteamApiController : ControllerBase
         notFound.AddError(new Error
         {
             Code = ErrorCode.ThirdPartyApiError,
-            UserMessage = "This Steam account's details are not available.",
-            TechnicalMessage = steamId == SteamAccount.Id
+            UserMessage = "Steam details are not available.",
+            TechnicalMessage = SteamAccount.IsConfigured
                 ? "Steam has not been read successfully yet."
-                : $"Only the configured Steam account is served, not '{steamId}'."
+                : "Steam is not configured: set ASPNETCORE_STEAM_API_KEY and ASPNETCORE_STEAM_ID."
         });
         return NotFound(notFound);
     }

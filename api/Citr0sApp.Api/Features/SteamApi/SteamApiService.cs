@@ -6,7 +6,7 @@ namespace Citr0sApp.Api.Features.SteamApi;
 
 public class SteamApiService
 {
-    private readonly string? _steamApiKey = Environment.GetEnvironmentVariable("ASPNETCORE_STEAM_API_KEY");
+    private readonly string? _steamApiKey = SteamAccount.ApiKey;
     private readonly string _steamApiBaseUrl = "https://api.steampowered.com";
     private readonly HttpClient _httpClient;
 

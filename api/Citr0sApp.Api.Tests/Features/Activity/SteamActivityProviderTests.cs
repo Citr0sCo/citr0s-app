@@ -12,13 +12,15 @@ public sealed class SteamActivityProviderTests
     private string? _originalApiKey;
     private string? _originalSteamId;
 
+    private const string TestSteamId = "76561198000000001";
+
     [SetUp]
     public void SetUp()
     {
         _originalApiKey = Environment.GetEnvironmentVariable("ASPNETCORE_STEAM_API_KEY");
         _originalSteamId = Environment.GetEnvironmentVariable("ASPNETCORE_STEAM_ID");
         Environment.SetEnvironmentVariable("ASPNETCORE_STEAM_API_KEY", "test-key");
-        Environment.SetEnvironmentVariable("ASPNETCORE_STEAM_ID", null);
+        Environment.SetEnvironmentVariable("ASPNETCORE_STEAM_ID", TestSteamId);
     }
 
     [TearDown]
@@ -145,7 +147,7 @@ public sealed class SteamActivityProviderTests
         var entries = result.Entries;
 
         Assert.That(provider.IsConfigured, Is.True);
-        Assert.That(handler.RequestedUrl, Does.Contain($"steamid={SteamActivityProvider.DefaultSteamId}"));
+        Assert.That(handler.RequestedUrl, Does.Contain($"steamid={TestSteamId}"));
         // "Not recent" has no playtime in the last two weeks: in the feed, but not in the playtime history.
         Assert.That(entries.Select(entry => entry.Title), Is.EqualTo(new[] { "Dirt Town", "Older", "Not recent" }));
         Assert.That(result.Played.Select(entry => entry.Title), Is.EqualTo(new[] { "Dirt Town", "Older" }));
@@ -189,6 +191,16 @@ public sealed class SteamActivityProviderTests
     public void IsNotConfiguredWithoutAnApiKey()
     {
         Environment.SetEnvironmentVariable("ASPNETCORE_STEAM_API_KEY", null);
+
+        var provider = new SteamActivityProvider(new StubHttpClientFactory(new HttpClient()));
+
+        Assert.That(provider.IsConfigured, Is.False);
+    }
+
+    [Test]
+    public void IsNotConfiguredWithoutASteamId()
+    {
+        Environment.SetEnvironmentVariable("ASPNETCORE_STEAM_ID", " ");
 
         var provider = new SteamActivityProvider(new StubHttpClientFactory(new HttpClient()));
 

@@ -44,9 +44,9 @@ public sealed class SourcePoller : BackgroundService
 
     public async Task PollOnce(CancellationToken cancellationToken)
     {
-        if (SteamAccount.HasApiKey)
+        if (SteamAccount.IsConfigured)
         {
-            var steamId = SteamAccount.Id;
+            var steamId = SteamAccount.Id!;
             await Refresh(SourceKeys.SteamProfile(steamId), () => _steam.GetUserProfile(steamId), cancellationToken).ConfigureAwait(false);
             await Refresh(SourceKeys.SteamDecoration(steamId), () => _steam.GetUserProfileDecoration(steamId), cancellationToken).ConfigureAwait(false);
             await Refresh(SourceKeys.SteamStats(steamId), () => _steam.GetOwnedGameStats(steamId), cancellationToken).ConfigureAwait(false);

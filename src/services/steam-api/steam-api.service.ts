@@ -16,8 +16,9 @@ export class SteamApiService {
 
     private readonly _httpClient: HttpClient = inject(HttpClient);
 
-    public getUserProfile(steamId: string): Observable<ISteamUserProfile> {
-        return this._httpClient.get<ISteamUserProfileResponse>(`${environment.apiBaseUrl}/api/steam/${steamId}`)
+    // The account is the API's ASPNETCORE_STEAM_ID, so none is passed from here.
+    public getUserProfile(): Observable<ISteamUserProfile> {
+        return this._httpClient.get<ISteamUserProfileResponse>(`${environment.apiBaseUrl}/api/steam/profile`)
             .pipe(
                 map((response: ISteamUserProfileResponse): ISteamUserProfile => {
                     return {
@@ -31,8 +32,8 @@ export class SteamApiService {
             );
     }
 
-    public getUserProfileDecoration(steamId: string): Observable<ISteamUserProfileDecoration> {
-        return this._httpClient.get<ISteamUserProfileDecorationResponse>(`${environment.apiBaseUrl}/api/steam/${steamId}/decoration`)
+    public getUserProfileDecoration(): Observable<ISteamUserProfileDecoration> {
+        return this._httpClient.get<ISteamUserProfileDecorationResponse>(`${environment.apiBaseUrl}/api/steam/decoration`)
             .pipe(
                 map((response: ISteamUserProfileDecorationResponse): ISteamUserProfileDecoration => {
                     return {
@@ -43,8 +44,8 @@ export class SteamApiService {
             );
     }
 
-    public getOwnedGameStats(steamId: string): Observable<ISteamOwnedGameStats> {
-        return this._httpClient.get<ISteamOwnedGameStatsResponse>(`${environment.apiBaseUrl}/api/steam/${steamId}/stats`)
+    public getOwnedGameStats(): Observable<ISteamOwnedGameStats> {
+        return this._httpClient.get<ISteamOwnedGameStatsResponse>(`${environment.apiBaseUrl}/api/steam/stats`)
             .pipe(
                 map((response: ISteamOwnedGameStatsResponse): ISteamOwnedGameStats => {
                     return {

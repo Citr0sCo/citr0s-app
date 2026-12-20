@@ -47,7 +47,6 @@ import {IUptimeKumaMonitor, IUptimeKumaStatus} from "../../services/uptime-kuma/
 export class DashboardPageComponent implements OnInit, OnDestroy {
 
     public currentYear: number = 0;
-    public steamUserId: string = '76561198044950293';
     public profile: ISteamUserProfile | null = null;
     public profileDecoration: ISteamUserProfileDecoration | null = null;
     public activityFeed: IActivityFeed | null = null;
@@ -90,14 +89,14 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
         this.currentYear = new Date().getFullYear();
 
         this._steamApiService
-            .getUserProfile(this.steamUserId)
+            .getUserProfile()
             .pipe(takeUntil(this._destroy))
             .subscribe((profile) => {
                 this.profile = profile;
             });
 
         this._steamApiService
-            .getUserProfileDecoration(this.steamUserId)
+            .getUserProfileDecoration()
             .pipe(takeUntil(this._destroy))
             .subscribe((decoration) => {
                 this.profileDecoration = decoration;
@@ -118,7 +117,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
             });
 
         this._steamApiService
-            .getOwnedGameStats(this.steamUserId)
+            .getOwnedGameStats()
             .pipe(takeUntil(this._destroy))
             .subscribe({
                 next: (stats) => {

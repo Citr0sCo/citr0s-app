@@ -23,6 +23,8 @@ public sealed class SourcePollerTests
         "ASPNETCORE_STEAM_API_KEY", "ASPNETCORE_STEAM_ID", "ASPNETCORE_UPTIME_KUMA_BASE_URL", "ASPNETCORE_UPTIME_KUMA_URL", "ASPNETCORE_UPTIME_KUMA_API_KEY"
     };
 
+    private const string TestSteamId = "76561198000000001";
+
     private readonly Dictionary<string, string?> _originalEnvironment = new();
     private SqliteConnection _connection = null!;
     private ServiceProvider _services = null!;
@@ -34,7 +36,7 @@ public sealed class SourcePollerTests
         foreach (var name in EnvironmentNames)
             _originalEnvironment[name] = Environment.GetEnvironmentVariable(name);
         Environment.SetEnvironmentVariable("ASPNETCORE_STEAM_API_KEY", "test-key");
-        Environment.SetEnvironmentVariable("ASPNETCORE_STEAM_ID", null);
+        Environment.SetEnvironmentVariable("ASPNETCORE_STEAM_ID", TestSteamId);
         Environment.SetEnvironmentVariable("ASPNETCORE_UPTIME_KUMA_BASE_URL", "https://uptime.test");
         Environment.SetEnvironmentVariable("ASPNETCORE_UPTIME_KUMA_API_KEY", null);
 
@@ -65,11 +67,11 @@ public sealed class SourcePollerTests
         await CreatePoller(snapshots).PollOnce(CancellationToken.None);
 
         var steam = new SteamApiController(snapshots);
-        var profile = Value(await steam.GetUserProfile(SteamAccount.DefaultSteamId, CancellationToken.None));
+        var profile = Value(await steam.GetUserProfile(CancellationToken.None));
         Assert.That(profile.Username, Is.EqualTo("Citr0s"));
         Assert.That(profile.Status, Is.EqualTo(SteamUserStatus.Online));
-        Assert.That(Value(await steam.GetUserProfileDecoration(SteamAccount.DefaultSteamId, CancellationToken.None)).AvatarBorder, Does.EndWith("/frame.png"));
-        var stats = Value(await steam.GetOwnedGameStats(SteamAccount.DefaultSteamId, CancellationToken.None));
+        Assert.That(Value(await steam.GetUserProfileDecoration(CancellationToken.None)).AvatarBorder, Does.EndWith("/frame.png"));
+        var stats = Value(await steam.GetOwnedGameStats(CancellationToken.None));
         Assert.That((stats.TotalOwned, stats.Played, stats.RecentlyActive), Is.EqualTo((2, 1, 1)));
 
         var status = await new UptimeKumaController(snapshots).GetStatus(CancellationToken.None);
@@ -84,7 +86,7 @@ public sealed class SourcePollerTests
 
         // A new store, as after a restart: nothing in memory, so it reads the database.
         var restarted = new SourceSnapshots(_services.GetRequiredService<IServiceScopeFactory>());
-        var profile = Value(await new SteamApiController(restarted).GetUserProfile(SteamAccount.DefaultSteamId, CancellationToken.None));
+        var profile = Value(await new SteamApiController(restarted).GetUserProfile(CancellationToken.None));
         var status = await new UptimeKumaController(restarted).GetStatus(CancellationToken.None);
 
         Assert.That(profile.Username, Is.EqualTo("Citr0s"));
@@ -103,7 +105,7 @@ public sealed class SourcePollerTests
         _handler.UptimeKumaFails = true;
         await poller.PollOnce(CancellationToken.None);
 
-        var profile = Value(await new SteamApiController(snapshots).GetUserProfile(SteamAccount.DefaultSteamId, CancellationToken.None));
+        var profile = Value(await new SteamApiController(snapshots).GetUserProfile(CancellationToken.None));
         var status = await new UptimeKumaController(snapshots).GetStatus(CancellationToken.None);
         Assert.That(profile.HasError, Is.False);
         Assert.That(profile.Username, Is.EqualTo("Citr0s"));
@@ -111,18 +113,40 @@ public sealed class SourcePollerTests
     }
 
     [Test]
-    public async Task OnlyTheConfiguredSteamAccountIsServedAndNothingBeforeTheFirstPoll()
+    public async Task NothingIsServedBeforeTheFirstPollAndOnlyTheConfiguredAccountIsRead()
     {
         var snapshots = new SourceSnapshots(_services.GetRequiredService<IServiceScopeFactory>());
         var steam = new SteamApiController(snapshots);
 
-        Assert.That((await steam.GetUserProfile(SteamAccount.DefaultSteamId, CancellationToken.None)).Result, Is.InstanceOf<NotFoundObjectResult>());
+        Assert.That((await steam.GetUserProfile(CancellationToken.None)).Result, Is.InstanceOf<NotFoundObjectResult>());
         Assert.That((await new UptimeKumaController(snapshots).GetStatus(CancellationToken.None)).Monitors, Is.Empty);
 
         await CreatePoller(snapshots).PollOnce(CancellationToken.None);
 
-        Assert.That((await steam.GetUserProfile("76561197960287930", CancellationToken.None)).Result, Is.InstanceOf<NotFoundObjectResult>());
-        Assert.That(_handler.Requests.Where(uri => uri.Contains("steamid")), Has.All.Contains(SteamAccount.DefaultSteamId));
+        Assert.That(_handler.Requests.Where(uri => uri.Contains("steamid")), Has.All.Contains(TestSteamId));
+    }
+
+    [Test]
+    public async Task ChangingTheSteamIdServesTheNewAccountOnlyOnceItHasBeenRead()
+    {
+        var snapshots = new SourceSnapshots(_services.GetRequiredService<IServiceScopeFactory>());
+        await CreatePoller(snapshots).PollOnce(CancellationToken.None);
+
+        Environment.SetEnvironmentVariable("ASPNETCORE_STEAM_ID", "76561198000000002");
+
+        Assert.That((await new SteamApiController(snapshots).GetUserProfile(CancellationToken.None)).Result, Is.InstanceOf<NotFoundObjectResult>());
+    }
+
+    [Test]
+    public async Task SteamIsNotReadWithoutASteamId()
+    {
+        Environment.SetEnvironmentVariable("ASPNETCORE_STEAM_ID", null);
+        var snapshots = new SourceSnapshots(_services.GetRequiredService<IServiceScopeFactory>());
+
+        await CreatePoller(snapshots).PollOnce(CancellationToken.None);
+
+        Assert.That(_handler.Requests.Where(uri => uri.Contains("steampowered")), Is.Empty);
+        Assert.That((await new SteamApiController(snapshots).GetUserProfile(CancellationToken.None)).Result, Is.InstanceOf<NotFoundObjectResult>());
     }
 
     private SourcePoller CreatePoller(SourceSnapshots snapshots)
