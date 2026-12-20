@@ -20,6 +20,10 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ActivityFeedCache>();
 builder.Services.AddSingleton<IActivityProvider, SteamActivityProvider>();
 builder.Services.AddSingleton<IActivityProvider, XboxActivityProvider>();
+builder.Services.AddHttpClient(PsnAuthClient.HttpClientName)
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+builder.Services.AddSingleton<PsnAuthClient>();
+builder.Services.AddSingleton<IActivityProvider, PsnActivityProvider>();
 builder.Services.AddHostedService<ActivityPoller>();
 
 var app = builder.Build();

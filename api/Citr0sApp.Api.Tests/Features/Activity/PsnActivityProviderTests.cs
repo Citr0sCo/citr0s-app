@@ -1,0 +1,157 @@
+using System.Net;
+using Citr0sApp.Api.Features.Activity;
+using Microsoft.Extensions.Logging.Abstractions;
+using NUnit.Framework;
+
+namespace HomeBoxLanding.Api.Tests.Features.Activity;
+
+[TestFixture]
+[NonParallelizable]
+public sealed class PsnActivityProviderTests
+{
+    // Trimmed from a real game list response (December 2026).
+    private const string Titles = """
+        {
+          "titles": [
+            {
+              "titleId": "PPSA01547_00",
+              "name": "Grand Theft Auto VI",
+              "localizedName": "Grand Theft Auto VI",
+              "imageUrl": "https://image.api.playstation.com/vulcan/ap/rnd/202606/1818/gta.png",
+              "localizedImageUrl": "https://image.api.playstation.com/vulcan/ap/rnd/202606/1818/gta.png",
+              "category": "ps5_native_game",
+              "service": "none(purchased)",
+              "playCount": 56,
+              "concept": { "id": 10000730, "titleIds": ["PPSA01547_00"], "name": "Grand Theft Auto VI" },
+              "firstPlayedDateTime": "2026-11-19T00:00:10.110000Z",
+              "lastPlayedDateTime": "2026-12-18T17:40:45.120000Z",
+              "playDuration": "PT142H30M33S"
+            },
+            {
+              "titleId": "PPSA04998_00",
+              "name": "ARC Raiders",
+              "localizedName": "ARC Raiders",
+              "imageUrl": "https://image.api.playstation.com/vulcan/ap/rnd/arc.png",
+              "localizedImageUrl": "https://image.api.playstation.com/vulcan/ap/rnd/arc-gb.png",
+              "category": "ps5_native_game",
+              "concept": null,
+              "lastPlayedDateTime": "2026-12-15T14:08:29.070000Z",
+              "playDuration": "PT16H4M51S"
+            },
+            {
+              "titleId": "PPSA25286_00",
+              "name": "Crimson Desert Enhanced",
+              "localizedName": "Crimson Desert Enhanced",
+              "imageUrl": "https://image.api.playstation.com/vulcan/ap/rnd/crimson.png",
+              "category": "ps5_native_game",
+              "lastPlayedDateTime": "2026-11-05T10:58:00.830000Z",
+              "playDuration": "PT63H39M52S"
+            }
+          ],
+          "nextOffset": 50,
+          "previousOffset": 0,
+          "totalItemCount": 218
+        }
+        """;
+
+    private string _npssoFile = null!;
+    private string? _originalFile;
+    private FakePsn _psn = null!;
+    private ManualClock _clock = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _npssoFile = Path.Combine(Path.GetTempPath(), $"psn-npsso-{Guid.NewGuid():N}.txt");
+        File.WriteAllText(_npssoFile, "npsso-one");
+        _originalFile = Environment.GetEnvironmentVariable("ASPNETCORE_PSN_NPSSO_FILE");
+        Environment.SetEnvironmentVariable("ASPNETCORE_PSN_NPSSO_FILE", _npssoFile);
+        _psn = new FakePsn { Titles = () => FakePsn.Json(HttpStatusCode.OK, Titles) };
+        _clock = new ManualClock(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        File.Delete(_npssoFile);
+        Environment.SetEnvironmentVariable("ASPNETCORE_PSN_NPSSO_FILE", _originalFile);
+    }
+
+    [Test]
+    public async Task ReturnsGamesPlayedInTheLastTwoWeeksWithLifetimeMinutes()
+    {
+        var entries = await CreateProvider().GetRecentActivity(CancellationToken.None);
+
+        Assert.That(entries.Select(entry => entry.Title), Is.EqualTo(new[] { "Grand Theft Auto VI", "ARC Raiders" }));
+
+        var gta = entries[0];
+        Assert.That(gta.Platform, Is.EqualTo(ActivityPlatform.Psn));
+        Assert.That(gta.TitleId, Is.EqualTo("PPSA01547_00"));
+        Assert.That(gta.LastPlayed, Is.EqualTo(new DateTime(2026, 12, 18, 17, 40, 45, 120, DateTimeKind.Utc)));
+        Assert.That(gta.LastPlayed!.Value.Kind, Is.EqualTo(DateTimeKind.Utc));
+        Assert.That(gta.LifetimeMinutes, Is.EqualTo(142 * 60 + 30));
+        Assert.That(gta.RecentMinutes, Is.Null);
+        Assert.That(gta.StoreUrl, Is.EqualTo("https://store.playstation.com/concept/10000730"));
+        Assert.That(gta.ImageUrls, Is.EqualTo(new[] { "https://image.api.playstation.com/vulcan/ap/rnd/202606/1818/gta.png" }));
+
+        var arc = entries[1];
+        Assert.That(arc.StoreUrl, Is.Null);
+        Assert.That(arc.ImageUrls, Is.EqualTo(new[]
+        {
+            "https://image.api.playstation.com/vulcan/ap/rnd/arc-gb.png",
+            "https://image.api.playstation.com/vulcan/ap/rnd/arc.png"
+        }));
+
+        var titlesRequest = _psn.Requests.Single(request => request.Url.Contains("/gamelist/"));
+        Assert.That(titlesRequest.Url, Does.Contain("categories=ps4_game,ps5_native_game"));
+        Assert.That(titlesRequest.Authorization, Is.EqualTo("Bearer access-1"));
+    }
+
+    [Test]
+    public async Task SignsInAgainOnceWhenTheAccessTokenIsRejected()
+    {
+        var calls = 0;
+        _psn.Titles = () => ++calls == 1
+            ? FakePsn.Json(HttpStatusCode.Unauthorized, "{}")
+            : FakePsn.Json(HttpStatusCode.OK, Titles);
+
+        var entries = await CreateProvider().GetRecentActivity(CancellationToken.None);
+
+        Assert.That(entries, Has.Count.EqualTo(2));
+        Assert.That(calls, Is.EqualTo(2));
+        Assert.That(_psn.TokenGrantTypes, Is.EqualTo(new[] { "grant_type=authorization_code", "grant_type=refresh_token" }));
+    }
+
+    [Test]
+    public void ThrowsWhenAccessIsStillRejectedAfterSigningInAgain()
+    {
+        _psn.Titles = () => FakePsn.Json(HttpStatusCode.Unauthorized, "{}");
+
+        Assert.ThrowsAsync<HttpRequestException>(() => CreateProvider().GetRecentActivity(CancellationToken.None));
+    }
+
+    [Test]
+    public void ThrowsWhenTheNpssoIsRejected()
+    {
+        _psn.Authorize = () => FakePsn.Redirect("com.scee.psxandroid.scecompcall://redirect/?error=login_required");
+
+        Assert.ThrowsAsync<PsnAuthException>(() => CreateProvider().GetRecentActivity(CancellationToken.None));
+    }
+
+    [TestCase("PT142H30M33S", 8550)]
+    [TestCase("PT6M6S", 6)]
+    [TestCase("PT45S", 0)]
+    [TestCase("P1DT2H", 1560)]
+    [TestCase("", null)]
+    [TestCase("not a duration", null)]
+    public void ParsesIsoDurationsIntoMinutes(string duration, int? expected)
+    {
+        Assert.That(PsnActivityProvider.ParseDurationMinutes(duration), Is.EqualTo(expected));
+    }
+
+    private PsnActivityProvider CreateProvider()
+    {
+        var factory = new FakePsnHttpClientFactory(_psn);
+        return new PsnActivityProvider(factory, new PsnAuthClient(factory, NullLogger<PsnAuthClient>.Instance, _clock), _clock);
+    }
+}
