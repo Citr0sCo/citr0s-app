@@ -1,4 +1,5 @@
 using Citr0sApp.Api.Data;
+using Citr0sApp.Api.Features.YearReview;
 
 namespace Citr0sApp.Api.Features.Activity;
 
@@ -17,6 +18,7 @@ public sealed class ActivityPoller : BackgroundService
     private readonly ILogger<ActivityPoller> _logger;
     private readonly TimeProvider _timeProvider;
     private readonly GenreLookup _genreLookup;
+    private readonly YearReviewSettings _yearReviewSettings;
     private DateTime? _lastPrunedAt;
 
     public ActivityPoller(
@@ -25,7 +27,8 @@ public sealed class ActivityPoller : BackgroundService
         IServiceScopeFactory scopeFactory,
         ILogger<ActivityPoller> logger,
         TimeProvider timeProvider,
-        GenreLookup genreLookup)
+        GenreLookup genreLookup,
+        YearReviewSettings yearReviewSettings)
     {
         _providers = providers.ToList();
         _cache = cache;
@@ -33,6 +36,7 @@ public sealed class ActivityPoller : BackgroundService
         _logger = logger;
         _timeProvider = timeProvider;
         _genreLookup = genreLookup;
+        _yearReviewSettings = yearReviewSettings;
     }
 
     public static TimeSpan GetInterval()
@@ -81,6 +85,13 @@ public sealed class ActivityPoller : BackgroundService
 
             if (_lastPrunedAt == null || now - _lastPrunedAt >= TimeSpan.FromDays(1))
             {
+                // A year's review is saved before cleanup removes any of the rows it is built from.
+                var savedYears = await new YearReviews(context, _yearReviewSettings)
+                    .SaveYearsBeforePruning(now - ActivityRetention.HourRetention, AchievementSync.HistoryStart(now), now, cancellationToken)
+                    .ConfigureAwait(false);
+                if (savedYears.Count > 0)
+                    _logger.LogInformation("Saved the year in review for {Years} before cleaning up its detailed data.", string.Join(", ", savedYears));
+
                 var pruned = await ActivityRetention.Prune(context, now, cancellationToken).ConfigureAwait(false);
                 _lastPrunedAt = now;
                 if (pruned.Snapshots + pruned.Hours + pruned.Titles + pruned.Unlocks > 0)

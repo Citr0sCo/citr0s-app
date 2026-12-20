@@ -1,0 +1,247 @@
+using Citr0sApp.Api.Data.Records;
+using Citr0sApp.Api.Features.Activity;
+using Citr0sApp.Api.Features.YearReview.Types;
+
+namespace Citr0sApp.Api.Features.YearReview;
+
+/// <summary>Builds a year's review from hourly playtime, titles and unlocks. Pure: callers load the rows.</summary>
+public static class YearReviewBuilder
+{
+    public const int TopGameCount = 10;
+    public const int TopGenreCount = 8;
+    public const int RarestCount = 5;
+    public const int TopUnlockGameCount = 5;
+
+    private static readonly (string Label, int From, int To)[] TimesOfDay =
+    {
+        ("Night", 0, 6),
+        ("Morning", 6, 12),
+        ("Afternoon", 12, 18),
+        ("Evening", 18, 24)
+    };
+
+    private static readonly DayOfWeek[] Week =
+    {
+        DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday
+    };
+
+    /// <summary>The UTC instants a local calendar year starts and ends at.</summary>
+    public static (DateTime Start, DateTime End) YearRange(int year, TimeZoneInfo timeZone)
+    {
+        return (TimeZoneInfo.ConvertTimeToUtc(new DateTime(year, 1, 1, 0, 0, 0, DateTimeKind.Unspecified), timeZone),
+            TimeZoneInfo.ConvertTimeToUtc(new DateTime(year + 1, 1, 1, 0, 0, 0, DateTimeKind.Unspecified), timeZone));
+    }
+
+    public static Types.YearReview Build(
+        int year,
+        TimeZoneInfo timeZone,
+        IEnumerable<PlaytimeHourRecord> hours,
+        IReadOnlyDictionary<(string Platform, string TitleId), GameTitleRecord> titles,
+        IEnumerable<AchievementUnlockRecord> unlocks,
+        DateTime now)
+    {
+        DateTime Local(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), timeZone);
+
+        var localHours = hours
+            .Select(hour => (Hour: hour, Local: Local(hour.HourStart)))
+            .Where(item => item.Local.Year == year && item.Hour.Minutes > 0)
+            .ToList();
+        var localUnlocks = unlocks
+            .Select(unlock => (Unlock: unlock, Local: Local(unlock.UnlockedAt)))
+            .Where(item => item.Local.Year == year)
+            .ToList();
+
+        return new Types.YearReview
+        {
+            Year = year,
+            IsPartial = Local(now).Year == year,
+            GeneratedAt = now,
+            TimeZone = timeZone.Id,
+            Playtime = localHours.Count == 0 ? null : BuildPlaytime(localHours, titles),
+            Achievements = localUnlocks.Count == 0 ? null : BuildAchievements(localUnlocks)
+        };
+    }
+
+    private static PlaytimeSummary BuildPlaytime(List<(PlaytimeHourRecord Hour, DateTime Local)> hours, IReadOnlyDictionary<(string, string), GameTitleRecord> titles)
+    {
+        var total = hours.Sum(item => item.Hour.Minutes);
+        var games = Games(hours.Select(item => item.Hour), titles, total);
+
+        var days = hours
+            .GroupBy(item => DateOnly.FromDateTime(item.Local))
+            .Select(group => (Date: group.Key, Minutes: group.Sum(item => item.Hour.Minutes)))
+            .Where(day => day.Minutes >= 1)
+            .OrderBy(day => day.Date)
+            .ToList();
+        var busiest = days.OrderByDescending(day => day.Minutes).ThenBy(day => day.Date).FirstOrDefault();
+
+        return new PlaytimeSummary
+        {
+            TrackedFrom = DateOnly.FromDateTime(hours.Min(item => item.Local)),
+            TotalMinutes = Round(total),
+            GamesPlayed = games.Count,
+            DaysPlayed = days.Count,
+            LongestStreak = LongestStreak(days.Select(day => day.Date).ToList()),
+            BusiestDay = days.Count == 0 ? null : new DayMinutes { Date = busiest.Date, Minutes = Round(busiest.Minutes) },
+            Platforms = hours
+                .GroupBy(item => item.Hour.Platform)
+                .Select(group => new PlatformMinutes
+                {
+                    Platform = group.Key,
+                    Minutes = Round(group.Sum(item => item.Hour.Minutes)),
+                    GamesPlayed = group.Select(item => item.Hour.TitleId).Distinct().Count()
+                })
+                .OrderByDescending(platform => platform.Minutes)
+                .ToList(),
+            TopGames = games.Take(TopGameCount).ToList(),
+            Months = Enumerable.Range(1, 12).Select(month =>
+            {
+                var inMonth = hours.Where(item => item.Local.Month == month).Select(item => item.Hour).ToList();
+                var monthTotal = inMonth.Sum(hour => hour.Minutes);
+                var monthGames = Games(inMonth, titles, monthTotal);
+                return new MonthPlaytime
+                {
+                    Month = month,
+                    Minutes = Round(monthTotal),
+                    GamesPlayed = monthGames.Count,
+                    TopGame = monthGames.FirstOrDefault()
+                };
+            }).ToList(),
+            Weekdays = Week.Select(day => new WeekdayMinutes
+            {
+                Day = day,
+                Minutes = Round(hours.Where(item => item.Local.DayOfWeek == day).Sum(item => item.Hour.Minutes))
+            }).ToList(),
+            TimesOfDay = TimesOfDay.Select(slot => new TimeOfDayMinutes
+            {
+                Label = slot.Label,
+                FromHour = slot.From,
+                ToHour = slot.To,
+                Minutes = Round(hours.Where(item => item.Local.Hour >= slot.From && item.Local.Hour < slot.To).Sum(item => item.Hour.Minutes))
+            }).ToList(),
+            Genres = GenreTotals(games, total)
+        };
+    }
+
+    /// <summary>Per-title totals, most played first. Minutes are rounded only here, so totals add up.</summary>
+    private static List<GameMinutes> Games(IEnumerable<PlaytimeHourRecord> hours, IReadOnlyDictionary<(string, string), GameTitleRecord> titles, double total)
+    {
+        return hours
+            .GroupBy(hour => (hour.Platform, hour.TitleId))
+            .Select(group =>
+            {
+                titles.TryGetValue(group.Key, out var title);
+                var minutes = group.Sum(hour => hour.Minutes);
+                return new GameMinutes
+                {
+                    Platform = group.Key.Platform,
+                    TitleId = group.Key.TitleId,
+                    Title = title?.Title ?? group.Key.TitleId,
+                    ImageUrl = title?.ImageUrl,
+                    Minutes = Round(minutes),
+                    Share = total > 0 ? minutes / total : 0,
+                    Genres = GenreNames.Normalize(title?.Genres)
+                };
+            })
+            .Where(game => game.Minutes > 0)
+            .OrderByDescending(game => game.Share)
+            .ThenBy(game => game.Title, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>A game's minutes are split evenly between its genres; games without genres are left out of the shares' total.</summary>
+    private static List<GenreMinutes> GenreTotals(List<GameMinutes> games, double total)
+    {
+        var byGenre = new Dictionary<string, double>();
+        foreach (var game in games.Where(game => game.Genres.Count > 0))
+        {
+            var minutes = game.Share * total / game.Genres.Count;
+            foreach (var genre in game.Genres)
+                byGenre[genre] = byGenre.GetValueOrDefault(genre) + minutes;
+        }
+
+        var classified = byGenre.Values.Sum();
+        return byGenre
+            .OrderByDescending(pair => pair.Value)
+            .ThenBy(pair => pair.Key, StringComparer.Ordinal)
+            .Take(TopGenreCount)
+            .Select(pair => new GenreMinutes { Genre = pair.Key, Minutes = Round(pair.Value), Share = classified > 0 ? pair.Value / classified : 0 })
+            .ToList();
+    }
+
+    private static DayStreak? LongestStreak(List<DateOnly> days)
+    {
+        if (days.Count == 0)
+            return null;
+
+        DayStreak best = new() { Days = 1, From = days[0], To = days[0] };
+        var start = days[0];
+        for (var i = 1; i < days.Count; i++)
+        {
+            if (days[i] != days[i - 1].AddDays(1))
+                start = days[i];
+
+            var length = days[i].DayNumber - start.DayNumber + 1;
+            if (length > best.Days)
+                best = new DayStreak { Days = length, From = start, To = days[i] };
+        }
+
+        return best;
+    }
+
+    private static AchievementSummary BuildAchievements(List<(AchievementUnlockRecord Unlock, DateTime Local)> unlocks)
+    {
+        var days = unlocks
+            .GroupBy(item => DateOnly.FromDateTime(item.Local))
+            .Select(group => new DayCount { Date = group.Key, Count = group.Count() })
+            .ToList();
+        var psn = unlocks.Where(item => item.Unlock.Platform == ActivityPlatform.Psn).Select(item => item.Unlock).ToList();
+
+        return new AchievementSummary
+        {
+            Total = unlocks.Count,
+            DaysWithUnlocks = days.Count,
+            BusiestDay = days.OrderByDescending(day => day.Count).ThenBy(day => day.Date).FirstOrDefault(),
+            Platforms = unlocks
+                .GroupBy(item => item.Unlock.Platform)
+                .Select(group => new PlatformCount { Platform = group.Key, Count = group.Count() })
+                .OrderByDescending(platform => platform.Count)
+                .ToList(),
+            Months = Enumerable.Range(1, 12).Select(month => new MonthCount { Month = month, Count = unlocks.Count(item => item.Local.Month == month) }).ToList(),
+            Weekdays = Week.Select(day => new WeekdayCount { Day = day, Count = unlocks.Count(item => item.Local.DayOfWeek == day) }).ToList(),
+            TopGames = unlocks
+                .GroupBy(item => (item.Unlock.Platform, item.Unlock.TitleId))
+                .Select(group => new GameCount { Platform = group.Key.Platform, Title = group.First().Unlock.TitleName, Count = group.Count() })
+                .OrderByDescending(game => game.Count)
+                .ThenBy(game => game.Title, StringComparer.OrdinalIgnoreCase)
+                .Take(TopUnlockGameCount)
+                .ToList(),
+            Rarest = unlocks
+                .Where(item => item.Unlock.RarityPercent.HasValue)
+                .OrderBy(item => item.Unlock.RarityPercent)
+                .ThenBy(item => item.Unlock.UnlockedAt)
+                .Take(RarestCount)
+                .Select(item => new RareUnlock
+                {
+                    Platform = item.Unlock.Platform,
+                    Title = item.Unlock.TitleName,
+                    Name = item.Unlock.Name,
+                    IconUrl = item.Unlock.IconUrl,
+                    RarityPercent = item.Unlock.RarityPercent!.Value,
+                    TrophyType = item.Unlock.TrophyType,
+                    UnlockedAt = DateTime.SpecifyKind(item.Unlock.UnlockedAt, DateTimeKind.Utc)
+                })
+                .ToList(),
+            Trophies = psn.Count == 0 ? null : new TrophyTally
+            {
+                Platinum = psn.Count(unlock => unlock.TrophyType == "platinum"),
+                Gold = psn.Count(unlock => unlock.TrophyType == "gold"),
+                Silver = psn.Count(unlock => unlock.TrophyType == "silver"),
+                Bronze = psn.Count(unlock => unlock.TrophyType == "bronze")
+            },
+            Gamerscore = unlocks.Where(item => item.Unlock.Platform == ActivityPlatform.Xbox).Sum(item => item.Unlock.Gamerscore ?? 0)
+        };
+    }
+
+    private static int Round(double minutes) => (int)Math.Round(minutes, MidpointRounding.AwayFromZero);
+}

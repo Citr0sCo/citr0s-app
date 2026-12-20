@@ -15,7 +15,7 @@ partial class DatabaseContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220111327_AddAchievementUnlocks";
+    public override string LastMigrationId => "20261220112742_AddYearReviews";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -203,6 +203,23 @@ partial class DatabaseContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Platform", "TitleId", "CapturedAt");
 
                 b.ToTable("playtime_snapshots");
+            });
+
+        modelBuilder.Entity("Citr0sApp.Api.Data.Records.YearReviewRecord", b =>
+            {
+                b.Property<int>("Year")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime>("GeneratedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Json")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Year");
+
+                b.ToTable("year_reviews");
             });
 #pragma warning restore 612, 618
     }
