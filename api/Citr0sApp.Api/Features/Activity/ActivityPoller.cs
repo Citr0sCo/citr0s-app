@@ -142,6 +142,18 @@ public sealed class ActivityPoller : BackgroundService
             _logger.LogWarning(exception, "Recording {Platform} playtime snapshots failed.", provider.Platform);
         }
 
+        // The saved profile only fills a gap: if the database fails, the live result is still published.
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var profiles = new PlatformProfileStore(scope.ServiceProvider.GetRequiredService<DatabaseContext>());
+            await profiles.SaveOrRestore(provider.Platform, result, now, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(exception, "Saving or restoring the {Platform} profile failed.", provider.Platform);
+        }
+
         _cache.Update(provider.Platform, result, now);
 
         if (provider is IAchievementReader reader && result.AchievementTitles.Count > 0)

@@ -15,7 +15,7 @@ partial class DatabaseContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220125409_AddCommunityStats";
+    public override string LastMigrationId => "20261220154958_AddPlatformProfiles";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -156,6 +156,34 @@ partial class DatabaseContextModelSnapshot : ModelSnapshot
                 b.HasKey("Platform", "TitleId");
 
                 b.ToTable("game_titles");
+            });
+
+        modelBuilder.Entity("Citr0sApp.Api.Data.Records.PlatformProfileRecord", b =>
+            {
+                b.Property<string>("Platform")
+                    .HasMaxLength(16)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("AvatarUrl")
+                    .HasColumnType("TEXT");
+
+                b.Property<int?>("Gamerscore")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Url")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Platform");
+
+                b.ToTable("platform_profiles");
             });
 
         modelBuilder.Entity("Citr0sApp.Api.Data.Records.PlaytimeHourRecord", b =>
