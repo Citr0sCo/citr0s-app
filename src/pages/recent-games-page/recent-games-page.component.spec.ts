@@ -196,7 +196,7 @@ describe('RecentGamesPageComponent', () => {
         expect(page().querySelectorAll('.game-card')[1].querySelector('.game-card__cover-placeholder')).not.toBeNull();
     });
 
-    it('should put each game\'s artwork behind its card, or its blurred cover when it has none', async () => {
+    it('should put each game\'s artwork behind its card, or its cover when it has none', async () => {
         const noImages: IRecentGame = {...brotato, titleId: '40', title: 'No Images'};
         const coverOnly: IRecentGame = {...brotato, titleId: '50', title: 'Cover Only', imageUrls: ['https://img/cover-only.png']};
         await create('/activity/steam', {...steam, games: [hades, coverOnly, noImages]});
@@ -204,10 +204,8 @@ describe('RecentGamesPageComponent', () => {
         const backdrop = (card: Element) => card.querySelector('.game-card__backdrop');
 
         expect(backdrop(cards[0])?.querySelector('img')?.getAttribute('src')).toBe('https://img/hades-art.jpg');
-        expect(backdrop(cards[0])?.classList).not.toContain('game-card__backdrop--cover');
         expect(backdrop(cards[0])?.getAttribute('aria-hidden')).toBe('true');
         expect(backdrop(cards[1])?.querySelector('img')?.getAttribute('src')).toBe('https://img/cover-only.png');
-        expect(backdrop(cards[1])?.classList).toContain('game-card__backdrop--cover');
         expect(backdrop(cards[2])).toBeNull();
 
         backdrop(cards[0])!.querySelector('img')!.dispatchEvent(new Event('error'));

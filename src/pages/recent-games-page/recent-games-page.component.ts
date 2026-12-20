@@ -17,12 +17,6 @@ const PLATFORMS: Record<ActivityPlatform, { name: string, icon: string, unlockNo
 const PLATFORM_ORDER: ActivityPlatform[] = ['steam', 'psn', 'xbox'];
 const HERO_ART = 3;
 
-/** A game card's background: its wide artwork, or its cover (blurred) when it has none. */
-export interface IGameBackdrop {
-    url: string;
-    isCover: boolean;
-}
-
 export interface ICommunitySummary {
     completionCompared: number;
     completionAboveAverage: number;
@@ -190,12 +184,13 @@ export class RecentGamesPageComponent implements OnInit, OnDestroy {
         return unlock.rarityPercent !== null && unlock.rarityPercent < 10;
     }
 
-    public getBackdrop(game: IRecentGame): IGameBackdrop | null {
+    /** The image a card's colour comes from: its wide artwork, otherwise its cover. Blurred, so either gives the same wash. */
+    public getBackdrop(game: IRecentGame): string | null {
         if (this._failedBackdrops.has(this.getGameKey(game)))
             return null;
         if (game.artUrl)
-            return {url: game.artUrl, isCover: false};
-        return this.hasCover(game) ? {url: game.imageUrls[0], isCover: true} : null;
+            return game.artUrl;
+        return this.hasCover(game) ? game.imageUrls[0] : null;
     }
 
     public onBackdropError(game: IRecentGame): void {

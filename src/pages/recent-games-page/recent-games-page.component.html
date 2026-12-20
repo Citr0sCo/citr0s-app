@@ -81,9 +81,9 @@
         <ol class="game-list">
             @for (game of recentGames.games; track getGameKey(game)) {
                 <li class="game-card">
-                    @if (getBackdrop(game); as backdrop) {
-                        <div class="game-card__backdrop" [class.game-card__backdrop--cover]="backdrop.isCover" aria-hidden="true">
-                            <img class="game-card__backdrop-image" [src]="backdrop.url" alt="" loading="lazy" (error)="onBackdropError(game)">
+                    @if (getBackdrop(game); as backdropUrl) {
+                        <div class="game-card__backdrop" aria-hidden="true">
+                            <img class="game-card__backdrop-image" [src]="backdropUrl" alt="" loading="lazy" (error)="onBackdropError(game)">
                         </div>
                     }
                     <div class="game-card__header">
