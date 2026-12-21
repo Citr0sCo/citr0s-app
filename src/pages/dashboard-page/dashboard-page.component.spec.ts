@@ -639,6 +639,77 @@ describe('DashboardPageComponent', () => {
         });
     });
 
+    describe('Server status history', () => {
+        const heartbeat = (minute: number) => ({ status: 1, time: new Date(Date.UTC(2026, 11, 21, 12, minute)).toISOString(), ping: 20, message: '' });
+        const monitorWith = (count: number): IUptimeKumaMonitor => ({
+            id: 1, name: 'Test', groupName: 'Test', isUp: true, uptime24Hours: 1,
+            history: Array.from({ length: count }, (_, index) => heartbeat(index))
+        });
+
+        it('should fit as many 5px bars with 2px gaps as the width allows', () => {
+            expect(component.countHistorySlots(473)).toBe(67);
+            expect(component.countHistorySlots(5)).toBe(1);
+            expect(component.countHistorySlots(4)).toBe(0);
+            expect(component.countHistorySlots(0)).toBe(0);
+        });
+
+        it('should show the newest checks that fit, with the latest last', () => {
+            component.historySlots.set(4);
+
+            const slots = component.getHistorySlots(monitorWith(10));
+
+            expect(slots.map(slot => slot?.time)).toEqual([
+                '2026-12-21T12:06:00.000Z', '2026-12-21T12:07:00.000Z', '2026-12-21T12:08:00.000Z', '2026-12-21T12:09:00.000Z'
+            ]);
+        });
+
+        it('should pad a short history on the left so the bars line up', () => {
+            component.historySlots.set(5);
+
+            const slots = component.getHistorySlots(monitorWith(2));
+
+            expect(slots.length).toBe(5);
+            expect(slots.slice(0, 3)).toEqual([null, null, null]);
+            expect(slots[4]?.time).toBe('2026-12-21T12:01:00.000Z');
+        });
+
+        it('should show the whole history until the track has been measured', () => {
+            component.historySlots.set(0);
+
+            expect(component.getHistorySlots(monitorWith(3)).length).toBe(3);
+        });
+
+        it('should draw only the bars that fit inside the row', async () => {
+            mockSteamApiService.getUserProfile.and.returnValue(of(mockProfile));
+            mockSteamApiService.getUserProfileDecoration.and.returnValue(
+                of({ avatarBorder: 'https://example.com/border.png', profileBackground: 'https://example.com/bg.png' })
+            );
+            mockActivityService.getActivity.and.returnValue(of(mockActivity));
+            mockSteamApiService.getOwnedGameStats.and.returnValue(of(mockOwnedGameStats));
+            mockUptimeKumaService.getStatus.and.returnValue(of({
+                retrievedAt: new Date().toISOString(),
+                monitors: [monitorWith(120), monitorWith(3)]
+            }));
+
+            component.ngOnInit();
+            fixture.detectChanges();
+            await new Promise(resolve => setTimeout(resolve, 50));
+            fixture.detectChanges();
+
+            const tracks: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.server-row__history'));
+            expect(tracks.length).toBe(2);
+
+            for (const track of tracks) {
+                const bars = track.querySelectorAll('.history-bar');
+                expect(bars.length).toBe(component.historySlots());
+                expect(track.scrollWidth).toBeLessThanOrEqual(track.clientWidth);
+            }
+
+            expect(component.historySlots()).toBeGreaterThan(0);
+            expect(tracks[1].querySelectorAll('.history-bar--empty').length).toBe(component.historySlots() - 3);
+        });
+    });
+
     describe('Console status', () => {
         const profile = { name: 'n', url: 'u', avatarUrl: null };
 

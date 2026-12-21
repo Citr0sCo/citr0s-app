@@ -325,9 +325,13 @@
                             <span class="status-dot status-dot--{{ getMonitorStatusClass(monitor) }}" aria-hidden="true"></span>
                             <strong class="server-row__name-text">{{ monitor.name }}</strong>
                         </div>
-                        <div class="server-row__history" *ngIf="monitor.history.length" aria-label="Recent uptime history">
-                            @for (heartbeat of monitor.history; track $index) {
-                                <span class="history-bar history-bar--{{ getHeartbeatStatusClass(heartbeat.status) }}" [title]="heartbeat.time | date : 'MMM d, HH:mm' : 'UTC'" aria-hidden="true"></span>
+                        <div #historyTrack class="server-row__history" *ngIf="monitor.history.length" aria-label="Recent uptime history">
+                            @for (heartbeat of getHistorySlots(monitor); track $index) {
+                                @if (heartbeat) {
+                                    <span class="history-bar history-bar--{{ getHeartbeatStatusClass(heartbeat.status) }}" [title]="heartbeat.time | date : 'MMM d, HH:mm' : 'UTC'" aria-hidden="true"></span>
+                                } @else {
+                                    <span class="history-bar history-bar--empty" aria-hidden="true"></span>
+                                }
                             }
                         </div>
                         <div class="server-row__meta">

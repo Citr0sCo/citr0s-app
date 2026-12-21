@@ -1,4 +1,16 @@
-import {ChangeDetectionStrategy, Component, inject, LOCALE_ID, OnDestroy, OnInit} from '@angular/core';
+import {
+    AfterViewInit,
+    ChangeDetectionStrategy,
+    Component,
+    ElementRef,
+    inject,
+    LOCALE_ID,
+    OnDestroy,
+    OnInit,
+    QueryList,
+    signal,
+    ViewChildren
+} from '@angular/core';
 import {formatDate} from '@angular/common';
 import {Subject, takeUntil} from 'rxjs';
 import {SteamApiService} from "../../services/steam-api/steam-api.service";
@@ -35,7 +47,11 @@ export interface ILibraryStat {
     value: string;
     label: string;
 }
-import {IUptimeKumaMonitor, IUptimeKumaStatus} from "../../services/uptime-kuma/types/uptime-kuma-status.type";
+import {
+    IUptimeKumaHeartbeat,
+    IUptimeKumaMonitor,
+    IUptimeKumaStatus
+} from "../../services/uptime-kuma/types/uptime-kuma-status.type";
 
 @Component({
     selector: 'welcome-page',
@@ -44,7 +60,7 @@ import {IUptimeKumaMonitor, IUptimeKumaStatus} from "../../services/uptime-kuma/
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
-export class DashboardPageComponent implements OnInit, OnDestroy {
+export class DashboardPageComponent implements OnInit, AfterViewInit, OnDestroy {
 
     public currentYear: number = 0;
     public profile: ISteamUserProfile | null = null;
@@ -56,6 +72,11 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     public isUptimeKumaLoading: boolean = true;
     public serverAddressCopied: boolean = false;
     public SteamUserStatus = SteamUserStatus;
+    /**
+     * How many heartbeat bars fit across a monitor's history, as Uptime Kuma's own status page does it:
+     * the newest checks that fit, not a fixed time window. 0 until the history has been measured.
+     */
+    public readonly historySlots = signal(0);
     /** Trophy colours are data rather than CSS so the component stays inside its style budget. */
     public readonly trophyTiers: { key: keyof ITrophyCounts, colour: string }[] = [
         {key: 'platinum', colour: '#b9d3ee'},
@@ -79,6 +100,14 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     /** Steam's profile link and library card come from /api/steam, so only the consoles are listed here. */
     private readonly _consolePlatforms: ActivityPlatform[] = ['psn', 'xbox', 'nintendo'];
     private readonly _numberFormat: Intl.NumberFormat = new Intl.NumberFormat('en-GB');
+
+    /** Must match .history-bar's width and .server-row__history's gap in the stylesheet. */
+    private readonly _historyBarWidth: number = 5;
+    private readonly _historyBarGap: number = 2;
+    private _historyResizeObserver: ResizeObserver | null = null;
+
+    @ViewChildren('historyTrack')
+    private readonly _historyTracks!: QueryList<ElementRef<HTMLElement>>;
 
     private readonly _destroy: Subject<void> = new Subject();
     private readonly _steamApiService: SteamApiService = inject(SteamApiService);
@@ -348,6 +377,22 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
         }
     }
 
+    /**
+     * The newest heartbeats that fit, oldest first, so the latest check is on the right.
+     * A monitor with fewer checks than fit is padded on the left with empty slots (null),
+     * so every row's bars line up.
+     */
+    public getHistorySlots(monitor: IUptimeKumaMonitor): (IUptimeKumaHeartbeat | null)[] {
+        const slots = this.historySlots();
+
+        if (slots <= 0)
+            return monitor.history;
+
+        const shown = monitor.history.slice(-slots);
+
+        return [...new Array<null>(slots - shown.length).fill(null), ...shown];
+    }
+
     public displayUptime(uptime: number): string {
         return `${(uptime * 100).toFixed(2)}%`;
     }
@@ -369,7 +414,37 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
         }
     }
 
+    private observeFirstHistoryTrack(): void {
+        const track = this._historyTracks.first?.nativeElement;
+
+        this._historyResizeObserver?.disconnect();
+
+        if (track)
+            this._historyResizeObserver?.observe(track);
+    }
+
+    public ngAfterViewInit(): void {
+        if (typeof ResizeObserver === 'undefined')
+            return;
+
+        // Every history track sits in the same grid column, so measuring the first measures them all.
+        this._historyResizeObserver = new ResizeObserver((entries) => {
+            const width = entries[entries.length - 1].contentRect.width;
+            this.historySlots.set(this.countHistorySlots(width));
+        });
+
+        this.observeFirstHistoryTrack();
+        this._historyTracks.changes
+            .pipe(takeUntil(this._destroy))
+            .subscribe(() => this.observeFirstHistoryTrack());
+    }
+
+    public countHistorySlots(width: number): number {
+        return Math.max(0, Math.floor((width + this._historyBarGap) / (this._historyBarWidth + this._historyBarGap)));
+    }
+
     public ngOnDestroy(): void {
+        this._historyResizeObserver?.disconnect();
         this._destroy.next();
         this._destroy.complete();
     }
