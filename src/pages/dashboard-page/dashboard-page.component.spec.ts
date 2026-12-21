@@ -425,6 +425,8 @@ describe('DashboardPageComponent', () => {
             const tiles = Array.from(card.querySelectorAll('.library-stats__tile')).map(tile => `${tile.querySelector('.library-stats__value')?.textContent?.trim()} ${tile.querySelector('.library-stats__label')?.textContent?.trim()}`);
             expect(tiles).toEqual(['2 Played', '1 Active recently', '1h 35m Tracked playtime', '1 Day played']);
             expect(card.querySelector('.card-heading__eyebrow')?.textContent?.trim()).toBe('Nintendo library');
+            expect(card.querySelector('img.library-logo')?.getAttribute('src')).toBe('assets/apps/nintendo-switch.svg');
+            expect(page.querySelector('.dashboard-card--library.dashboard-card--psn i.library-logo')).not.toBeNull();
             expect(card.querySelector('.library-note')?.textContent?.trim()).toBe('Recorded by this dashboard since Dec 21, 2026. Nintendo shares no library or lifetime figures.');
             expect(page.querySelector('.dashboard-card--library.dashboard-card--psn .library-note')).toBeNull();
         });
