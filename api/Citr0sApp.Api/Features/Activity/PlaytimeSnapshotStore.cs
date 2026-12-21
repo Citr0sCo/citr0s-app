@@ -29,6 +29,11 @@ public sealed class PlaytimeSnapshotStore
                 .FirstOrDefaultAsync(cancellationToken)
                 .ConfigureAwait(false);
 
+            // A total the dashboard tracked itself starts at nothing, so the hours are kept equal to it.
+            // Checked on every poll: it also fills in the minutes a first snapshot only took as its baseline.
+            if (entry.LifetimeIsTracked)
+                await AddTrackedHours(entry, latest, capturedAt, cancellationToken).ConfigureAwait(false);
+
             if (latest != null && latest.LifetimeMinutes == entry.LifetimeMinutes && latest.LastPlayedAt == entry.LastPlayed)
                 continue;
 
@@ -43,7 +48,7 @@ public sealed class PlaytimeSnapshotStore
                 CapturedAt = capturedAt
             });
 
-            if (latest != null)
+            if (latest != null && !entry.LifetimeIsTracked)
             {
                 var slices = PlaytimeAttribution.Split(
                     new PlaytimeAttribution.Observation(latest.LifetimeMinutes, AsUtc(latest.LastPlayedAt), AsUtc(latest.CapturedAt)),
@@ -90,6 +95,33 @@ public sealed class PlaytimeSnapshotStore
             }
         }
 
+        await _context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Adds to the hourly playtime whatever part of a tracked total it does not hold yet. Minutes
+    /// that follow the latest snapshot are placed as usual, after its last-played time; minutes the
+    /// hours never held (a first snapshot's) are placed to end at the last-played time.
+    /// </summary>
+    private async Task AddTrackedHours(ActivityEntry entry, PlaytimeSnapshotRecord? latest, DateTime capturedAt, CancellationToken cancellationToken)
+    {
+        if (entry.LifetimeMinutes is not { } total)
+            return;
+
+        var recorded = await _context.PlaytimeHours
+            .Where(hour => hour.Platform == entry.Platform && hour.TitleId == entry.TitleId)
+            .SumAsync(hour => hour.Minutes, cancellationToken)
+            .ConfigureAwait(false);
+        var held = (int)Math.Round(recorded);
+        if (held >= total)
+            return;
+
+        var previous = latest != null && latest.LifetimeMinutes == held
+            ? new PlaytimeAttribution.Observation(held, AsUtc(latest.LastPlayedAt), AsUtc(latest.CapturedAt))
+            : new PlaytimeAttribution.Observation(held, null, capturedAt);
+        var slices = PlaytimeAttribution.Split(previous, new PlaytimeAttribution.Observation(total, entry.LastPlayed, capturedAt));
+        await AddHours(entry, slices, cancellationToken).ConfigureAwait(false);
+        // Saved now, so the next entry's sum (and the next poll's) sees these hours.
         await _context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
