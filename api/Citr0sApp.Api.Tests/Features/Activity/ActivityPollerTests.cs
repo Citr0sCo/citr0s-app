@@ -205,6 +205,64 @@ public sealed class ActivityPollerTests
     }
 
     [Test]
+    public async Task CountsATrackedTotalFromNothingSoItsFirstMinutesReachTheHours()
+    {
+        // Nintendo's total is what the dashboard recorded, so even its first poll's minutes were played.
+        var total = 5;
+        var lastPlayed = new DateTime(2026, 12, 20, 11, 14, 0, DateTimeKind.Utc);
+        var provider = new FakeProvider(ActivityPlatform.Nintendo, () => new List<ActivityEntry> { Tracked(total, lastPlayed) });
+        var poller = CreatePoller(new ActivityFeedCache(), provider);
+
+        await poller.PollOnce(CancellationToken.None);
+        Assert.That(Query(context => context.PlaytimeHours.Select(hour => new { hour.HourStart, hour.Minutes }).ToList().Select(hour => (hour.HourStart.Hour, hour.Minutes))),
+            Is.EqualTo(new[] { (11, 5.0) }), "ends at the last-played time");
+
+        _time.Advance(TimeSpan.FromMinutes(15));
+        await poller.PollOnce(CancellationToken.None);
+        Assert.That(Query(context => context.PlaytimeHours.Sum(hour => hour.Minutes)), Is.EqualTo(5.0), "nothing new, nothing added");
+
+        _time.Advance(TimeSpan.FromHours(2));
+        total = 50;
+        lastPlayed = new DateTime(2026, 12, 20, 13, 30, 0, DateTimeKind.Utc);
+        await poller.PollOnce(CancellationToken.None);
+        var hours = Query(context => context.PlaytimeHours.OrderBy(hour => hour.HourStart).ToList());
+        Assert.That(hours.Select(hour => (hour.HourStart.Hour, hour.Minutes)), Is.EqualTo(new[] { (11, 5.0), (12, 15.0), (13, 30.0) }));
+    }
+
+    [Test]
+    public async Task FillsInATrackedTotalThatOnlyABaselineSnapshotHeld()
+    {
+        // A total first recorded before tracked totals counted: its snapshot holds 5 minutes, the hours none.
+        using (var scope = _services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<DatabaseContext>();
+            context.PlaytimeSnapshots.Add(new PlaytimeSnapshotRecord
+            {
+                Platform = ActivityPlatform.Nintendo, TitleId = "zelda", Title = "Zelda", LifetimeMinutes = 5,
+                LastPlayedAt = new DateTime(2026, 12, 20, 10, 53, 0, DateTimeKind.Utc), CapturedAt = new DateTime(2026, 12, 20, 10, 53, 0, DateTimeKind.Utc)
+            });
+            await context.SaveChangesAsync();
+        }
+        var provider = new FakeProvider(ActivityPlatform.Nintendo, () => new List<ActivityEntry> { Tracked(5, new DateTime(2026, 12, 20, 10, 53, 0, DateTimeKind.Utc)) });
+
+        await CreatePoller(new ActivityFeedCache(), provider).PollOnce(CancellationToken.None);
+
+        Assert.That(Query(context => context.PlaytimeHours.Sum(hour => hour.Minutes)), Is.EqualTo(5.0));
+        Assert.That(Query(context => context.PlaytimeSnapshots.Count()), Is.EqualTo(1), "the unchanged total needs no new snapshot");
+    }
+
+    private static ActivityEntry Tracked(int total, DateTime lastPlayed) => new()
+    {
+        Platform = ActivityPlatform.Nintendo,
+        TitleId = "zelda",
+        Title = "Zelda",
+        LastPlayed = lastPlayed,
+        RecentMinutes = total,
+        LifetimeMinutes = total,
+        LifetimeIsTracked = true
+    };
+
+    [Test]
     public async Task RecordsEveryPlayedTitleNotJustTheFeed()
     {
         var feed = Entry(ActivityPlatform.Steam, "1", 600, 60);

@@ -16,7 +16,7 @@ const PLATFORMS: Record<ActivityPlatform, { name: string, icon: string }> = {
     steam: {name: 'Steam', icon: 'fab fa-steam-symbol'},
     psn: {name: 'PlayStation', icon: 'fab fa-playstation'},
     xbox: {name: 'Xbox', icon: 'fab fa-xbox'},
-    nintendo: {name: 'Nintendo', icon: 'fas fa-gamepad'}
+    nintendo: {name: 'Nintendo', icon: 'icon-nintendo-switch'}
 };
 
 export interface IPlatformShare {

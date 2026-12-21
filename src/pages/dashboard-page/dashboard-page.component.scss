@@ -337,20 +337,20 @@ $cover-size: 38px;
     }
 }
 
-// PlayStation and Xbox profiles: a smaller version of the Steam profile, in the platform's colour.
+// Console profiles: a smaller version of the Steam profile, in the platform's colour. One column
+// as wide as the widest badge, so the badges share a width and their logos line up on the right.
 .console-badges {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
+    display: grid;
+    grid-template-columns: max-content;
+    justify-content: end;
     gap: 8px;
     margin: 0;
     padding: 0;
     list-style: none;
 
     @media (max-width: $tablet-width) {
-        flex-direction: row;
-        flex-wrap: wrap;
-        align-items: flex-start;
+        grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+        justify-content: stretch;
     }
 }
 
@@ -404,7 +404,9 @@ $cover-size: 38px;
         object-fit: cover;
     }
 
+    // Fills the badge, so the platform logo sits at its right edge.
     &__text {
+        flex: 1 1 auto;
         min-width: 0;
     }
 

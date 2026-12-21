@@ -34,7 +34,7 @@ export class YearSoFarCardComponent implements OnInit, OnDestroy {
         steam: {name: 'Steam', icon: 'fab fa-steam-symbol'},
         psn: {name: 'PlayStation', icon: 'fab fa-playstation'},
         xbox: {name: 'Xbox', icon: 'fab fa-xbox'},
-        nintendo: {name: 'Nintendo', icon: 'fas fa-gamepad'}
+        nintendo: {name: 'Nintendo', icon: 'icon-nintendo-switch'}
     };
     private readonly _destroy: Subject<void> = new Subject();
     private readonly _service: YearReviewService = inject(YearReviewService);
