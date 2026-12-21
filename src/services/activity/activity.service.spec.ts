@@ -48,7 +48,8 @@ describe('ActivityService', () => {
             lastPlayed: new Date('2026-12-19T21:14:00Z'),
             recentMinutes: 90,
             lifetimeMinutes: null,
-            recentIsPartial: false
+            recentIsPartial: false,
+            lifetimeIsTracked: false
         });
         expect(feed?.platforms).toEqual([{platform: 'steam', lastUpdatedAt: null, isStale: true, profile: null, library: null}]);
     });

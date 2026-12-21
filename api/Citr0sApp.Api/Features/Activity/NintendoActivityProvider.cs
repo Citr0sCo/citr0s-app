@@ -307,7 +307,9 @@ public sealed class NintendoPlayDayStore
             .OrderByDescending(game => game.LastPlayed)
             .ToList();
 
-        static ActivityEntry Entry(GameTotals game, bool withTotal) => new()
+        // Every entry carries the game's recorded total, marked as tracked as Nintendo has no lifetime
+        // figure; recent minutes are always set (0 when none) so they are never derived from snapshots.
+        static ActivityEntry Entry(GameTotals game) => new()
         {
             Platform = ActivityPlatform.Nintendo,
             TitleId = game.Newest.TitleId,
@@ -315,8 +317,9 @@ public sealed class NintendoPlayDayStore
             ImageUrls = new[] { game.Newest.ImageUrl, game.Newest.SmallImageUrl }.OfType<string>().ToList(),
             StoreUrl = game.Newest.StoreUrl,
             LastPlayed = game.LastPlayed,
-            RecentMinutes = game.Recent > 0 ? game.Recent : null,
-            LifetimeMinutes = withTotal ? game.Total : null
+            RecentMinutes = game.Recent,
+            LifetimeMinutes = game.Total,
+            LifetimeIsTracked = true
         };
 
         var lastPlayed = games.Count > 0 ? games[0].LastPlayed : (DateTime?)null;
@@ -331,9 +334,9 @@ public sealed class NintendoPlayDayStore
                 DaysPlayed = rows.Select(row => row.Date).Distinct().Count(),
                 TrackedSince = rows.Min(row => row.Date)
             },
-            Entries = games.Take(MaxEntries).Select(game => Entry(game, false)).ToList(),
-            Played = games.Where(game => game.Recent > 0).Select(game => Entry(game, true)).ToList(),
-            Titles = games.Select(game => Entry(game, false)).ToList(),
+            Entries = games.Take(MaxEntries).Select(Entry).ToList(),
+            Played = games.Where(game => game.Recent > 0).Select(Entry).ToList(),
+            Titles = games.Select(Entry).ToList(),
             Profile = player == null ? null : new PlatformProfile
             {
                 Name = player.Nickname,

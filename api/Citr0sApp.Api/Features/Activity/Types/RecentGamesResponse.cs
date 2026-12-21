@@ -26,6 +26,9 @@ public class RecentGame
     public bool RecentIsPartial { get; set; }
     public int? LifetimeMinutes { get; set; }
 
+    /// <summary>True when LifetimeMinutes is only what the dashboard recorded (Nintendo).</summary>
+    public bool LifetimeIsTracked { get; set; }
+
     /// <summary>Genres as the platform or its store names them; empty until looked up.</summary>
     public List<string> Genres { get; set; } = new();
 

@@ -38,7 +38,8 @@ describe('DashboardPageComponent', () => {
         lastPlayed: new Date('2026-12-19T21:00:00Z'),
         recentMinutes: 60,
         lifetimeMinutes: 100,
-        recentIsPartial: false
+        recentIsPartial: false,
+        lifetimeIsTracked: false
     };
 
     const xboxEntry: IActivityEntry = {
@@ -50,7 +51,8 @@ describe('DashboardPageComponent', () => {
         lastPlayed: new Date('2026-12-18T12:00:00Z'),
         recentMinutes: null,
         lifetimeMinutes: null,
-        recentIsPartial: false
+        recentIsPartial: false,
+        lifetimeIsTracked: false
     };
 
     const psnEntry: IActivityEntry = {
@@ -62,7 +64,8 @@ describe('DashboardPageComponent', () => {
         lastPlayed: new Date('2026-12-17T21:00:00Z'),
         recentMinutes: 120,
         lifetimeMinutes: 200,
-        recentIsPartial: true
+        recentIsPartial: true,
+        lifetimeIsTracked: false
     };
 
     const mockActivity: IActivityFeed = {
@@ -372,8 +375,9 @@ describe('DashboardPageComponent', () => {
                 storeUrl: 'https://ec.nintendo.com/apps/0400486024dec000/GB',
                 lastPlayed: new Date(2026, 11, 21, 7, 41),
                 recentMinutes: 5,
-                lifetimeMinutes: null,
-                recentIsPartial: false
+                lifetimeMinutes: 65,
+                recentIsPartial: false,
+                lifetimeIsTracked: true
             };
             const feed: IActivityFeed = {
                 entries: [...mockActivity.entries, nintendoEntry],
@@ -401,6 +405,9 @@ describe('DashboardPageComponent', () => {
             expect(groups.map(group => group.querySelector('.activity-group__name')?.textContent?.trim())).toEqual(['Steam', 'PlayStation', 'Xbox', 'Nintendo']);
             expect(groups[3].querySelector('.activity-group__link')?.getAttribute('href')).toBe('/activity/nintendo');
             expect(groups[3].textContent).toContain('5m in the last two weeks');
+            // Nintendo has no lifetime figure: the total is what the dashboard recorded, and says so.
+            const total = groups[3].querySelector('.activity-list__total') as HTMLElement;
+            expect(total.textContent?.replace(/\s+/g, ' ').trim()).toBe('1h 5mtracked');
             expect(page.querySelector('.dashboard-card--activity .card-heading__count')?.textContent?.trim()).toBe('4 games');
 
             const badge = page.querySelector('.dashboard-hero__side .console-badge--nintendo') as HTMLElement;

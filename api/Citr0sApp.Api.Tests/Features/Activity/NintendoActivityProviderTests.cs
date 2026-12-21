@@ -98,7 +98,8 @@ public sealed class NintendoActivityProviderTests
         var first = await provider.Poll(CancellationToken.None);
 
         var entry = first.Entries.Single();
-        Assert.That((entry.Platform, entry.TitleId, entry.Title, entry.RecentMinutes, entry.LifetimeMinutes), Is.EqualTo((ActivityPlatform.Nintendo, "A", "Zelda", (int?)5, (int?)null)));
+        Assert.That((entry.Platform, entry.TitleId, entry.Title, entry.RecentMinutes, entry.LifetimeMinutes), Is.EqualTo((ActivityPlatform.Nintendo, "A", "Zelda", (int?)5, (int?)5)));
+        Assert.That(entry.LifetimeIsTracked, Is.True, "Nintendo has no lifetime figure, only what the dashboard recorded");
         Assert.That(entry.LastPlayed, Is.EqualTo(_time.GetUtcNow().UtcDateTime), "today's minutes were first seen by this poll");
         Assert.That(first.Played.Single().LifetimeMinutes, Is.EqualTo(5), "the tracked total feeds the playtime history");
         Assert.That(first.Profile!.Name, Is.EqualTo("Citr0s"));
@@ -135,7 +136,8 @@ public sealed class NintendoActivityProviderTests
         var zelda = result.Entries[0];
         var metroid = result.Entries[1];
         Assert.That(zelda.RecentMinutes, Is.EqualTo(10));
-        Assert.That(metroid.RecentMinutes, Is.Null);
+        Assert.That(metroid.RecentMinutes, Is.EqualTo(0), "set, so it is never derived from snapshots");
+        Assert.That((zelda.LifetimeMinutes, metroid.LifetimeMinutes), Is.EqualTo(((int?)70, (int?)20)));
         Assert.That(metroid.LastPlayed, Is.EqualTo(new DateTime(2026, 12, 1, 23, 59, 59, DateTimeKind.Utc)), "a past day first seen later is placed at its end");
         Assert.That(result.Played.Select(entry => (entry.Title, entry.LifetimeMinutes)), Is.EqualTo(new[] { ("Zelda", (int?)70) }));
         Assert.That(result.Titles, Has.Count.EqualTo(2));

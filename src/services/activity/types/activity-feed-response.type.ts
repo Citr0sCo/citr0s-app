@@ -9,6 +9,8 @@ export interface IActivityEntryResponse {
     RecentMinutes: number | null;
     LifetimeMinutes: number | null;
     RecentIsPartial: boolean;
+    /** True when LifetimeMinutes is only what the dashboard recorded (Nintendo). */
+    LifetimeIsTracked?: boolean;
 }
 
 export interface IPlatformProfileResponse {

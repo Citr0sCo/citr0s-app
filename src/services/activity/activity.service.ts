@@ -82,7 +82,8 @@ export class ActivityService {
             lastPlayed: entry.LastPlayed ? new Date(entry.LastPlayed) : null,
             recentMinutes: entry.RecentMinutes,
             lifetimeMinutes: entry.LifetimeMinutes,
-            recentIsPartial: entry.RecentIsPartial
+            recentIsPartial: entry.RecentIsPartial,
+            lifetimeIsTracked: entry.LifetimeIsTracked ?? false
         };
     }
 

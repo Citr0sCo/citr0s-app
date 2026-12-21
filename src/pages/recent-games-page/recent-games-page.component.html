@@ -127,7 +127,7 @@
                             }
                             @if (game.lifetimeMinutes !== null) {
                                 <div class="game-card__fact">
-                                    <dt class="game-card__fact-label">Lifetime</dt>
+                                    <dt class="game-card__fact-label" [attr.title]="game.lifetimeIsTracked ? 'Recorded by this dashboard: Nintendo shares no lifetime playtime' : null">{{ game.lifetimeIsTracked ? 'Tracked' : 'Lifetime' }}</dt>
                                     <dd class="game-card__fact-value">{{ formatMinutes(game.lifetimeMinutes) }}</dd>
                                 </div>
                             }

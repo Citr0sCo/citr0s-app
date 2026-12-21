@@ -20,6 +20,7 @@ describe('RecentGamesPageComponent', () => {
         lastPlayed: new Date(2026, 11, 19, 12),
         recentMinutes: 90,
         recentIsPartial: false,
+        lifetimeIsTracked: false,
         lifetimeMinutes: 3000,
         artUrl: 'https://img/hades-art.jpg',
         genres: ['Action', 'RPG', 'Roguelike', 'Indie'],
@@ -46,6 +47,7 @@ describe('RecentGamesPageComponent', () => {
         lastPlayed: new Date(2026, 11, 2, 12),
         recentMinutes: null,
         recentIsPartial: false,
+        lifetimeIsTracked: false,
         lifetimeMinutes: 120,
         artUrl: null,
         genres: [],
@@ -190,7 +192,8 @@ describe('RecentGamesPageComponent', () => {
             lastPlayed: new Date(2026, 11, 21, 7, 41),
             recentMinutes: 5,
             recentIsPartial: false,
-            lifetimeMinutes: null,
+            lifetimeIsTracked: true,
+            lifetimeMinutes: 65,
             artUrl: null,
             genres: [],
             achievements: null,
@@ -202,6 +205,9 @@ describe('RecentGamesPageComponent', () => {
         expect(text(page().querySelector('.recent-games__note')!)).toContain('Your last Nintendo game. Nintendo has no achievements, and playtime counts from when the console was linked to Parental Controls.');
         expect(page().querySelector('.recent-games__footnote')).toBeNull();
         expect(page().querySelector('.compare-legend')).toBeNull();
+        const facts = Array.from(page().querySelectorAll('.game-card__fact')).map((fact) => text(fact as HTMLElement));
+        expect(facts).toContain('Tracked1.1h');
+        expect(facts.join()).not.toContain('Lifetime');
         expect(text(page().querySelector('.game-card')!)).not.toContain('read for this game yet');
         expect(page().querySelector('.game-card .comparison')).toBeNull();
         expect(text(page().querySelector('.game-card')!)).not.toContain('Lifetime');
