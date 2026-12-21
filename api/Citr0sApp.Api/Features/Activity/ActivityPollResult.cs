@@ -80,6 +80,15 @@ public class PlatformLibrary
 
     public int? TrophyLevel { get; set; }
     public TrophyCounts? Trophies { get; set; }
+
+    /// <summary>
+    /// Nintendo: the console-local day tracking began. Set when the counts above are only what
+    /// the dashboard has recorded since then, not the platform's own lifetime figures.
+    /// </summary>
+    public DateOnly? TrackedSince { get; set; }
+
+    /// <summary>Nintendo: days with any play since tracking began.</summary>
+    public int? DaysPlayed { get; set; }
 }
 
 public class TrophyCounts

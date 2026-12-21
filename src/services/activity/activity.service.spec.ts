@@ -48,7 +48,8 @@ describe('ActivityService', () => {
             lastPlayed: new Date('2026-12-19T21:14:00Z'),
             recentMinutes: 90,
             lifetimeMinutes: null,
-            recentIsPartial: false
+            recentIsPartial: false,
+            lifetimeIsTracked: false
         });
         expect(feed?.platforms).toEqual([{platform: 'steam', lastUpdatedAt: null, isStale: true, profile: null, library: null}]);
     });
@@ -97,7 +98,9 @@ describe('ActivityService', () => {
             gamerscore: null,
             achievementsUnlocked: null,
             trophyLevel: 294,
-            trophies: {platinum: 10, gold: 98, silver: 439, bronze: 2157}
+            trophies: {platinum: 10, gold: 98, silver: 439, bronze: 2157},
+            trackedSince: null,
+            daysPlayed: null
         });
     });
 

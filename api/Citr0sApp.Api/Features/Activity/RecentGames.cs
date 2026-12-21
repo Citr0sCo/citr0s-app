@@ -80,6 +80,7 @@ public sealed class RecentGames
                 RecentMinutes = entry.RecentMinutes,
                 RecentIsPartial = entry.RecentIsPartial,
                 LifetimeMinutes = entry.LifetimeMinutes,
+                LifetimeIsTracked = entry.LifetimeIsTracked,
                 Genres = GenreNames.Normalize(title?.Genres),
                 Achievements = set == null ? null : ToAchievements(set, unlocksBySet[set.TitleId]),
                 Community = title?.CommunityAverageMinutes is > 0

@@ -730,6 +730,10 @@ $cover-size: 38px;
     --platform-colour: #107c10;
 }
 
+.dashboard-card--nintendo {
+    --platform-colour: #e60012;
+}
+
 .library-logo {
     position: absolute;
     top: 50%;
@@ -781,6 +785,12 @@ $cover-size: 38px;
 }
 
 // PlayStation trophies by tier; each icon takes its tier's colour from the component.
+.library-note {
+    margin: 12px 0 0;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 0.68rem;
+}
+
 .trophy-counts {
     display: flex;
     flex-wrap: wrap;

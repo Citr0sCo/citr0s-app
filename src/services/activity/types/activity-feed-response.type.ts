@@ -9,6 +9,8 @@ export interface IActivityEntryResponse {
     RecentMinutes: number | null;
     LifetimeMinutes: number | null;
     RecentIsPartial: boolean;
+    /** True when LifetimeMinutes is only what the dashboard recorded (Nintendo). */
+    LifetimeIsTracked?: boolean;
 }
 
 export interface IPlatformProfileResponse {
@@ -27,6 +29,9 @@ export interface IPlatformLibraryResponse {
     AchievementsUnlocked: number | null;
     TrophyLevel: number | null;
     Trophies: { Platinum: number; Gold: number; Silver: number; Bronze: number } | null;
+    /** Nintendo: "yyyy-MM-dd", the console-local day tracking began. */
+    TrackedSince?: string | null;
+    DaysPlayed?: number | null;
 }
 
 export interface IActivityPlatformStatusResponse {

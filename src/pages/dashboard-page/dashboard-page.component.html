@@ -121,7 +121,7 @@
                                         }
                                     </span>
                                     @if (entry.lifetimeMinutes !== null) {
-                                        <span class="activity-list__total">{{ displayTimeFrom(entry.lifetimeMinutes) }}<small class="activity-list__total-label">lifetime</small></span>
+                                        <span class="activity-list__total">{{ displayTimeFrom(entry.lifetimeMinutes) }}<small class="activity-list__total-label">{{ entry.lifetimeIsTracked ? 'tracked' : 'lifetime' }}</small></span>
                                     }
                                 </a>
                             }
@@ -183,6 +183,9 @@
                             </div>
                         }
                     </div>
+                    @if (getLibraryNote(console.library); as note) {
+                        <p class="library-note">{{ note }}</p>
+                    }
                     @if (console.library.trophies; as trophies) {
                         <ul class="trophy-counts" aria-label="Trophies earned">
                             @for (tier of trophyTiers; track tier.key) {

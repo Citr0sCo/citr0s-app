@@ -38,7 +38,8 @@ describe('DashboardPageComponent', () => {
         lastPlayed: new Date('2026-12-19T21:00:00Z'),
         recentMinutes: 60,
         lifetimeMinutes: 100,
-        recentIsPartial: false
+        recentIsPartial: false,
+        lifetimeIsTracked: false
     };
 
     const xboxEntry: IActivityEntry = {
@@ -50,7 +51,8 @@ describe('DashboardPageComponent', () => {
         lastPlayed: new Date('2026-12-18T12:00:00Z'),
         recentMinutes: null,
         lifetimeMinutes: null,
-        recentIsPartial: false
+        recentIsPartial: false,
+        lifetimeIsTracked: false
     };
 
     const psnEntry: IActivityEntry = {
@@ -62,7 +64,8 @@ describe('DashboardPageComponent', () => {
         lastPlayed: new Date('2026-12-17T21:00:00Z'),
         recentMinutes: 120,
         lifetimeMinutes: 200,
-        recentIsPartial: true
+        recentIsPartial: true,
+        lifetimeIsTracked: false
     };
 
     const mockActivity: IActivityFeed = {
@@ -87,7 +90,9 @@ describe('DashboardPageComponent', () => {
                     gamerscore: 33176,
                     achievementsUnlocked: 2012,
                     trophyLevel: null,
-                    trophies: null
+                    trophies: null,
+                    trackedSince: null,
+                    daysPlayed: null
                 }
             },
             {
@@ -108,7 +113,9 @@ describe('DashboardPageComponent', () => {
                     gamerscore: null,
                     achievementsUnlocked: null,
                     trophyLevel: 294,
-                    trophies: { platinum: 10, gold: 98, silver: 439, bronze: 2157 }
+                    trophies: { platinum: 10, gold: 98, silver: 439, bronze: 2157 },
+                    trackedSince: null,
+                    daysPlayed: null
                 }
             }
         ]
@@ -368,8 +375,9 @@ describe('DashboardPageComponent', () => {
                 storeUrl: 'https://ec.nintendo.com/apps/0400486024dec000/GB',
                 lastPlayed: new Date(2026, 11, 21, 7, 41),
                 recentMinutes: 5,
-                lifetimeMinutes: null,
-                recentIsPartial: false
+                lifetimeMinutes: 65,
+                recentIsPartial: false,
+                lifetimeIsTracked: true
             };
             const feed: IActivityFeed = {
                 entries: [...mockActivity.entries, nintendoEntry],
@@ -378,7 +386,17 @@ describe('DashboardPageComponent', () => {
                     lastUpdatedAt: new Date(),
                     isStale: false,
                     profile: {name: 'Citr0s', url: '', avatarUrl: 'https://storage.example/citr0s.jpg', status: null, lastOnline: new Date(2026, 11, 21, 7, 41)},
-                    library: null
+                    library: {
+                        playedCount: 2,
+                        recentlyActiveCount: 1,
+                        totalPlaytimeMinutes: 95,
+                        gamerscore: null,
+                        achievementsUnlocked: null,
+                        trophyLevel: null,
+                        trophies: null,
+                        trackedSince: '2026-12-21',
+                        daysPlayed: 1
+                    }
                 }]
             };
             const page = renderDashboard(feed);
@@ -387,6 +405,9 @@ describe('DashboardPageComponent', () => {
             expect(groups.map(group => group.querySelector('.activity-group__name')?.textContent?.trim())).toEqual(['Steam', 'PlayStation', 'Xbox', 'Nintendo']);
             expect(groups[3].querySelector('.activity-group__link')?.getAttribute('href')).toBe('/activity/nintendo');
             expect(groups[3].textContent).toContain('5m in the last two weeks');
+            // Nintendo has no lifetime figure: the total is what the dashboard recorded, and says so.
+            const total = groups[3].querySelector('.activity-list__total') as HTMLElement;
+            expect(total.textContent?.replace(/\s+/g, ' ').trim()).toBe('1h 5mtracked');
             expect(page.querySelector('.dashboard-card--activity .card-heading__count')?.textContent?.trim()).toBe('4 games');
 
             const badge = page.querySelector('.dashboard-hero__side .console-badge--nintendo') as HTMLElement;
@@ -398,7 +419,14 @@ describe('DashboardPageComponent', () => {
 
             const profileLinks = Array.from(page.querySelectorAll('.profile-links .profile-links__link')).map(link => link.textContent ?? '');
             expect(profileLinks.some(link => link.includes('Nintendo'))).toBeFalse();
-            expect(page.querySelector('.dashboard-card--nintendo')).toBeNull();
+
+            // Nintendo shares no library figures, so its card sums up what the dashboard recorded.
+            const card = page.querySelector('.dashboard-card--library.dashboard-card--nintendo') as HTMLElement;
+            const tiles = Array.from(card.querySelectorAll('.library-stats__tile')).map(tile => `${tile.querySelector('.library-stats__value')?.textContent?.trim()} ${tile.querySelector('.library-stats__label')?.textContent?.trim()}`);
+            expect(tiles).toEqual(['2 Played', '1 Active recently', '1h 35m Tracked playtime', '1 Day played']);
+            expect(card.querySelector('.card-heading__eyebrow')?.textContent?.trim()).toBe('Nintendo library');
+            expect(card.querySelector('.library-note')?.textContent?.trim()).toBe('Recorded by this dashboard since Dec 21, 2026. Nintendo shares no library or lifetime figures.');
+            expect(page.querySelector('.dashboard-card--library.dashboard-card--psn .library-note')).toBeNull();
         });
 
         it('should show a collection snapshot for each console library', () => {

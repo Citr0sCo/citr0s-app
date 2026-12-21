@@ -27,6 +27,12 @@ public class ActivityEntry
     /// <summary>Lifetime minutes, or null when the platform does not report it for this title.</summary>
     public int? LifetimeMinutes { get; set; }
 
+    /// <summary>
+    /// True when the platform has no lifetime figure, so LifetimeMinutes is only what the
+    /// dashboard has recorded since it began tracking (Nintendo).
+    /// </summary>
+    public bool LifetimeIsTracked { get; set; }
+
     /// <summary>True when RecentMinutes was derived from less than two weeks of snapshots.</summary>
     public bool RecentIsPartial { get; set; }
 

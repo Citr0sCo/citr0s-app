@@ -82,7 +82,8 @@ export class ActivityService {
             lastPlayed: entry.LastPlayed ? new Date(entry.LastPlayed) : null,
             recentMinutes: entry.RecentMinutes,
             lifetimeMinutes: entry.LifetimeMinutes,
-            recentIsPartial: entry.RecentIsPartial
+            recentIsPartial: entry.RecentIsPartial,
+            lifetimeIsTracked: entry.LifetimeIsTracked ?? false
         };
     }
 
@@ -126,6 +127,8 @@ export class ActivityService {
             gamerscore: library.Gamerscore,
             achievementsUnlocked: library.AchievementsUnlocked,
             trophyLevel: library.TrophyLevel,
+            trackedSince: library.TrackedSince ?? null,
+            daysPlayed: library.DaysPlayed ?? null,
             trophies: library.Trophies
                 ? {
                     platinum: library.Trophies.Platinum,

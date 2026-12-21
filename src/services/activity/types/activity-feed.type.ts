@@ -11,6 +11,11 @@ export interface IActivityEntry {
     /** Minutes in the last two weeks; null when the platform does not report playtime. */
     recentMinutes: number | null;
     lifetimeMinutes: number | null;
+    /**
+     * True when the platform has no lifetime figure, so lifetimeMinutes is only what the dashboard
+     * has recorded since it began tracking (Nintendo).
+     */
+    lifetimeIsTracked: boolean;
     /** True when recentMinutes covers less than two weeks of tracking. */
     recentIsPartial: boolean;
 }
@@ -43,6 +48,12 @@ export interface IPlatformLibrary {
     achievementsUnlocked: number | null;
     trophyLevel: number | null;
     trophies: ITrophyCounts | null;
+    /**
+     * Nintendo: the day ("yyyy-MM-dd") the dashboard began recording. Set when the counts are only
+     * what was recorded since then, as the platform shares no library or lifetime figures.
+     */
+    trackedSince: string | null;
+    daysPlayed: number | null;
 }
 
 export interface IActivityPlatformStatus {
