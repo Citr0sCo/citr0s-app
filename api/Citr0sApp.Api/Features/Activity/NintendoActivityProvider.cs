@@ -322,6 +322,15 @@ public sealed class NintendoPlayDayStore
         var lastPlayed = games.Count > 0 ? games[0].LastPlayed : (DateTime?)null;
         return new ActivityPollResult
         {
+            // Nintendo shares no library or lifetime figures: this is what has been recorded since tracking began.
+            Library = rows.Count == 0 ? null : new PlatformLibrary
+            {
+                PlayedCount = games.Count,
+                RecentlyActiveCount = games.Count(game => game.Recent > 0),
+                TotalPlaytimeMinutes = rows.Sum(row => row.Minutes),
+                DaysPlayed = rows.Select(row => row.Date).Distinct().Count(),
+                TrackedSince = rows.Min(row => row.Date)
+            },
             Entries = games.Take(MaxEntries).Select(game => Entry(game, false)).ToList(),
             Played = games.Where(game => game.Recent > 0).Select(game => Entry(game, true)).ToList(),
             Titles = games.Select(game => Entry(game, false)).ToList(),

@@ -139,6 +139,20 @@ public sealed class NintendoActivityProviderTests
         Assert.That(metroid.LastPlayed, Is.EqualTo(new DateTime(2026, 12, 1, 23, 59, 59, DateTimeKind.Utc)), "a past day first seen later is placed at its end");
         Assert.That(result.Played.Select(entry => (entry.Title, entry.LifetimeMinutes)), Is.EqualTo(new[] { ("Zelda", (int?)70) }));
         Assert.That(result.Titles, Has.Count.EqualTo(2));
+
+        var library = result.Library!;
+        Assert.That((library.PlayedCount, library.RecentlyActiveCount, library.TotalPlaytimeMinutes, library.DaysPlayed), Is.EqualTo((2, 1, (int?)90, (int?)2)));
+        Assert.That(library.TrackedSince, Is.EqualTo(new DateOnly(2026, 12, 1)));
+        Assert.That(library.Gamerscore, Is.Null);
+    }
+
+    [Test]
+    public async Task NoLibraryIsReportedBeforeAnythingIsPlayed()
+    {
+        var result = await CreateProvider().Poll(CancellationToken.None);
+
+        Assert.That(result.Library, Is.Null);
+        Assert.That(result.Entries, Is.Empty);
     }
 
     [Test]

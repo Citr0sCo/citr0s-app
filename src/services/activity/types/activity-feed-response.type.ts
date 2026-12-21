@@ -27,6 +27,9 @@ export interface IPlatformLibraryResponse {
     AchievementsUnlocked: number | null;
     TrophyLevel: number | null;
     Trophies: { Platinum: number; Gold: number; Silver: number; Bronze: number } | null;
+    /** Nintendo: "yyyy-MM-dd", the console-local day tracking began. */
+    TrackedSince?: string | null;
+    DaysPlayed?: number | null;
 }
 
 export interface IActivityPlatformStatusResponse {

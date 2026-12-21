@@ -97,7 +97,9 @@ describe('ActivityService', () => {
             gamerscore: null,
             achievementsUnlocked: null,
             trophyLevel: 294,
-            trophies: {platinum: 10, gold: 98, silver: 439, bronze: 2157}
+            trophies: {platinum: 10, gold: 98, silver: 439, bronze: 2157},
+            trackedSince: null,
+            daysPlayed: null
         });
     });
 

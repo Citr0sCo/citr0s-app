@@ -43,6 +43,12 @@ export interface IPlatformLibrary {
     achievementsUnlocked: number | null;
     trophyLevel: number | null;
     trophies: ITrophyCounts | null;
+    /**
+     * Nintendo: the day ("yyyy-MM-dd") the dashboard began recording. Set when the counts are only
+     * what was recorded since then, as the platform shares no library or lifetime figures.
+     */
+    trackedSince: string | null;
+    daysPlayed: number | null;
 }
 
 export interface IActivityPlatformStatus {

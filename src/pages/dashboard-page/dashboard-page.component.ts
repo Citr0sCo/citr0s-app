@@ -217,8 +217,13 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
             {value: this.formatNumber(library.recentlyActiveCount), label: 'Active recently'}
         ];
 
-        if (library.totalPlaytimeMinutes !== null)
+        // Nintendo's figures are only what the dashboard recorded, so its playtime says so and shows minutes too.
+        if (library.totalPlaytimeMinutes !== null && library.trackedSince !== null)
+            stats.push({value: this.displayTimeFrom(library.totalPlaytimeMinutes), label: 'Tracked playtime'});
+        else if (library.totalPlaytimeMinutes !== null)
             stats.push({value: `${this.formatNumber(Math.round(library.totalPlaytimeMinutes / 60))}h`, label: 'Total playtime'});
+        if (library.daysPlayed !== null)
+            stats.push({value: this.formatNumber(library.daysPlayed), label: library.daysPlayed === 1 ? 'Day played' : 'Days played'});
         if (library.trophyLevel !== null)
             stats.push({value: this.formatNumber(library.trophyLevel), label: 'Trophy level'});
         if (library.gamerscore !== null)
@@ -227,6 +232,15 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
             stats.push({value: this.formatNumber(library.achievementsUnlocked), label: 'Achievements'});
 
         return stats;
+    }
+
+    /** For a library recorded by the dashboard itself: when recording began and why. Null for the platforms' own figures. */
+    public getLibraryNote(library: IPlatformLibrary): string | null {
+        if (library.trackedSince === null)
+            return null;
+
+        const since = formatDate(`${library.trackedSince}T00:00`, 'MMM d, y', this._locale);
+        return `Recorded by this dashboard since ${since}. Nintendo shares no library or lifetime figures.`;
     }
 
     public formatNumber(value: number): string {

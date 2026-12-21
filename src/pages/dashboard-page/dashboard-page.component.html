@@ -183,6 +183,9 @@
                             </div>
                         }
                     </div>
+                    @if (getLibraryNote(console.library); as note) {
+                        <p class="library-note">{{ note }}</p>
+                    }
                     @if (console.library.trophies; as trophies) {
                         <ul class="trophy-counts" aria-label="Trophies earned">
                             @for (tier of trophyTiers; track tier.key) {

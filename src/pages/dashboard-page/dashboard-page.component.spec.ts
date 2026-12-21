@@ -87,7 +87,9 @@ describe('DashboardPageComponent', () => {
                     gamerscore: 33176,
                     achievementsUnlocked: 2012,
                     trophyLevel: null,
-                    trophies: null
+                    trophies: null,
+                    trackedSince: null,
+                    daysPlayed: null
                 }
             },
             {
@@ -108,7 +110,9 @@ describe('DashboardPageComponent', () => {
                     gamerscore: null,
                     achievementsUnlocked: null,
                     trophyLevel: 294,
-                    trophies: { platinum: 10, gold: 98, silver: 439, bronze: 2157 }
+                    trophies: { platinum: 10, gold: 98, silver: 439, bronze: 2157 },
+                    trackedSince: null,
+                    daysPlayed: null
                 }
             }
         ]
@@ -378,7 +382,17 @@ describe('DashboardPageComponent', () => {
                     lastUpdatedAt: new Date(),
                     isStale: false,
                     profile: {name: 'Citr0s', url: '', avatarUrl: 'https://storage.example/citr0s.jpg', status: null, lastOnline: new Date(2026, 11, 21, 7, 41)},
-                    library: null
+                    library: {
+                        playedCount: 2,
+                        recentlyActiveCount: 1,
+                        totalPlaytimeMinutes: 95,
+                        gamerscore: null,
+                        achievementsUnlocked: null,
+                        trophyLevel: null,
+                        trophies: null,
+                        trackedSince: '2026-12-21',
+                        daysPlayed: 1
+                    }
                 }]
             };
             const page = renderDashboard(feed);
@@ -398,7 +412,14 @@ describe('DashboardPageComponent', () => {
 
             const profileLinks = Array.from(page.querySelectorAll('.profile-links .profile-links__link')).map(link => link.textContent ?? '');
             expect(profileLinks.some(link => link.includes('Nintendo'))).toBeFalse();
-            expect(page.querySelector('.dashboard-card--nintendo')).toBeNull();
+
+            // Nintendo shares no library figures, so its card sums up what the dashboard recorded.
+            const card = page.querySelector('.dashboard-card--library.dashboard-card--nintendo') as HTMLElement;
+            const tiles = Array.from(card.querySelectorAll('.library-stats__tile')).map(tile => `${tile.querySelector('.library-stats__value')?.textContent?.trim()} ${tile.querySelector('.library-stats__label')?.textContent?.trim()}`);
+            expect(tiles).toEqual(['2 Played', '1 Active recently', '1h 35m Tracked playtime', '1 Day played']);
+            expect(card.querySelector('.card-heading__eyebrow')?.textContent?.trim()).toBe('Nintendo library');
+            expect(card.querySelector('.library-note')?.textContent?.trim()).toBe('Recorded by this dashboard since Dec 21, 2026. Nintendo shares no library or lifetime figures.');
+            expect(page.querySelector('.dashboard-card--library.dashboard-card--psn .library-note')).toBeNull();
         });
 
         it('should show a collection snapshot for each console library', () => {
