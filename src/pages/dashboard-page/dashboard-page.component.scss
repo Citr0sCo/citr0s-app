@@ -1027,9 +1027,12 @@ $cover-size: 38px;
         font-weight: 600;
     }
 
+    // Holds only the bars that fit (see getHistorySlots), newest on the right.
+    // Bar width and gap are mirrored in the component.
     &__history {
         display: flex;
         align-items: center;
+        justify-content: flex-end;
         gap: 2px;
         min-height: 20px;
         overflow: hidden;
@@ -1101,5 +1104,10 @@ $cover-size: 38px;
 
     &--maintenance {
         background: $brand-primary;
+    }
+
+    // A slot before the monitor's first check.
+    &--empty {
+        background: rgba(255, 255, 255, 0.05);
     }
 }
