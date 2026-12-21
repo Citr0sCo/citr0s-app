@@ -235,6 +235,34 @@ public sealed class YearReviewBuilderTests
     }
 
     [Test]
+    public void SaysWhenTheYearsGamesCameOutWhenIgdbKnows()
+    {
+        var titles = new Dictionary<(string, string), GameTitleRecord>(Titles)
+        {
+            [(ActivityPlatform.Psn, "PPSA2")] = Title(ActivityPlatform.Psn, "PPSA2", "Grand Theft Auto VI", null),
+            [(ActivityPlatform.Nintendo, "zelda")] = Title(ActivityPlatform.Nintendo, "zelda", "Ocarina of Time", null),
+            [(ActivityPlatform.Steam, "30")] = Title(ActivityPlatform.Steam, "30", "Undated", null),
+            // Its own copy: the shared titles must not gain a release date.
+            [(ActivityPlatform.Steam, "20")] = Title(ActivityPlatform.Steam, "20", "Dirt Town", "Action|Racing")
+        };
+        titles[(ActivityPlatform.Psn, "PPSA2")].ReleaseDate = new DateOnly(2026, 11, 19);
+        titles[(ActivityPlatform.Nintendo, "zelda")].ReleaseDate = new DateOnly(1998, 11, 21);
+        titles[(ActivityPlatform.Steam, "20")].ReleaseDate = new DateOnly(2024, 6, 1);
+        var plays = new[] { "PPSA2", "zelda", "30" }.Select(id => Play(id == "PPSA2" ? ActivityPlatform.Psn : id == "zelda" ? ActivityPlatform.Nintendo : ActivityPlatform.Steam, id, new DateTime(2026, 12, 1, 20, 0, 0, DateTimeKind.Utc))).ToArray();
+
+        var games = YearReviewBuilder.Build(2026, London, new[] { Hour(ActivityPlatform.Steam, "20", Utc(2026, 5, 1, 20), 30) }, titles, Array.Empty<AchievementUnlockRecord>(), Now, plays).Games!;
+
+        var releases = games.Releases!;
+        Assert.That((releases.GamesDated, releases.ReleasedThisYear, releases.MedianYear), Is.EqualTo((3, 1, 2024)));
+        Assert.That((releases.Oldest.Title, releases.Oldest.Platform, releases.Oldest.ReleaseDate), Is.EqualTo(("Ocarina of Time", ActivityPlatform.Nintendo, new DateOnly(1998, 11, 21))));
+        Assert.That(games.Games.Single(game => game.TitleId == "PPSA2").ReleaseDate, Is.EqualTo(new DateOnly(2026, 11, 19)));
+        Assert.That(YearReviewBuilder.Build(2026, London, new[] { Hour(ActivityPlatform.Steam, "x", Utc(2026, 5, 1, 20), 30) }, new Dictionary<(string, string), GameTitleRecord>
+        {
+            [(ActivityPlatform.Steam, "x")] = Title(ActivityPlatform.Steam, "x", "Undated", null)
+        }, Array.Empty<AchievementUnlockRecord>(), Now).Games!.Releases, Is.Null, "no dates, no section");
+    }
+
+    [Test]
     public void HasNoGamesSectionWithoutAnyGames()
     {
         Assert.That(Build(2026).Games, Is.Null);

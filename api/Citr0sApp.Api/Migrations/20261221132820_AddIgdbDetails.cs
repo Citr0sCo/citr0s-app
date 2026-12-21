@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Citr0sApp.Api.Migrations;
 
 /// <inheritdoc />
-public partial class _20261221132118_AddIgdbDetails : Migration
+public partial class _20261221132820_AddIgdbDetails : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -21,6 +21,24 @@ public partial class _20261221132118_AddIgdbDetails : Migration
             name: "IgdbId",
             table: "game_titles",
             type: "INTEGER",
+            nullable: true);
+
+        migrationBuilder.AddColumn<int>(
+            name: "IgdbRating",
+            table: "game_titles",
+            type: "INTEGER",
+            nullable: true);
+
+        migrationBuilder.AddColumn<int>(
+            name: "IgdbRatingCount",
+            table: "game_titles",
+            type: "INTEGER",
+            nullable: true);
+
+        migrationBuilder.AddColumn<DateOnly>(
+            name: "ReleaseDate",
+            table: "game_titles",
+            type: "TEXT",
             nullable: true);
 
         migrationBuilder.AddColumn<int>(
@@ -57,6 +75,18 @@ public partial class _20261221132118_AddIgdbDetails : Migration
 
         migrationBuilder.DropColumn(
             name: "IgdbId",
+            table: "game_titles");
+
+        migrationBuilder.DropColumn(
+            name: "IgdbRating",
+            table: "game_titles");
+
+        migrationBuilder.DropColumn(
+            name: "IgdbRatingCount",
+            table: "game_titles");
+
+        migrationBuilder.DropColumn(
+            name: "ReleaseDate",
             table: "game_titles");
 
         migrationBuilder.DropColumn(

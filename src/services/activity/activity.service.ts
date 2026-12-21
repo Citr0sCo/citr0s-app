@@ -74,7 +74,10 @@ export class ActivityService {
                                 completionistMinutes: game.TimeToBeat.CompletionistMinutes ?? null,
                                 submissions: game.TimeToBeat.Submissions
                             }
-                            : null
+                            : null,
+                        releaseDate: game.ReleaseDate ?? null,
+                        rating: game.Rating ?? null,
+                        ratingCount: game.RatingCount ?? null
                     }))
                 }))
             );

@@ -58,7 +58,7 @@ public class IgdbLookupTests
     {
         using var games = JsonDocument.Parse(Games);
 
-        var match = IgdbLookup.Choose("The Legend of Zelda™: Ocarina of Time", games.RootElement)!.Value;
+        var match = IgdbLookup.Choose("The Legend of Zelda™: Ocarina of Time", games.RootElement)!;
 
         Assert.That((match.Id, match.GameType, match.ParentId, match.ArtImageId), Is.EqualTo((405460L, 8, (long?)1029, "ar6knj")));
         Assert.That(match.Genres, Is.EqualTo(new[] { "Puzzle", "Adventure" }));
@@ -75,7 +75,7 @@ public class IgdbLookupTests
             ]
             """);
 
-        var match = IgdbLookup.Choose("Tetris 99", games.RootElement)!.Value;
+        var match = IgdbLookup.Choose("Tetris 99", games.RootElement)!;
 
         Assert.That((match.Id, match.ArtImageId), Is.EqualTo((1L, "shot")));
     }
@@ -92,7 +92,7 @@ public class IgdbLookupTests
     [Test]
     public async Task FillsInArtworkGenresAndTimeToBeatForNintendoGames()
     {
-        Seed(Title(ActivityPlatform.Nintendo, "0400486024DEC000", "The Legend of Zelda: Ocarina of Time"), Title(ActivityPlatform.Steam, "570", "Dota 2"));
+        Seed(Title(ActivityPlatform.Nintendo, "0400486024DEC000", "The Legend of Zelda: Ocarina of Time"));
         _igdb.Games = Games;
         _igdb.Times = Times;
 
@@ -103,13 +103,75 @@ public class IgdbLookupTests
         Assert.That((zelda.TimeToBeatMainMinutes, zelda.TimeToBeatExtrasMinutes, zelda.TimeToBeatCompletionistMinutes, zelda.TimeToBeatSubmissions),
             Is.EqualTo(((int?)1800, (int?)1660, (int?)2120, (int?)5)));
         Assert.That(zelda.IgdbCheckedAt, Is.EqualTo(Now));
-        Assert.That(Find("570").IgdbCheckedAt, Is.Null, "only Nintendo games are looked up");
 
         Assert.That(_igdb.Requests[0], Does.StartWith("POST https://id.twitch.tv/oauth2/token"));
         var search = _igdb.Requests.Single(request => request.Contains("/v4/games", StringComparison.Ordinal));
         Assert.That(search, Does.Contain("search \"The Legend of Zelda: Ocarina of Time\"").And.Contain("where platforms = (130,508) & game_type = (0,8,9,10,11)"));
         Assert.That(_igdb.ClientIds.Distinct(), Is.EqualTo(new[] { "client-id" }));
         Assert.That(_igdb.Requests.Count(request => request.Contains("oauth2/token", StringComparison.Ordinal)), Is.EqualTo(1), "the token is reused");
+    }
+
+    [TestCase("Ghost of Yōtei", "Ghost of Yotei")]
+    [TestCase("It Takes Two  PS4™ & PS5™", "It Takes Two")]
+    [TestCase("Hogwarts Legacy PS5", "Hogwarts Legacy")]
+    [TestCase("Grand Theft Auto® VI", "Grand Theft Auto VI")]
+    [TestCase("PS5 Remote Play", "PS5 Remote Play")]
+    public void SpellsTitlesAsIgdbDoes(string title, string expected)
+    {
+        Assert.That(IgdbLookup.SearchName(title), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void MatchesAGameByAnotherOfItsNamesWhenNoneHasThatName()
+    {
+        using var games = JsonDocument.Parse("""
+            [{"id": 250806, "name": "Alan Wake II: Deluxe Edition", "game_type": 3, "alternative_names": [{"name": "Alan Wake 2 Deluxe Edition"}]},
+             {"id": 185246, "name": "Alan Wake II", "game_type": 0, "alternative_names": [{"name": "AW2"}, {"name": "Alan Wake 2"}]}]
+            """);
+
+        Assert.That(IgdbLookup.Choose("Alan Wake 2", games.RootElement)!.Id, Is.EqualTo(185246));
+        Assert.That(IgdbLookup.Choose("Alan Wake", games.RootElement), Is.Null);
+    }
+
+    [Test]
+    public async Task FindsSteamGamesByTheirAppIdAndKeepsTheirOwnArtworkAndGenres()
+    {
+        var steam = Title(ActivityPlatform.Steam, "1174180", "Red Dead Redemption 2");
+        steam.Genres = "Action|Adventure";
+        steam.ArtUrl = "https://cdn.steamstatic.com/rdr2-hero.jpg";
+        Seed(steam);
+        _igdb.Links = """[{"id": 1837431, "game": 25076}]""";
+        _igdb.Games = """
+            [{"id": 25076, "name": "Red Dead Redemption 2", "game_type": 0, "first_release_date": 1540512000,
+              "total_rating": 94.2, "total_rating_count": 4012, "genres": [{"name": "Shooter"}], "artworks": [{"image_id": "rdr"}]}]
+            """;
+        _igdb.Times = """[{"game_id": 25076, "hastily": 180000, "normally": 252000, "completely": 576000, "count": 900}]""";
+
+        await Fill();
+
+        var game = Find("1174180");
+        Assert.That((game.IgdbId, game.ReleaseDate, game.IgdbRating, game.IgdbRatingCount), Is.EqualTo(((long?)25076, (DateOnly?)new DateOnly(2018, 10, 26), (int?)94, (int?)4012)));
+        Assert.That((game.TimeToBeatMainMinutes, game.TimeToBeatExtrasMinutes, game.TimeToBeatCompletionistMinutes), Is.EqualTo(((int?)3000, (int?)4200, (int?)9600)));
+        Assert.That((game.Genres, game.ArtUrl), Is.EqualTo(("Action|Adventure", "https://cdn.steamstatic.com/rdr2-hero.jpg")), "Steam's own artwork and genres stay");
+        var link = _igdb.Requests.Single(request => request.Contains("/v4/external_games", StringComparison.Ordinal));
+        Assert.That(link, Does.Contain("where external_game_source = 1 & uid = \"1174180\""));
+        Assert.That(_igdb.Requests.Single(request => request.Contains("/v4/games", StringComparison.Ordinal)), Does.Contain("where id = 25076;"));
+    }
+
+    [Test]
+    public async Task SearchesPlayStationAndXboxGamesOnTheirConsolesAndFillsOnlyMissingArtwork()
+    {
+        Seed(Title(ActivityPlatform.Psn, "PPSA01547_00", "Grand Theft Auto VI"), Title(ActivityPlatform.Xbox, "1", "Call of Duty®"));
+        _igdb.Games = """[{"id": 52189, "name": "Grand Theft Auto VI", "game_type": 0, "artworks": [{"image_id": "gta"}], "genres": [{"name": "Shooter"}]}]""";
+        _igdb.Times = "[]";
+
+        await Fill();
+
+        var gta = Find("PPSA01547_00");
+        Assert.That((gta.IgdbId, gta.ArtUrl, gta.Genres), Is.EqualTo(((long?)52189, "https://images.igdb.com/igdb/image/upload/t_1080p/gta.jpg", "Shooter")), "PSN had no artwork or genres yet");
+        Assert.That(_igdb.Requests.Count(request => request.Contains("where platforms = (48,167)", StringComparison.Ordinal)), Is.EqualTo(1));
+        Assert.That(_igdb.Requests.Count(request => request.Contains("search \"Call of Duty\"", StringComparison.Ordinal) && request.Contains("where platforms = (12,49,169)", StringComparison.Ordinal)), Is.EqualTo(1));
+        Assert.That(Find("1").IgdbId, Is.Null, "no game is named exactly Call of Duty");
     }
 
     [Test]
@@ -167,7 +229,7 @@ public class IgdbLookupTests
 
     private async Task Fill(DateTime? now = null)
     {
-        _lookup ??= new IgdbLookup(new IgdbClient(new FakePsnHttpClientFactory(_igdb), new ManualClock(new DateTimeOffset(Now)), "client-id", "secret"), NullLogger<IgdbLookup>.Instance);
+        _lookup ??= new IgdbLookup(new IgdbClient(new FakePsnHttpClientFactory(_igdb), new ManualClock(new DateTimeOffset(Now)), "client-id", "secret"), NullLogger<IgdbLookup>.Instance) { RequestGap = TimeSpan.Zero };
         using var scope = _services.CreateScope();
         await _lookup.FillMissing(scope.ServiceProvider.GetRequiredService<DatabaseContext>(), now ?? Now, CancellationToken.None);
     }
@@ -196,6 +258,7 @@ public class IgdbLookupTests
     {
         public string? Games { get; set; }
         public string? Times { get; set; }
+        public string? Links { get; set; } = "[]";
         public List<string> Requests { get; } = new();
         public List<string> ClientIds { get; } = new();
         public int Searches => Requests.Count(request => request.Contains("/v4/games", StringComparison.Ordinal));
@@ -210,6 +273,7 @@ public class IgdbLookupTests
 
             var answer = url.Contains("oauth2/token", StringComparison.Ordinal) ? """{"access_token": "token", "expires_in": 5000000}"""
                 : url.EndsWith("/games", StringComparison.Ordinal) ? Games
+                : url.EndsWith("/external_games", StringComparison.Ordinal) ? Links
                 : Times;
             return answer == null
                 ? new HttpResponseMessage(HttpStatusCode.InternalServerError)

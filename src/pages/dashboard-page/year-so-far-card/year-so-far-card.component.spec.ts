@@ -22,16 +22,17 @@ describe('YearSoFarCardComponent', () => {
             gamesPlayed: 5,
             platforms: [{platform: 'psn', count: 3}, {platform: 'steam', count: 2}],
             games: [
-                {platform: 'psn', titleId: 'a', title: 'ARC Raiders', imageUrl: 'https://img/a.png', artUrl: 'https://img/a-hero.jpg', genres: ['Action'], minutes: 4681, unlocks: 23, lastPlayed: null},
-                {platform: 'steam', titleId: 'b', title: 'Hades II', imageUrl: 'https://img/b.png', artUrl: null, genres: [], minutes: 0, unlocks: 12, lastPlayed: null},
-                {platform: 'psn', titleId: 'c', title: 'Astro Bot', imageUrl: null, artUrl: null, genres: [], minutes: 0, unlocks: 0, lastPlayed: new Date(2026, 5, 3)},
-                {platform: 'steam', titleId: 'd', title: 'Brotato', imageUrl: null, artUrl: null, genres: [], minutes: 0, unlocks: 1, lastPlayed: null},
-                {platform: 'steam', titleId: 'e', title: 'Fifth', imageUrl: null, artUrl: null, genres: [], minutes: 0, unlocks: 0, lastPlayed: null}
+                {platform: 'psn', titleId: 'a', title: 'ARC Raiders', imageUrl: 'https://img/a.png', artUrl: 'https://img/a-hero.jpg', genres: ['Action'], minutes: 4681, unlocks: 23, lastPlayed: null, releaseDate: null},
+                {platform: 'steam', titleId: 'b', title: 'Hades II', imageUrl: 'https://img/b.png', artUrl: null, genres: [], minutes: 0, unlocks: 12, lastPlayed: null, releaseDate: null},
+                {platform: 'psn', titleId: 'c', title: 'Astro Bot', imageUrl: null, artUrl: null, genres: [], minutes: 0, unlocks: 0, lastPlayed: new Date(2026, 5, 3), releaseDate: null},
+                {platform: 'steam', titleId: 'd', title: 'Brotato', imageUrl: null, artUrl: null, genres: [], minutes: 0, unlocks: 1, lastPlayed: null, releaseDate: null},
+                {platform: 'steam', titleId: 'e', title: 'Fifth', imageUrl: null, artUrl: null, genres: [], minutes: 0, unlocks: 0, lastPlayed: null, releaseDate: null}
             ],
             genres: [
                 {genre: 'Action', games: 3, share: 0.5}, {genre: 'RPG', games: 1, share: 0.2}, {genre: 'Indie', games: 1, share: 0.1},
                 {genre: 'Puzzle', games: 1, share: 0.1}, {genre: 'Racing', games: 1, share: 0.1}
-            ]
+            ],
+            releases: null
         },
         community: null
     };

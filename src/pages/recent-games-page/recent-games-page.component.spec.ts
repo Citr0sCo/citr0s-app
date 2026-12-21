@@ -37,7 +37,10 @@ describe('RecentGamesPageComponent', () => {
             rarestUnlock: {name: 'Second', iconUrl: null, unlockedAt: new Date(2026, 11, 1, 12), rarityPercent: 0.83, trophyType: null, gamerscore: null}
         },
         community: {averageMinutes: 1500, medianMinutes: 900},
-        timeToBeat: null
+        timeToBeat: null,
+        releaseDate: null,
+        rating: null,
+        ratingCount: null
     };
     const brotato: IRecentGame = {
         platform: 'steam',
@@ -62,7 +65,10 @@ describe('RecentGamesPageComponent', () => {
             rarestUnlock: null
         },
         community: {averageMinutes: 600, medianMinutes: null},
-        timeToBeat: null
+        timeToBeat: null,
+        releaseDate: null,
+        rating: null,
+        ratingCount: null
     };
     const steam: IRecentGames = {
         platform: 'steam',
@@ -164,6 +170,9 @@ describe('RecentGamesPageComponent', () => {
             lifetimeMinutes: null,
             community: null,
             timeToBeat: null,
+            releaseDate: null,
+            rating: null,
+            ratingCount: null,
             achievements: {
                 ...brotato.achievements!,
                 averageCompletion: null,
@@ -201,13 +210,16 @@ describe('RecentGamesPageComponent', () => {
             genres: [],
             achievements: null,
             community: null,
-            timeToBeat: null
+            timeToBeat: null,
+            releaseDate: null,
+            rating: null,
+            ratingCount: null
         };
         await create('/activity/nintendo', {platform: 'nintendo', status: {platform: 'nintendo', lastUpdatedAt: new Date(2026, 11, 21, 7, 45), isStale: false, profile: null, library: null}, games: [zelda]});
 
         expect(service.getRecentGames).toHaveBeenCalledWith('nintendo');
         expect(text(page().querySelector('.recent-games__note')!)).toContain('Your last Nintendo game. Nintendo has no achievements, and playtime counts from when the console was linked to Parental Controls.');
-        expect(text(page().querySelector('.recent-games__footnote')!)).toBe('Artwork, genres and time to beat come from IGDB, matched by name, where it lists the game for the Switch.');
+        expect(text(page().querySelector('.recent-games__footnote')!)).toBe('Artwork, genres, time to beat, release years and ratings come from IGDB, matched by name, where it lists the game for the Switch.');
         expect(page().querySelector('.recent-games__footnote a')?.getAttribute('href')).toBe('https://www.igdb.com/');
         expect(page().querySelector('.compare-legend')).toBeNull();
         const facts = Array.from(page().querySelectorAll('.game-card__fact')).map((fact) => text(fact as HTMLElement));
@@ -225,7 +237,10 @@ describe('RecentGamesPageComponent', () => {
             platform: 'nintendo', titleId: '0400486024DEC000', title: 'The Legend of Zelda: Ocarina of Time', imageUrls: [], storeUrl: null,
             lastPlayed: new Date(2026, 11, 21, 7, 41), recentMinutes: 5, recentIsPartial: false, lifetimeIsTracked: true, lifetimeMinutes: 450,
             artUrl: 'https://images.igdb.com/igdb/image/upload/t_1080p/ar6knj.jpg', genres: ['Puzzle', 'Adventure'], achievements: null, community: null,
-            timeToBeat: {mainMinutes: 1800, extrasMinutes: 1660, completionistMinutes: 2120, submissions: 5}
+            timeToBeat: {mainMinutes: 1800, extrasMinutes: 1660, completionistMinutes: 2120, submissions: 5},
+            releaseDate: null,
+            rating: null,
+            ratingCount: null
         } as IRecentGame;
         const unknown = {...zelda, titleId: 'other', title: 'Other', timeToBeat: null} as IRecentGame;
         await create('/activity/nintendo', {platform: 'nintendo', status: {platform: 'nintendo', lastUpdatedAt: new Date(2026, 11, 21, 7, 45), isStale: false, profile: null, library: null}, games: [zelda, unknown]});
@@ -238,6 +253,23 @@ describe('RecentGamesPageComponent', () => {
         expect(text(comparison.querySelector('.comparison__detail')!)).toBe('Main story 30h · with extras 28h · completionist 35h · 5 IGDB players');
         expect(comparison.getAttribute('aria-label')).toBe('Time to beat, main story: you have played 7.5h since tracking began, players take 30h');
         expect(page().querySelectorAll('.game-card')[1].querySelector('.comparison')).toBeNull();
+    });
+
+    it('should add IGDB\'s release year, rating and time to beat to any platform\'s games', async () => {
+        const rated: IRecentGame = {
+            ...hades, releaseDate: '2025-09-25', rating: 91, ratingCount: 312,
+            timeToBeat: {mainMinutes: 1500, extrasMinutes: null, completionistMinutes: 4200, submissions: 1}
+        };
+        await create('/activity/steam', {...steam, games: [rated]});
+
+        const card = page().querySelector('.game-card') as HTMLElement;
+        expect(text(card.querySelector('.game-card__genres')!)).toBe('Action · RPG · Roguelike · 2025 · Rated 91');
+        expect(card.querySelector('.game-card__genres')?.getAttribute('title')).toBe('IGDB rating from 312 ratings');
+        const timeToBeat = card.querySelector('.comparison--time-to-beat') as HTMLElement;
+        expect(text(timeToBeat.querySelector('.comparison__detail')!)).toBe('Main story 25h · completionist 70h · 1 IGDB player');
+        expect(timeToBeat.getAttribute('aria-label')).toBe('Time to beat, main story: you have played 50h, players take 25h');
+        expect(text(timeToBeat.querySelector('.comparison__verdict')!)).toBe('Past its time to beat');
+        expect(text(page().querySelector('.recent-games__footnote')!)).toContain('Time to beat, release years and ratings come from IGDB.');
     });
 
     it('should fall back through the cover candidates and then to the gamepad icon', async () => {

@@ -38,8 +38,15 @@ public class RecentGame
     /// <summary>Steam only: how long owners play the game, from SteamSpy. Null when unknown.</summary>
     public CommunityPlaytime? Community { get; set; }
 
-    /// <summary>Nintendo: how long IGDB's players take to beat the game. Null when unknown.</summary>
+    /// <summary>How long IGDB's players take to beat the game. Null when unknown.</summary>
     public TimeToBeat? TimeToBeat { get; set; }
+
+    /// <summary>When the game first came out, from IGDB ("yyyy-MM-dd").</summary>
+    public DateOnly? ReleaseDate { get; set; }
+
+    /// <summary>IGDB's rating out of 100 and how many ratings it comes from; null when unrated.</summary>
+    public int? Rating { get; set; }
+    public int? RatingCount { get; set; }
 }
 
 public class GameAchievements

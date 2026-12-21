@@ -114,7 +114,7 @@
                                 }
                             </h2>
                             @if (getGameDetail(game); as detail) {
-                                <small class="game-card__genres">{{ detail }}</small>
+                                <small class="game-card__genres" [attr.title]="getRatingTitle(game)">{{ detail }}</small>
                             }
                         </div>
                         <dl class="game-card__facts">
@@ -243,10 +243,13 @@
                     Average playtime is SteamSpy's estimate for all owners.
                 }
                 Only {{ getUnlockNoun() }} since 1 January last year are listed.
+                @if (hasAnyIgdbDetail()) {
+                    Time to beat, release years and ratings come from <a class="recent-games__footnote-link" href="https://www.igdb.com/" target="_blank" rel="noopener noreferrer">IGDB</a>.
+                }
             </p>
         } @else if (recentGames.platform === 'nintendo') {
             <p class="recent-games__footnote">
-                Artwork, genres and time to beat come from <a class="recent-games__footnote-link" href="https://www.igdb.com/" target="_blank" rel="noopener noreferrer">IGDB</a>, matched by name, where it lists the game for the Switch.
+                Artwork, genres, time to beat, release years and ratings come from <a class="recent-games__footnote-link" href="https://www.igdb.com/" target="_blank" rel="noopener noreferrer">IGDB</a>, matched by name, where it lists the game for the Switch.
             </p>
         }
     }

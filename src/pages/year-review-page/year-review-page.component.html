@@ -83,6 +83,26 @@
                 </ol>
             </section>
 
+            @if (games.releases; as releases) {
+                <section class="stat-grid" aria-label="When the year's games came out">
+                    <div class="stat-tile">
+                        <small class="stat-tile__label">New this year</small>
+                        <strong class="stat-tile__value">{{ formatNumber(releases.releasedThisYear) }}</strong>
+                        <span class="stat-tile__detail">of {{ formatNumber(releases.gamesDated) }} {{ releases.gamesDated === 1 ? 'game' : 'games' }} came out in {{ review.year }}</span>
+                    </div>
+                    <div class="stat-tile">
+                        <small class="stat-tile__label">Oldest game</small>
+                        <strong class="stat-tile__value">{{ releases.oldest.releaseDate.slice(0, 4) }}</strong>
+                        <span class="stat-tile__detail"><i class="stat-tile__icon" [class]="getPlatformIcon(releases.oldest.platform)" aria-hidden="true"></i> {{ releases.oldest.title }}</span>
+                    </div>
+                    <div class="stat-tile">
+                        <small class="stat-tile__label">Typical release year</small>
+                        <strong class="stat-tile__value">{{ releases.medianYear }}</strong>
+                        <span class="stat-tile__detail">half the games are older, half newer</span>
+                    </div>
+                </section>
+            }
+
             @if (games.genres.length > 0) {
                 <section class="review-card" aria-labelledby="game-genres-heading">
                     <h2 class="review-card__title" id="game-genres-heading">Genres by game</h2>

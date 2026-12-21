@@ -11,8 +11,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Citr0sApp.Api.Migrations;
 
 [DbContext(typeof(DatabaseContext))]
-[Migration("20261221132118_AddIgdbDetails")]
-partial class _20261221132118_AddIgdbDetails
+[Migration("20261221132820_AddIgdbDetails")]
+partial class _20261221132820_AddIgdbDetails
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -147,10 +147,19 @@ partial class _20261221132118_AddIgdbDetails
                 b.Property<long?>("IgdbId")
                     .HasColumnType("INTEGER");
 
+                b.Property<int?>("IgdbRating")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int?>("IgdbRatingCount")
+                    .HasColumnType("INTEGER");
+
                 b.Property<string>("ImageUrl")
                     .HasColumnType("TEXT");
 
                 b.Property<DateTime>("LastSeenAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateOnly?>("ReleaseDate")
                     .HasColumnType("TEXT");
 
                 b.Property<int?>("TimeToBeatCompletionistMinutes")

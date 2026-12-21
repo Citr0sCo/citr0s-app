@@ -98,7 +98,7 @@ export interface ICommunityPlaytime {
     medianMinutes: number | null;
 }
 
-/** Nintendo only: how long IGDB's players take to beat the game, in minutes; null where no one said. */
+/** How long IGDB's players take to beat the game, in minutes; null where no one said. */
 export interface ITimeToBeat {
     mainMinutes: number | null;
     extrasMinutes: number | null;
@@ -113,6 +113,11 @@ export interface IRecentGame extends IActivityEntry {
     achievements: IGameAchievements | null;
     community: ICommunityPlaytime | null;
     timeToBeat: ITimeToBeat | null;
+    /** When the game first came out ("yyyy-MM-dd"), from IGDB. */
+    releaseDate: string | null;
+    /** IGDB's rating out of 100 and how many ratings it comes from; null when unrated. */
+    rating: number | null;
+    ratingCount: number | null;
 }
 
 export interface IRecentGames {

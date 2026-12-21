@@ -193,7 +193,17 @@ export class RecentGamesPageComponent implements OnInit, OnDestroy {
     }
 
     public getTimeToBeatSummary(game: IRecentGame, target: ITimeToBeatTarget): string {
-        return `Time to beat, ${target.label.toLowerCase()}: you have played ${this.formatMinutes(game.lifetimeMinutes ?? 0)} since tracking began, players take ${this.formatMinutes(target.minutes)}`;
+        const since = game.lifetimeIsTracked ? ' since tracking began' : '';
+        return `Time to beat, ${target.label.toLowerCase()}: you have played ${this.formatMinutes(game.lifetimeMinutes ?? 0)}${since}, players take ${this.formatMinutes(target.minutes)}`;
+    }
+
+    /** Whether any game has something from IGDB beyond what its platform gives, for the footnote's credit. */
+    public hasAnyIgdbDetail(): boolean {
+        return (this.recentGames?.games ?? []).some((game) => game.timeToBeat !== null || game.releaseDate !== null || game.rating !== null);
+    }
+
+    public getRatingTitle(game: IRecentGame): string | null {
+        return game.rating !== null && game.ratingCount ? `IGDB rating from ${this.formatNumber(game.ratingCount)} ${game.ratingCount === 1 ? 'rating' : 'ratings'}` : null;
     }
 
     /** Every time IGDB has, and how many players they come from. */
@@ -218,8 +228,13 @@ export class RecentGamesPageComponent implements OnInit, OnDestroy {
         return longest > 0 ? minutes / longest * 100 : 0;
     }
 
+    /** Up to three genres, then the release year and IGDB's rating when known. */
     public getGameDetail(game: IRecentGame): string {
-        return game.genres.slice(0, 3).join(' · ');
+        return [
+            ...game.genres.slice(0, 3),
+            game.releaseDate ? game.releaseDate.slice(0, 4) : null,
+            game.rating !== null ? `Rated ${game.rating}` : null
+        ].filter((part): part is string => !!part).join(' · ');
     }
 
     public getUnlockDetail(unlock: IRecentUnlock): string {

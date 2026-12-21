@@ -32,6 +32,16 @@ export interface IPlayedGame {
     minutes: number;
     unlocks: number;
     lastPlayed: Date | null;
+    /** When the game first came out ("yyyy-MM-dd"), from IGDB; null when unknown. */
+    releaseDate: string | null;
+}
+
+/** When the year's games came out, from IGDB; the figures cover only the games with a known date. */
+export interface IReleaseSummary {
+    gamesDated: number;
+    releasedThisYear: number;
+    medianYear: number;
+    oldest: { platform: ActivityPlatform, titleId: string, title: string, releaseDate: string };
 }
 
 export interface IGameSummary {
@@ -41,6 +51,7 @@ export interface IGameSummary {
     games: IPlayedGame[];
     /** Genres by how many of the year's games they cover. */
     genres: { genre: string, games: number, share: number }[];
+    releases: IReleaseSummary | null;
 }
 
 export interface IPlaytimeSummary {

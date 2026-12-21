@@ -94,7 +94,10 @@ public sealed class RecentGames
                         CompletionistMinutes = title.TimeToBeatCompletionistMinutes,
                         Submissions = title.TimeToBeatSubmissions ?? 0
                     }
-                    : null
+                    : null,
+                ReleaseDate = title?.ReleaseDate,
+                Rating = title?.IgdbRating,
+                RatingCount = title?.IgdbRating == null ? null : title.IgdbRatingCount
             };
         }).ToList();
     }
