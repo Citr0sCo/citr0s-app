@@ -381,6 +381,10 @@ $cover-size: 38px;
         background: linear-gradient(135deg, #107c10, #0b5c0b);
     }
 
+    &--nintendo {
+        background: linear-gradient(135deg, #c4000f, #8f000b);
+    }
+
     &__avatar {
         display: grid;
         width: 38px;
@@ -660,6 +664,10 @@ $cover-size: 38px;
 
     &--xbox {
         --platform-tint: #5dc21e;
+    }
+
+    &--nintendo {
+        --platform-tint: #ff6b74;
     }
 
     &__heading {

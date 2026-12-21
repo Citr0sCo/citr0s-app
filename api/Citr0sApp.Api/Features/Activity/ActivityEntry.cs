@@ -5,6 +5,7 @@ public static class ActivityPlatform
     public const string Steam = "steam";
     public const string Psn = "psn";
     public const string Xbox = "xbox";
+    public const string Nintendo = "nintendo";
 }
 
 /// <summary>A recently played title as a platform provider reports it.</summary>

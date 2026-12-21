@@ -23,7 +23,8 @@ public class GameImageController : ControllerBase
         "image.api.playstation.com",
         "psn-rsc.prod.dl.playstation.net",
         "images-eds-ssl.xboxlive.com",
-        "store-images.s-microsoft.com"
+        "store-images.s-microsoft.com",
+        ".cdn.nintendo.net"
     };
 
     private readonly IHttpClientFactory _httpClientFactory;

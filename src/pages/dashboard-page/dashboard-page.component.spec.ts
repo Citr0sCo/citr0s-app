@@ -359,6 +359,48 @@ describe('DashboardPageComponent', () => {
             expect(links[2].querySelector('i')?.classList).toContain('fab');
         });
 
+        it('should show Nintendo as a group and a badge saying when a game was last played', () => {
+            const nintendoEntry: IActivityEntry = {
+                platform: 'nintendo',
+                titleId: '0400486024DEC000',
+                title: 'Ocarina of Time',
+                imageUrls: ['https://atum-img-lp1.cdn.nintendo.net/i/c/zelda_512'],
+                storeUrl: 'https://ec.nintendo.com/apps/0400486024dec000/GB',
+                lastPlayed: new Date(2026, 11, 21, 7, 41),
+                recentMinutes: 5,
+                lifetimeMinutes: null,
+                recentIsPartial: false
+            };
+            const feed: IActivityFeed = {
+                entries: [...mockActivity.entries, nintendoEntry],
+                platforms: [...mockActivity.platforms, {
+                    platform: 'nintendo',
+                    lastUpdatedAt: new Date(),
+                    isStale: false,
+                    profile: {name: 'Citr0s', url: '', avatarUrl: 'https://storage.example/citr0s.jpg', status: null, lastOnline: new Date(2026, 11, 21, 7, 41)},
+                    library: null
+                }]
+            };
+            const page = renderDashboard(feed);
+
+            const groups = Array.from(page.querySelectorAll('.activity-group'));
+            expect(groups.map(group => group.querySelector('.activity-group__name')?.textContent?.trim())).toEqual(['Steam', 'PlayStation', 'Xbox', 'Nintendo']);
+            expect(groups[3].querySelector('.activity-group__link')?.getAttribute('href')).toBe('/activity/nintendo');
+            expect(groups[3].textContent).toContain('5m in the last two weeks');
+            expect(page.querySelector('.dashboard-card--activity .card-heading__count')?.textContent?.trim()).toBe('4 games');
+
+            const badge = page.querySelector('.dashboard-hero__side .console-badge--nintendo') as HTMLElement;
+            expect(badge.getAttribute('href')).toBe('/activity/nintendo');
+            expect(badge.getAttribute('target')).toBeNull();
+            expect(badge.querySelector('img')?.getAttribute('src')).toBe('https://storage.example/citr0s.jpg');
+            expect(badge.querySelector('.presence-dot--unknown')).not.toBeNull();
+            expect(badge.querySelector('.console-badge__state')?.textContent?.trim()).toBe('Last played Dec 21, 07:41');
+
+            const profileLinks = Array.from(page.querySelectorAll('.profile-links .profile-links__link')).map(link => link.textContent ?? '');
+            expect(profileLinks.some(link => link.includes('Nintendo'))).toBeFalse();
+            expect(page.querySelector('.dashboard-card--nintendo')).toBeNull();
+        });
+
         it('should show a collection snapshot for each console library', () => {
             const cards = Array.from(renderDashboard().querySelectorAll('.dashboard-card--library')).slice(1);
             const tiles = (card: Element) => Array.from(card.querySelectorAll('.library-stats__tile'))

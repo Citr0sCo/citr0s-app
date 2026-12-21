@@ -79,6 +79,10 @@ $compare-average: rgba(255, 255, 255, 0.3);
         --platform-tint: #5dc21e;
     }
 
+    &--nintendo {
+        --platform-tint: #ff6b74;
+    }
+
     &__hero {
         @include panel($radius-hero);
 

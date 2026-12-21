@@ -1,4 +1,4 @@
-export type ActivityPlatform = 'steam' | 'psn' | 'xbox';
+export type ActivityPlatform = 'steam' | 'psn' | 'xbox' | 'nintendo';
 
 export interface IActivityEntry {
     platform: ActivityPlatform;

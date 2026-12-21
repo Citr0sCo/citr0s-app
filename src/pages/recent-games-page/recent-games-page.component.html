@@ -14,7 +14,11 @@
                 <h1 class="recent-games__title">Recently played</h1>
                 <p class="recent-games__note">
                     @if (recentGames?.games?.length) {
-                        Your last {{ recentGames!.games.length }} {{ getPlatformName(platform) }} games, with your {{ getUnlockNoun() }} against the average player's.
+                        @if (hasUnlocks()) {
+                            {{ getGamesPhrase(platform) }}, with your {{ getUnlockNoun() }} against the average player's.
+                        } @else {
+                            {{ getGamesPhrase(platform) }}. Nintendo has no achievements, and playtime counts from when the console was linked to Parental Controls.
+                        }
                     }
                     @if (recentGames?.status; as status) {
                         @if (status.isStale) {
@@ -73,10 +77,12 @@
             }
         }
 
-        <div class="compare-legend" aria-hidden="true">
-            <span class="compare-legend__key compare-legend__key--you">You</span>
-            <span class="compare-legend__key compare-legend__key--average">Average player</span>
-        </div>
+        @if (hasUnlocks()) {
+            <div class="compare-legend" aria-hidden="true">
+                <span class="compare-legend__key compare-legend__key--you">You</span>
+                <span class="compare-legend__key compare-legend__key--average">Average player</span>
+            </div>
+        }
 
         <ol class="game-list">
             @for (game of recentGames.games; track getGameKey(game)) {
@@ -150,7 +156,7 @@
                                     }
                                     <small class="comparison__detail">{{ formatNumber(achievements.unlocked) }} of {{ formatNumber(achievements.total) }} {{ getUnlockNoun() }} unlocked</small>
                                 </div>
-                            } @else {
+                            } @else if (hasUnlocks()) {
                                 <p class="game-card__empty">No {{ getUnlockNoun() }} read for this game yet.</p>
                             }
                             @if (hasPlaytimeComparison(game) && game.community; as community) {
@@ -207,12 +213,14 @@
             }
         </ol>
 
-        <p class="recent-games__footnote">
-            Average completion comes from each platform's global unlock rates.
-            @if (recentGames.platform === 'steam') {
-                Average playtime is SteamSpy's estimate for all owners.
-            }
-            Only {{ getUnlockNoun() }} since 1 January last year are listed.
-        </p>
+        @if (hasUnlocks()) {
+            <p class="recent-games__footnote">
+                Average completion comes from each platform's global unlock rates.
+                @if (recentGames.platform === 'steam') {
+                    Average playtime is SteamSpy's estimate for all owners.
+                }
+                Only {{ getUnlockNoun() }} since 1 January last year are listed.
+            </p>
+        }
     }
 </main>
