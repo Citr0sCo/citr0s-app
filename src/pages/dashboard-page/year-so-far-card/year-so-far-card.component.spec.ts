@@ -72,7 +72,7 @@ describe('YearSoFarCardComponent', () => {
         expect(stats(card)).toEqual(['Games: 5']);
         expect(texts(card, '.year-games__title')).toEqual(['ARC Raiders', 'Hades II', 'Astro Bot', 'Brotato']);
         expect(texts(card, '.year-games__detail')).toEqual([
-            'PlayStation · 78h 1m',
+            'PlayStation · 78h',
             'Steam · 12 unlocks',
             'PlayStation · Played 3 Jun',
             'Steam · 1 unlock'
@@ -89,6 +89,14 @@ describe('YearSoFarCardComponent', () => {
         });
 
         expect(stats(card)).toEqual(['Played: 350h', 'Games: 5', 'Unlocks: 1,234']);
+    });
+
+    it('should show the played time as the year in review does, not rounded to whole hours', async () => {
+        // 4h 1m of Steam and 10m of Nintendo: the page says 4.2h, so the card must too.
+        const card = await create({...review, playtime: {totalMinutes: 251} as IYearReview['playtime']});
+
+        expect(stats(card)[0]).toBe('Played: 4.2h');
+        expect(fixture.componentInstance.getGameDetail({...review.games!.games[0], minutes: 10})).toBe('10m');
     });
 
     it('should put the wide art of the top three games in the banner, falling back to covers', async () => {

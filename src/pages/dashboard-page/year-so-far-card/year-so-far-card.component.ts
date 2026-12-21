@@ -1,6 +1,7 @@
 import {ChangeDetectionStrategy, ChangeDetectorRef, Component, inject, OnDestroy, OnInit} from '@angular/core';
 import {Subject, switchMap, takeUntil} from 'rxjs';
 import {YearReviewService} from "../../../services/year-review/year-review.service";
+import {formatPlaytime} from "../../../services/year-review/format-playtime";
 import {IPlayedGame, IYearReview} from "../../../services/year-review/types/year-review.type";
 import {ActivityPlatform} from "../../../services/activity/types/activity-feed.type";
 import {ArtPaletteService, FALLBACK_ART_COLOUR} from "../../../core/game-art/art-palette.service";
@@ -82,7 +83,7 @@ export class YearSoFarCardComponent implements OnInit, OnDestroy {
     public getStats(): IYearStat[] {
         const stats: IYearStat[] = [];
         if (this.review?.playtime)
-            stats.push({value: `${this.formatNumber(Math.round(this.review.playtime.totalMinutes / 60))}h`, label: 'Played'});
+            stats.push({value: formatPlaytime(this.review.playtime.totalMinutes), label: 'Played'});
         if (this.review?.games)
             stats.push({value: this.formatNumber(this.review.games.gamesPlayed), label: this.review.games.gamesPlayed === 1 ? 'Game' : 'Games'});
         if (this.review?.achievements)
@@ -98,10 +99,10 @@ export class YearSoFarCardComponent implements OnInit, OnDestroy {
         return this.accents[index % this.accents.length];
     }
 
-    /** What the game is known for this year: tracked time, then unlocks, then when it was last played. */
+    /** What the game is known for this year: tracked time (as the year in review shows it), then unlocks, then when it was last played. */
     public getGameDetail(game: IPlayedGame): string {
         if (game.minutes > 0)
-            return `${Math.floor(game.minutes / 60)}h ${game.minutes % 60}m`;
+            return formatPlaytime(game.minutes);
         if (game.unlocks > 0)
             return `${this.formatNumber(game.unlocks)} ${game.unlocks === 1 ? 'unlock' : 'unlocks'}`;
         if (game.lastPlayed)

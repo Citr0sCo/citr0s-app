@@ -2,6 +2,7 @@ import {ChangeDetectionStrategy, ChangeDetectorRef, Component, inject, OnDestroy
 import {ActivatedRoute, Router} from "@angular/router";
 import {Subject, switchMap, takeUntil, of, catchError, map, distinctUntilChanged} from 'rxjs';
 import {YearReviewService} from "../../services/year-review/year-review.service";
+import {formatPlaytime} from "../../services/year-review/format-playtime";
 import {ICommunityGame, IGameMinutes, IPlayedGame, IYearReview, Weekday} from "../../services/year-review/types/year-review.type";
 import {ActivityPlatform} from "../../services/activity/types/activity-feed.type";
 import {IChartDatum} from "../../core/charts/chart.types";
@@ -107,10 +108,7 @@ export class YearReviewPageComponent implements OnInit, OnDestroy {
 
     /** "45m" under an hour, "7.5h" under ten hours, then whole hours: "1,234h". */
     public formatMinutes(minutes: number): string {
-        if (minutes < 60)
-            return `${Math.round(minutes)}m`;
-        const hours = minutes / 60;
-        return hours < 10 ? `${Math.round(hours * 10) / 10}h` : `${this.formatNumber(Math.round(hours))}h`;
+        return formatPlaytime(minutes);
     }
 
     public formatNumber(value: number): string {
