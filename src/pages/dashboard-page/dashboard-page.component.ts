@@ -71,7 +71,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
         steam: {name: 'Steam', icon: 'fab fa-steam-symbol'},
         psn: {name: 'PlayStation', icon: 'fab fa-playstation'},
         xbox: {name: 'Xbox', icon: 'fab fa-xbox'},
-        nintendo: {name: 'Nintendo', icon: 'fas fa-gamepad'}
+        nintendo: {name: 'Nintendo', icon: 'icon-nintendo-switch'}
     };
     /** Recent activity shows each platform's newest games, in the library cards' order. */
     private readonly _activityPlatforms: ActivityPlatform[] = ['steam', 'psn', 'xbox', 'nintendo'];

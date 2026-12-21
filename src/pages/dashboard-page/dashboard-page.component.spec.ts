@@ -405,6 +405,9 @@ describe('DashboardPageComponent', () => {
             expect(groups.map(group => group.querySelector('.activity-group__name')?.textContent?.trim())).toEqual(['Steam', 'PlayStation', 'Xbox', 'Nintendo']);
             expect(groups[3].querySelector('.activity-group__link')?.getAttribute('href')).toBe('/activity/nintendo');
             expect(groups[3].textContent).toContain('5m in the last two weeks');
+            // Font Awesome has no Nintendo icon, so the Switch logo stands in for it in the group and the badge.
+            expect(groups[3].querySelector('.icon-nintendo-switch')).not.toBeNull();
+            expect(page.querySelector('.console-badge--nintendo .console-badge__platform')?.classList).toContain('icon-nintendo-switch');
             // Nintendo has no lifetime figure: the total is what the dashboard recorded, and says so.
             const total = groups[3].querySelector('.activity-list__total') as HTMLElement;
             expect(total.textContent?.replace(/\s+/g, ' ').trim()).toBe('1h 5mtracked');
@@ -425,7 +428,7 @@ describe('DashboardPageComponent', () => {
             const tiles = Array.from(card.querySelectorAll('.library-stats__tile')).map(tile => `${tile.querySelector('.library-stats__value')?.textContent?.trim()} ${tile.querySelector('.library-stats__label')?.textContent?.trim()}`);
             expect(tiles).toEqual(['2 Played', '1 Active recently', '1h 35m Tracked playtime', '1 Day played']);
             expect(card.querySelector('.card-heading__eyebrow')?.textContent?.trim()).toBe('Nintendo library');
-            expect(card.querySelector('img.library-logo')?.getAttribute('src')).toBe('assets/apps/nintendo-switch.svg');
+            expect(card.querySelector('.library-logo')?.classList).toContain('icon-nintendo-switch');
             expect(page.querySelector('.dashboard-card--library.dashboard-card--psn i.library-logo')).not.toBeNull();
             expect(card.querySelector('.library-note')?.textContent?.trim()).toBe('Recorded by this dashboard since Dec 21, 2026. Nintendo shares no library or lifetime figures.');
             expect(page.querySelector('.dashboard-card--library.dashboard-card--psn .library-note')).toBeNull();

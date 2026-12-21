@@ -14,7 +14,7 @@ const PLATFORMS: Record<ActivityPlatform, { name: string, icon: string, unlockNo
     steam: {name: 'Steam', icon: 'fab fa-steam-symbol', unlockNoun: 'achievements'},
     psn: {name: 'PlayStation', icon: 'fab fa-playstation', unlockNoun: 'trophies'},
     xbox: {name: 'Xbox', icon: 'fab fa-xbox', unlockNoun: 'achievements'},
-    nintendo: {name: 'Nintendo', icon: 'fas fa-gamepad', unlockNoun: null}
+    nintendo: {name: 'Nintendo', icon: 'icon-nintendo-switch', unlockNoun: null}
 };
 const PLATFORM_ORDER: ActivityPlatform[] = ['steam', 'psn', 'xbox', 'nintendo'];
 const HERO_ART = 3;

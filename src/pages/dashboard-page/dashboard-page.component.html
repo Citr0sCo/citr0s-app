@@ -167,12 +167,7 @@
 
             @for (console of getConsoleLibraries(); track console.platform) {
                 <article class="dashboard-card dashboard-card--library dashboard-card--{{ console.platform }}" [attr.aria-labelledby]="console.platform + '-library-heading'">
-                    @if (console.platform === 'nintendo') {
-                        <!-- Font Awesome dropped its Nintendo icons at Nintendo's request, so the Switch logo is an image. -->
-                        <img class="library-logo library-logo--image" src="assets/apps/nintendo-switch.svg" alt="">
-                    } @else {
-                        <i class="library-logo {{ getPlatformIcon(console.platform) }}" aria-hidden="true"></i>
-                    }
+                    <i class="library-logo {{ getPlatformIcon(console.platform) }}" aria-hidden="true"></i>
                     <div class="card-heading">
                         <div>
                             <span class="eyebrow card-heading__eyebrow">{{ getPlatformName(console.platform) }} library</span>
