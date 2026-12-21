@@ -29,6 +29,9 @@ $cover-size: 38px;
     --series-psn: #338ced;
     --series-steam: #e76624;
     --series-xbox: #00a888;
+    // Nintendo: magenta, as its red sits too close to Steam's orange. Against PSN's blue it is in
+    // the deutan 6–8 band, so the split bar's gaps, labels and legend carry it too.
+    --series-nintendo: #c45bd6;
 
     display: block;
 }
@@ -394,7 +397,8 @@ $cover-size: 38px;
 $platforms: (
     psn: var(--series-psn),
     steam: var(--series-steam),
-    xbox: var(--series-xbox)
+    xbox: var(--series-xbox),
+    nintendo: var(--series-nintendo)
 );
 
 .platform-split {

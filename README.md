@@ -58,7 +58,17 @@ services:
 
 ```
 
-[`examples/docker-compose.yml`](examples/docker-compose.yml) lists every setting, including Xbox, PlayStation and Uptime Kuma.
+[`examples/docker-compose.yml`](examples/docker-compose.yml) lists every setting, including Xbox, PlayStation, Nintendo and Uptime Kuma.
+
+### Nintendo Switch
+
+Nintendo has no public API, so the dashboard reads the (unofficial) API behind the Nintendo Switch Parental Controls app:
+
+1. Link your Switch to the **Nintendo Switch Parental Controls** app. You can leave every restriction off.
+2. Run `python tools/nintendo-session-token.py assets/nintendo-session-token.txt`, sign in through the link it prints, and paste back the **Select this account** button's link.
+3. Restart the container. Set `ASPNETCORE_NINTENDO_PLAYER` to your Switch nickname if others play on the same console.
+
+Nintendo reports minutes per game per day and nothing earlier than the link, so playtime counts from when the console was linked, there are no achievements, and "last played" is accurate to about half an hour.
 
 ---
 

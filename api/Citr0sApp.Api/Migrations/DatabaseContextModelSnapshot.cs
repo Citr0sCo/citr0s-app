@@ -15,7 +15,7 @@ partial class DatabaseContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220170546_AddSourceSnapshots";
+    public override string LastMigrationId => "20261221074821_AddNintendoPlayDays";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -156,6 +156,42 @@ partial class DatabaseContextModelSnapshot : ModelSnapshot
                 b.HasKey("Platform", "TitleId");
 
                 b.ToTable("game_titles");
+            });
+
+        modelBuilder.Entity("Citr0sApp.Api.Data.Records.NintendoPlayDayRecord", b =>
+            {
+                b.Property<string>("TitleId")
+                    .HasMaxLength(64)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ImageUrl")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("LastIncreasedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Minutes")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("SmallImageUrl")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("StoreUrl")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("UtcOffsetSeconds")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("TitleId", "Date");
+
+                b.ToTable("nintendo_play_days");
             });
 
         modelBuilder.Entity("Citr0sApp.Api.Data.Records.PlatformProfileRecord", b =>

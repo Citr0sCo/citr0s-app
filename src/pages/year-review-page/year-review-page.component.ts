@@ -15,7 +15,8 @@ const HERO_ART = 3;
 const PLATFORMS: Record<ActivityPlatform, { name: string, icon: string }> = {
     steam: {name: 'Steam', icon: 'fab fa-steam-symbol'},
     psn: {name: 'PlayStation', icon: 'fab fa-playstation'},
-    xbox: {name: 'Xbox', icon: 'fab fa-xbox'}
+    xbox: {name: 'Xbox', icon: 'fab fa-xbox'},
+    nintendo: {name: 'Nintendo', icon: 'fas fa-gamepad'}
 };
 
 export interface IPlatformShare {

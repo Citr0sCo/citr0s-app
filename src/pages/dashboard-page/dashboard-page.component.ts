@@ -70,13 +70,14 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     private readonly _platformLabels: Record<ActivityPlatform, { name: string, icon: string }> = {
         steam: {name: 'Steam', icon: 'fab fa-steam-symbol'},
         psn: {name: 'PlayStation', icon: 'fab fa-playstation'},
-        xbox: {name: 'Xbox', icon: 'fab fa-xbox'}
+        xbox: {name: 'Xbox', icon: 'fab fa-xbox'},
+        nintendo: {name: 'Nintendo', icon: 'fas fa-gamepad'}
     };
     /** Recent activity shows each platform's newest games, in the library cards' order. */
-    private readonly _activityPlatforms: ActivityPlatform[] = ['steam', 'psn', 'xbox'];
+    private readonly _activityPlatforms: ActivityPlatform[] = ['steam', 'psn', 'xbox', 'nintendo'];
     private readonly _gamesPerPlatform: number = 3;
     /** Steam's profile link and library card come from /api/steam, so only the consoles are listed here. */
-    private readonly _consolePlatforms: ActivityPlatform[] = ['psn', 'xbox'];
+    private readonly _consolePlatforms: ActivityPlatform[] = ['psn', 'xbox', 'nintendo'];
     private readonly _numberFormat: Intl.NumberFormat = new Intl.NumberFormat('en-GB');
 
     private readonly _destroy: Subject<void> = new Subject();
@@ -182,9 +183,15 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
             .map((status) => ({platform: status.platform, profile: status.profile as IPlatformProfile}));
     }
 
-    /** "Online", "Away", or when it was last online; "Status unknown" when the platform says neither. */
-    public getConsoleStatusLabel(profile: IPlatformProfile): string {
+    /**
+     * "Online", "Away", or when it was last online; "Status unknown" when the platform says neither.
+     * Nintendo has no presence, so its badge says when a game was last played.
+     */
+    public getConsoleStatusLabel(profile: IPlatformProfile, platform?: ActivityPlatform): string {
         const lastOnline = profile.lastOnline ? formatDate(profile.lastOnline, 'MMM d, HH:mm', this._locale) : null;
+        if (platform === 'nintendo')
+            return lastOnline ? `Last played ${lastOnline}` : 'Nothing played yet';
+
         switch (profile.status) {
             case 'online':
                 return 'Online';

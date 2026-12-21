@@ -180,6 +180,35 @@ describe('RecentGamesPageComponent', () => {
         expect(page().querySelector('.platform-tabs__tab--active')?.getAttribute('href')).toBe('/activity/psn');
     });
 
+    it('should show Nintendo games without achievements, and say where their playtime comes from', async () => {
+        const zelda: IRecentGame = {
+            platform: 'nintendo',
+            titleId: '0400486024DEC000',
+            title: 'The Legend of Zelda: Ocarina of Time',
+            imageUrls: ['https://atum-img-lp1.cdn.nintendo.net/i/c/zelda_512'],
+            storeUrl: 'https://ec.nintendo.com/apps/0400486024dec000/GB',
+            lastPlayed: new Date(2026, 11, 21, 7, 41),
+            recentMinutes: 5,
+            recentIsPartial: false,
+            lifetimeMinutes: null,
+            artUrl: null,
+            genres: [],
+            achievements: null,
+            community: null
+        };
+        await create('/activity/nintendo', {platform: 'nintendo', status: {platform: 'nintendo', lastUpdatedAt: new Date(2026, 11, 21, 7, 45), isStale: false, profile: null, library: null}, games: [zelda]});
+
+        expect(service.getRecentGames).toHaveBeenCalledWith('nintendo');
+        expect(text(page().querySelector('.recent-games__note')!)).toContain('Your last Nintendo game. Nintendo has no achievements, and playtime counts from when the console was linked to Parental Controls.');
+        expect(page().querySelector('.recent-games__footnote')).toBeNull();
+        expect(page().querySelector('.compare-legend')).toBeNull();
+        expect(text(page().querySelector('.game-card')!)).not.toContain('read for this game yet');
+        expect(page().querySelector('.game-card .comparison')).toBeNull();
+        expect(text(page().querySelector('.game-card')!)).not.toContain('Lifetime');
+        expect(page().querySelector('.platform-tabs__tab--active')?.getAttribute('href')).toBe('/activity/nintendo');
+        expect(text(page().querySelector('.platform-tabs__tab--active')!)).toBe('Nintendo');
+    });
+
     it('should fall back through the cover candidates and then to the gamepad icon', async () => {
         await create();
         const card = (): Element => page().querySelectorAll('.game-card')[0];

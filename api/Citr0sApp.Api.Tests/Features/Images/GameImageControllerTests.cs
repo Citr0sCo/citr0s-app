@@ -12,6 +12,7 @@ public sealed class GameImageControllerTests
     [TestCase("https://psn-rsc.prod.dl.playstation.net/psn-rsc/avatar.png")]
     [TestCase("https://images-eds-ssl.xboxlive.com/image?url=pic&format=png")]
     [TestCase("https://store-images.s-microsoft.com/image/apps.hero?w=960")]
+    [TestCase("https://atum-img-lp1.cdn.nintendo.net/i/c/0123456789abcdef_256")]
     public void AllowsTheGamePlatformsImageHosts(string url)
     {
         Assert.That(GameImageController.IsAllowed(url, out var uri), Is.True);

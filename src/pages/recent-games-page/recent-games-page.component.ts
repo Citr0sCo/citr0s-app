@@ -9,12 +9,14 @@ import {
     IRecentUnlock
 } from "../../services/activity/types/activity-feed.type";
 
-const PLATFORMS: Record<ActivityPlatform, { name: string, icon: string, unlockNoun: string }> = {
+/** unlockNoun is null for Nintendo, which has no achievements. */
+const PLATFORMS: Record<ActivityPlatform, { name: string, icon: string, unlockNoun: string | null }> = {
     steam: {name: 'Steam', icon: 'fab fa-steam-symbol', unlockNoun: 'achievements'},
     psn: {name: 'PlayStation', icon: 'fab fa-playstation', unlockNoun: 'trophies'},
-    xbox: {name: 'Xbox', icon: 'fab fa-xbox', unlockNoun: 'achievements'}
+    xbox: {name: 'Xbox', icon: 'fab fa-xbox', unlockNoun: 'achievements'},
+    nintendo: {name: 'Nintendo', icon: 'fas fa-gamepad', unlockNoun: null}
 };
-const PLATFORM_ORDER: ActivityPlatform[] = ['steam', 'psn', 'xbox'];
+const PLATFORM_ORDER: ActivityPlatform[] = ['steam', 'psn', 'xbox', 'nintendo'];
 const HERO_ART = 3;
 
 export interface ICommunitySummary {
@@ -88,7 +90,20 @@ export class RecentGamesPageComponent implements OnInit, OnDestroy {
 
     /** "trophies" on PlayStation, "achievements" elsewhere. */
     public getUnlockNoun(): string {
-        return this.platform ? PLATFORMS[this.platform].unlockNoun : 'achievements';
+        return (this.platform ? PLATFORMS[this.platform].unlockNoun : null) ?? 'achievements';
+    }
+
+    /** "Your last 10 Steam games", or "Your last Nintendo game" when there is only one. */
+    public getGamesPhrase(platform: ActivityPlatform): string {
+        const count = this.recentGames?.games.length ?? 0;
+        return count === 1
+            ? `Your last ${this.getPlatformName(platform)} game`
+            : `Your last ${count} ${this.getPlatformName(platform)} games`;
+    }
+
+    /** False for Nintendo, which has no achievements to read or compare. */
+    public hasUnlocks(): boolean {
+        return this.platform !== null && PLATFORMS[this.platform].unlockNoun !== null;
     }
 
     public getHeroArt(): string[] {

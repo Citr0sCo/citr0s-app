@@ -23,6 +23,7 @@ public class DatabaseContext : DbContext
     public DbSet<TitlePlayYearRecord> TitlePlayYears => Set<TitlePlayYearRecord>();
     public DbSet<PlatformProfileRecord> PlatformProfiles => Set<PlatformProfileRecord>();
     public DbSet<SourceSnapshotRecord> SourceSnapshots => Set<SourceSnapshotRecord>();
+    public DbSet<NintendoPlayDayRecord> NintendoPlayDays => Set<NintendoPlayDayRecord>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -127,6 +128,14 @@ public class DatabaseContext : DbContext
             entity.HasKey(snapshot => snapshot.Key);
             entity.Property(snapshot => snapshot.Key).HasMaxLength(128);
             entity.Property(snapshot => snapshot.Json).IsRequired();
+        });
+
+        modelBuilder.Entity<NintendoPlayDayRecord>(entity =>
+        {
+            entity.ToTable("nintendo_play_days");
+            entity.HasKey(day => new { day.TitleId, day.Date });
+            entity.Property(day => day.TitleId).HasMaxLength(64);
+            entity.Property(day => day.Title).IsRequired();
         });
     }
 }

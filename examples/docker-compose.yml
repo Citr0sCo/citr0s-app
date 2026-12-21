@@ -21,6 +21,16 @@ services:
             # PSN: put your NPSSO in ./assets/psn-npsso.txt (re-read on every sign-in, so renewing
             # needs no restart), or set ASPNETCORE_PSN_NPSSO. ASPNETCORE_PSN_NPSSO_FILE overrides the path.
             # - ASPNETCORE_PSN_NPSSO=<YOUR_NPSSO>
+            # Nintendo: link your Switch to the Nintendo Switch Parental Controls app (restrictions can
+            # stay off), then run `python tools/nintendo-session-token.py assets/nintendo-session-token.txt`.
+            # The token is read from ./assets/nintendo-session-token.txt, or set ASPNETCORE_NINTENDO_SESSION_TOKEN
+            # (ASPNETCORE_NINTENDO_SESSION_TOKEN_FILE overrides the path). Playtime counts from when the console was linked.
+            # - ASPNETCORE_NINTENDO_SESSION_TOKEN=<YOUR_SESSION_TOKEN>
+            # Which player on the console is you (nickname or player ID); by default whoever played most.
+            # - ASPNETCORE_NINTENDO_PLAYER=<YOUR_SWITCH_NICKNAME>
+            # If Nintendo starts turning the requests away, set these to the current Parental Controls app version.
+            # - ASPNETCORE_NINTENDO_APP_VERSION=2.7.0
+            # - ASPNETCORE_NINTENDO_APP_BUILD=740
             # How often the background pollers refresh activity, Steam and Uptime Kuma (minutes, default 10)
             - ASPNETCORE_ACTIVITY_POLL_MINUTES=10
         volumes:
