@@ -19,6 +19,7 @@ public sealed class ActivityPoller : BackgroundService
     private readonly TimeProvider _timeProvider;
     private readonly GenreLookup _genreLookup;
     private readonly CommunityPlaytimeLookup _communityPlaytime;
+    private readonly IgdbLookup _igdb;
     private readonly YearReviewSettings _yearReviewSettings;
     private DateTime? _lastPrunedAt;
 
@@ -30,6 +31,7 @@ public sealed class ActivityPoller : BackgroundService
         TimeProvider timeProvider,
         GenreLookup genreLookup,
         CommunityPlaytimeLookup communityPlaytime,
+        IgdbLookup igdb,
         YearReviewSettings yearReviewSettings)
     {
         _providers = providers.ToList();
@@ -39,6 +41,7 @@ public sealed class ActivityPoller : BackgroundService
         _timeProvider = timeProvider;
         _genreLookup = genreLookup;
         _communityPlaytime = communityPlaytime;
+        _igdb = igdb;
         _yearReviewSettings = yearReviewSettings;
     }
 
@@ -86,6 +89,7 @@ public sealed class ActivityPoller : BackgroundService
 
             await _genreLookup.FillMissing(context, now, cancellationToken).ConfigureAwait(false);
             await _communityPlaytime.FillMissing(context, now, cancellationToken).ConfigureAwait(false);
+            await _igdb.FillMissing(context, now, cancellationToken).ConfigureAwait(false);
 
             if (_lastPrunedAt == null || now - _lastPrunedAt >= TimeSpan.FromDays(1))
             {

@@ -36,7 +36,8 @@ describe('RecentGamesPageComponent', () => {
             ],
             rarestUnlock: {name: 'Second', iconUrl: null, unlockedAt: new Date(2026, 11, 1, 12), rarityPercent: 0.83, trophyType: null, gamerscore: null}
         },
-        community: {averageMinutes: 1500, medianMinutes: 900}
+        community: {averageMinutes: 1500, medianMinutes: 900},
+        timeToBeat: null
     };
     const brotato: IRecentGame = {
         platform: 'steam',
@@ -60,7 +61,8 @@ describe('RecentGamesPageComponent', () => {
             latestUnlocks: [],
             rarestUnlock: null
         },
-        community: {averageMinutes: 600, medianMinutes: null}
+        community: {averageMinutes: 600, medianMinutes: null},
+        timeToBeat: null
     };
     const steam: IRecentGames = {
         platform: 'steam',
@@ -161,6 +163,7 @@ describe('RecentGamesPageComponent', () => {
             title: 'Gran Turismo 7',
             lifetimeMinutes: null,
             community: null,
+            timeToBeat: null,
             achievements: {
                 ...brotato.achievements!,
                 averageCompletion: null,
@@ -197,13 +200,15 @@ describe('RecentGamesPageComponent', () => {
             artUrl: null,
             genres: [],
             achievements: null,
-            community: null
+            community: null,
+            timeToBeat: null
         };
         await create('/activity/nintendo', {platform: 'nintendo', status: {platform: 'nintendo', lastUpdatedAt: new Date(2026, 11, 21, 7, 45), isStale: false, profile: null, library: null}, games: [zelda]});
 
         expect(service.getRecentGames).toHaveBeenCalledWith('nintendo');
         expect(text(page().querySelector('.recent-games__note')!)).toContain('Your last Nintendo game. Nintendo has no achievements, and playtime counts from when the console was linked to Parental Controls.');
-        expect(page().querySelector('.recent-games__footnote')).toBeNull();
+        expect(text(page().querySelector('.recent-games__footnote')!)).toBe('Artwork, genres and time to beat come from IGDB, matched by name, where it lists the game for the Switch.');
+        expect(page().querySelector('.recent-games__footnote a')?.getAttribute('href')).toBe('https://www.igdb.com/');
         expect(page().querySelector('.compare-legend')).toBeNull();
         const facts = Array.from(page().querySelectorAll('.game-card__fact')).map((fact) => text(fact as HTMLElement));
         expect(facts).toContain('Tracked1.1h');
@@ -213,6 +218,26 @@ describe('RecentGamesPageComponent', () => {
         expect(text(page().querySelector('.game-card')!)).not.toContain('Lifetime');
         expect(page().querySelector('.platform-tabs__tab--active')?.getAttribute('href')).toBe('/activity/nintendo');
         expect(text(page().querySelector('.platform-tabs__tab--active')!)).toBe('Nintendo');
+    });
+
+    it('should compare a Nintendo game\'s tracked time with IGDB\'s time to beat', async () => {
+        const zelda = {
+            platform: 'nintendo', titleId: '0400486024DEC000', title: 'The Legend of Zelda: Ocarina of Time', imageUrls: [], storeUrl: null,
+            lastPlayed: new Date(2026, 11, 21, 7, 41), recentMinutes: 5, recentIsPartial: false, lifetimeIsTracked: true, lifetimeMinutes: 450,
+            artUrl: 'https://images.igdb.com/igdb/image/upload/t_1080p/ar6knj.jpg', genres: ['Puzzle', 'Adventure'], achievements: null, community: null,
+            timeToBeat: {mainMinutes: 1800, extrasMinutes: 1660, completionistMinutes: 2120, submissions: 5}
+        } as IRecentGame;
+        const unknown = {...zelda, titleId: 'other', title: 'Other', timeToBeat: null} as IRecentGame;
+        await create('/activity/nintendo', {platform: 'nintendo', status: {platform: 'nintendo', lastUpdatedAt: new Date(2026, 11, 21, 7, 45), isStale: false, profile: null, library: null}, games: [zelda, unknown]});
+
+        expect(text(page().querySelector('.compare-legend')!)).toBe('You (tracked)Time to beat');
+        const comparison = page().querySelectorAll('.game-card')[0].querySelector('.comparison--time-to-beat') as HTMLElement;
+        expect(text(comparison.querySelector('.comparison__heading')!)).toBe('Time to beat · Main story25% of the way');
+        expect(Array.from(comparison.querySelectorAll('.comparison__value')).map((value) => text(value))).toEqual(['7.5h', '30h']);
+        expect((comparison.querySelector('.comparison__bar--you') as HTMLElement).style.width).toBe('25%');
+        expect(text(comparison.querySelector('.comparison__detail')!)).toBe('Main story 30h · with extras 28h · completionist 35h · 5 IGDB players');
+        expect(comparison.getAttribute('aria-label')).toBe('Time to beat, main story: you have played 7.5h since tracking began, players take 30h');
+        expect(page().querySelectorAll('.game-card')[1].querySelector('.comparison')).toBeNull();
     });
 
     it('should fall back through the cover candidates and then to the gamepad icon', async () => {

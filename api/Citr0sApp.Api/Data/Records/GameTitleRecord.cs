@@ -23,6 +23,19 @@ public class GameTitleRecord
     /// <summary>When SteamSpy was last asked; figures are refreshed monthly.</summary>
     public DateTime? CommunityCheckedAt { get; set; }
 
+    /// <summary>Nintendo only: the matching IGDB game, which also supplies the artwork and genres. Null when none matched.</summary>
+    public long? IgdbId { get; set; }
+    /// <summary>Nintendo only: IGDB players' time to beat the main story, in minutes.</summary>
+    public int? TimeToBeatMainMinutes { get; set; }
+    /// <summary>Nintendo only: IGDB players' time to beat the game with extras, in minutes.</summary>
+    public int? TimeToBeatExtrasMinutes { get; set; }
+    /// <summary>Nintendo only: IGDB players' time to finish everything, in minutes.</summary>
+    public int? TimeToBeatCompletionistMinutes { get; set; }
+    /// <summary>Nintendo only: how many IGDB players' times the figures come from.</summary>
+    public int? TimeToBeatSubmissions { get; set; }
+    /// <summary>When IGDB was last asked; matches are refreshed monthly, misses retried weekly.</summary>
+    public DateTime? IgdbCheckedAt { get; set; }
+
     public DateTime FirstSeenAt { get; set; }
     public DateTime LastSeenAt { get; set; }
 }

@@ -15,7 +15,7 @@ partial class DatabaseContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221074821_AddNintendoPlayDays";
+    public override string LastMigrationId => "20261221132118_AddIgdbDetails";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -143,11 +143,29 @@ partial class DatabaseContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime?>("GenresCheckedAt")
                     .HasColumnType("TEXT");
 
+                b.Property<DateTime?>("IgdbCheckedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<long?>("IgdbId")
+                    .HasColumnType("INTEGER");
+
                 b.Property<string>("ImageUrl")
                     .HasColumnType("TEXT");
 
                 b.Property<DateTime>("LastSeenAt")
                     .HasColumnType("TEXT");
+
+                b.Property<int?>("TimeToBeatCompletionistMinutes")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int?>("TimeToBeatExtrasMinutes")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int?>("TimeToBeatMainMinutes")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int?>("TimeToBeatSubmissions")
+                    .HasColumnType("INTEGER");
 
                 b.Property<string>("Title")
                     .IsRequired()

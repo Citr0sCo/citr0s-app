@@ -490,7 +490,9 @@ public sealed class ActivityPollerTests
     {
         var genres = new GenreLookup(new FakePsnHttpClientFactory(_stores), NullLogger<GenreLookup>.Instance);
         var community = new CommunityPlaytimeLookup(new FakePsnHttpClientFactory(_stores), NullLogger<CommunityPlaytimeLookup>.Instance) { RequestGap = TimeSpan.Zero };
-        return new ActivityPoller(providers, cache, _services.GetRequiredService<IServiceScopeFactory>(), NullLogger<ActivityPoller>.Instance, _time, genres, community,
+        // No IGDB credentials: the lookup does nothing (it has its own tests).
+        var igdb = new IgdbLookup(new IgdbClient(new FakePsnHttpClientFactory(_stores), _time, null, null), NullLogger<IgdbLookup>.Instance);
+        return new ActivityPoller(providers, cache, _services.GetRequiredService<IServiceScopeFactory>(), NullLogger<ActivityPoller>.Instance, _time, genres, community, igdb,
             new Citr0sApp.Api.Features.YearReview.YearReviewSettings(TimeZoneInfo.Utc));
     }
 

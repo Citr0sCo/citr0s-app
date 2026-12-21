@@ -159,7 +159,8 @@ describe('ActivityService', () => {
                 ArtUrl: null,
                 Genres: [],
                 Achievements: null,
-                Community: null
+                Community: null,
+                TimeToBeat: {MainMinutes: null, ExtrasMinutes: 600, CompletionistMinutes: null, Submissions: 2}
             }]
         });
 
@@ -180,5 +181,7 @@ describe('ActivityService', () => {
         expect(hades.community).toEqual({averageMinutes: 2563, medianMinutes: 1280});
         expect(brotato.achievements).toBeNull();
         expect(brotato.community).toBeNull();
+        expect(hades.timeToBeat).toBeNull();
+        expect(brotato.timeToBeat).toEqual({mainMinutes: null, extrasMinutes: 600, completionistMinutes: null, submissions: 2});
     });
 });
