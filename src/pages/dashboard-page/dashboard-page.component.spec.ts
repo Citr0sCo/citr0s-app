@@ -285,10 +285,15 @@ describe('DashboardPageComponent', () => {
             expect(links.map(link => link.textContent?.trim())).toEqual([
                 jasmine.stringContaining('Discord'),
                 jasmine.stringContaining('TeamSpeak 3'),
+                jasmine.stringContaining('TeamSpeak 6'),
                 jasmine.stringContaining('Fluxer')
             ]);
 
-            const fluxerLink = links[2];
+            const teamSpeak6Link = links[2];
+            expect(teamSpeak6Link.getAttribute('href')).toBe('ts3server://ts6.citr0s.com?port=9988');
+            expect(teamSpeak6Link.querySelector('.action-list__detail')?.textContent).toBe('ts6.citr0s.com');
+
+            const fluxerLink = links[3];
             expect(fluxerLink.getAttribute('href')).toBe('https://chat.citr0s.com/');
             expect(fluxerLink.getAttribute('target')).toBe('_blank');
             expect(fluxerLink.getAttribute('rel')).toBe('noopener noreferrer');
