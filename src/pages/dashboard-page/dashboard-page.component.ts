@@ -43,6 +43,15 @@ export interface IActivityGroup {
     total: number;
 }
 
+/** A heartbeat bar's size in CSS pixels, snapped to whole screen pixels. */
+export interface IHistoryBarSize {
+    width: number;
+    gap: number;
+    height: number;
+    /** Right padding that puts the newest bar's right edge on a screen pixel. */
+    nudge: number;
+}
+
 export interface ILibraryStat {
     value: string;
     label: string;
@@ -77,6 +86,11 @@ export class DashboardPageComponent implements OnInit, AfterViewInit, OnDestroy 
      * the newest checks that fit, not a fixed time window. 0 until the history has been measured.
      */
     public readonly historySlots = signal(0);
+    /**
+     * At 125% or 150% display scaling a 5px bar is 6.25 or 7.5 screen pixels, and the browser rounds
+     * each bar and gap differently, so they look uneven. Sizes are snapped to whole screen pixels instead.
+     */
+    public readonly historyBarSize = signal<IHistoryBarSize>({width: 5, gap: 2, height: 18, nudge: 0});
     /** Trophy colours are data rather than CSS so the component stays inside its style budget. */
     public readonly trophyTiers: { key: keyof ITrophyCounts, colour: string }[] = [
         {key: 'platinum', colour: '#b9d3ee'},
@@ -101,9 +115,11 @@ export class DashboardPageComponent implements OnInit, AfterViewInit, OnDestroy 
     private readonly _consolePlatforms: ActivityPlatform[] = ['psn', 'xbox', 'nintendo'];
     private readonly _numberFormat: Intl.NumberFormat = new Intl.NumberFormat('en-GB');
 
-    /** Must match .history-bar's width and .server-row__history's gap in the stylesheet. */
+    /** The bars' intended size in CSS pixels, before snapping; the stylesheet's fallbacks match. */
     private readonly _historyBarWidth: number = 5;
     private readonly _historyBarGap: number = 2;
+    private readonly _historyBarHeight: number = 18;
+    private _historyTrack: HTMLElement | null = null;
     private _historyResizeObserver: ResizeObserver | null = null;
 
     @ViewChildren('historyTrack')
@@ -415,12 +431,29 @@ export class DashboardPageComponent implements OnInit, AfterViewInit, OnDestroy 
     }
 
     private observeFirstHistoryTrack(): void {
-        const track = this._historyTracks.first?.nativeElement;
-
+        this._historyTrack = this._historyTracks.first?.nativeElement ?? null;
         this._historyResizeObserver?.disconnect();
 
-        if (track)
-            this._historyResizeObserver?.observe(track);
+        if (!this._historyTrack)
+            return;
+
+        try {
+            // Device pixels also change when the page moves to a screen with different scaling.
+            this._historyResizeObserver?.observe(this._historyTrack, {box: 'device-pixel-content-box'});
+        } catch {
+            this._historyResizeObserver?.observe(this._historyTrack);
+        }
+    }
+
+    private measureHistoryTrack(): void {
+        if (!this._historyTrack)
+            return;
+
+        const box = this._historyTrack.getBoundingClientRect();
+        const size = this.getHistoryBarSize(window.devicePixelRatio || 1, box.right);
+
+        this.historyBarSize.set(size);
+        this.historySlots.set(this.countHistorySlots(box.width - size.nudge, size));
     }
 
     public ngAfterViewInit(): void {
@@ -428,10 +461,7 @@ export class DashboardPageComponent implements OnInit, AfterViewInit, OnDestroy 
             return;
 
         // Every history track sits in the same grid column, so measuring the first measures them all.
-        this._historyResizeObserver = new ResizeObserver((entries) => {
-            const width = entries[entries.length - 1].contentRect.width;
-            this.historySlots.set(this.countHistorySlots(width));
-        });
+        this._historyResizeObserver = new ResizeObserver(() => this.measureHistoryTrack());
 
         this.observeFirstHistoryTrack();
         this._historyTracks.changes
@@ -439,8 +469,26 @@ export class DashboardPageComponent implements OnInit, AfterViewInit, OnDestroy 
             .subscribe(() => this.observeFirstHistoryTrack());
     }
 
-    public countHistorySlots(width: number): number {
-        return Math.max(0, Math.floor((width + this._historyBarGap) / (this._historyBarWidth + this._historyBarGap)));
+    /**
+     * Bar, gap and height in whole screen pixels for this display's scaling, and the padding that puts
+     * the track's right edge (in CSS pixels, from its bounding box) on a screen pixel. With every size
+     * and the right edge whole, every bar and gap lands on whole pixels.
+     */
+    public getHistoryBarSize(devicePixelRatio: number, rightEdge: number): IHistoryBarSize {
+        const snap = (cssPixels: number): number => Math.max(1, Math.round(cssPixels * devicePixelRatio)) / devicePixelRatio;
+        const rightInScreenPixels = rightEdge * devicePixelRatio;
+        const overhang = rightInScreenPixels - Math.floor(rightInScreenPixels + 1e-6);
+
+        return {
+            width: snap(this._historyBarWidth),
+            gap: snap(this._historyBarGap),
+            height: snap(this._historyBarHeight),
+            nudge: Math.max(0, overhang) / devicePixelRatio
+        };
+    }
+
+    public countHistorySlots(width: number, size: IHistoryBarSize = this.historyBarSize()): number {
+        return Math.max(0, Math.floor((width + size.gap + 1e-6) / (size.width + size.gap)));
     }
 
     public ngOnDestroy(): void {

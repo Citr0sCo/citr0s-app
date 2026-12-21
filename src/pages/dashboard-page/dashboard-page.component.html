@@ -302,7 +302,11 @@
         </aside>
     </section>
 
-    <section class="dashboard-card dashboard-card--server-status" aria-labelledby="server-status-heading">
+    <section class="dashboard-card dashboard-card--server-status" aria-labelledby="server-status-heading"
+             [style.--history-bar-width]="historyBarSize().width + 'px'"
+             [style.--history-bar-gap]="historyBarSize().gap + 'px'"
+             [style.--history-bar-height]="historyBarSize().height + 'px'"
+             [style.--history-nudge]="historyBarSize().nudge + 'px'">
         <div class="card-heading card-heading--compact">
             <div>
                 <span class="eyebrow card-heading__eyebrow">Infrastructure</span>
