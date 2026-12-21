@@ -869,6 +869,13 @@ $cover-size: 38px;
             filter: brightness(0) invert(1);
             opacity: 0.95;
         }
+
+        // TeamSpeak 6 keeps its blue headset logo, so it reads apart from the white
+        // TeamSpeak 3 logo on the same tile. Icon by selfh.st/icons (CC BY 4.0).
+        &--teamspeak6 {
+            width: 24px;
+            height: 24px;
+        }
     }
 
     &__text {
