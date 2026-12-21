@@ -653,6 +653,30 @@ describe('DashboardPageComponent', () => {
             expect(component.countHistorySlots(0)).toBe(0);
         });
 
+        it('should snap bars and gaps to whole screen pixels at 125% scaling', () => {
+            const size = component.getHistoryBarSize(1.25, 870.2);
+
+            // 5px is 6.25 screen pixels, rounded to 6; 2px is 2.5, rounded to 3; 18px is 22.5, rounded to 23.
+            expect(size.width * 1.25).toBeCloseTo(6, 6);
+            expect(size.gap * 1.25).toBeCloseTo(3, 6);
+            expect(size.height * 1.25).toBeCloseTo(23, 6);
+            // The right edge is at 1087.75 screen pixels, so it moves in by 0.75 of one.
+            expect(size.nudge * 1.25).toBeCloseTo(0.75, 6);
+        });
+
+        it('should keep the designed sizes on a 1x or 2x screen', () => {
+            expect(component.getHistoryBarSize(1, 870)).toEqual({ width: 5, gap: 2, height: 18, nudge: 0 });
+            expect(component.getHistoryBarSize(2, 870.5)).toEqual({ width: 5, gap: 2, height: 18, nudge: 0 });
+            expect(component.getHistoryBarSize(1, 870.25).nudge).toBeCloseTo(0.25, 6);
+        });
+
+        it('should count slots with the snapped sizes', () => {
+            const size = component.getHistoryBarSize(1.25, 870);
+
+            // Each slot is 9 screen pixels (6 + 3), so 591.25 screen pixels hold 66, the last without its gap.
+            expect(component.countHistorySlots(473, size)).toBe(66);
+        });
+
         it('should show the newest checks that fit, with the latest last', () => {
             component.historySlots.set(4);
 
@@ -707,6 +731,18 @@ describe('DashboardPageComponent', () => {
 
             expect(component.historySlots()).toBeGreaterThan(0);
             expect(tracks[1].querySelectorAll('.history-bar--empty').length).toBe(component.historySlots() - 3);
+
+            // Every bar starts and ends on a whole screen pixel, so they all draw the same width.
+            const ratio = window.devicePixelRatio || 1;
+            const bars: HTMLElement[] = Array.from(tracks[0].querySelectorAll('.history-bar'));
+            const widths = new Set(bars.map(bar => Math.round(bar.getBoundingClientRect().width * ratio)));
+            expect(widths.size).toBe(1);
+
+            for (const bar of bars) {
+                const box = bar.getBoundingClientRect();
+                expect(Math.abs(box.left * ratio - Math.round(box.left * ratio))).toBeLessThan(0.02);
+                expect(Math.abs(box.right * ratio - Math.round(box.right * ratio))).toBeLessThan(0.02);
+            }
         });
     });
 

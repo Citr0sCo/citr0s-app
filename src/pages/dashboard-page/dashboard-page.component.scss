@@ -1035,12 +1035,13 @@ $cover-size: 38px;
     }
 
     // Holds only the bars that fit (see getHistorySlots), newest on the right.
-    // Bar width and gap are mirrored in the component.
+    // The component sets the sizes, snapped to whole screen pixels (see getHistoryBarSize).
     &__history {
         display: flex;
         align-items: center;
         justify-content: flex-end;
-        gap: 2px;
+        gap: var(--history-bar-gap, 2px);
+        padding-right: var(--history-nudge, 0px);
         min-height: 20px;
         overflow: hidden;
 
@@ -1091,8 +1092,8 @@ $cover-size: 38px;
 
 // One heartbeat in a monitor's history.
 .history-bar {
-    width: 5px;
-    height: 18px;
+    width: var(--history-bar-width, 5px);
+    height: var(--history-bar-height, 18px);
     flex: 0 0 auto;
     background: rgba(255, 255, 255, 0.16);
     border-radius: 2px;
