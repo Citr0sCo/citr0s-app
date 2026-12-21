@@ -206,6 +206,11 @@ $compare-average: rgba(255, 255, 255, 0.3);
         font-size: 0.68rem;
         line-height: 1.5;
     }
+
+    &__footnote-link {
+        color: inherit;
+        text-decoration: underline;
+    }
 }
 
 // Switches between the three platforms' pages.

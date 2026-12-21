@@ -60,7 +60,7 @@ public static class YearReviewBuilder
             .Where(row => row.Year == year)
             .ToList();
         var playtime = localHours.Count == 0 ? null : BuildPlaytime(localHours, titles);
-        var games = BuildGames(localHours.Select(item => item.Hour), localUnlocks.Select(item => item.Unlock), localPlays, titles);
+        var games = BuildGames(year, localHours.Select(item => item.Hour), localUnlocks.Select(item => item.Unlock), localPlays, titles);
 
         return new Types.YearReview
         {
@@ -80,6 +80,7 @@ public static class YearReviewBuilder
     /// because they are the truest measure; unlocks and recency order the games without them.
     /// </summary>
     private static (GameSummary? Summary, List<PlayedGame> All) BuildGames(
+        int year,
         IEnumerable<PlaytimeHourRecord> hours,
         IEnumerable<AchievementUnlockRecord> unlocks,
         IEnumerable<TitlePlayYearRecord> plays,
@@ -102,7 +103,8 @@ public static class YearReviewBuilder
                 Title = title?.Title ?? fallbackTitle ?? titleId,
                 ImageUrl = title?.ImageUrl,
                 ArtUrl = title?.ArtUrl,
-                Genres = GenreNames.Normalize(title?.Genres)
+                Genres = GenreNames.Normalize(title?.Genres),
+                ReleaseDate = title?.ReleaseDate
             };
             games[key] = game;
             return game;
@@ -173,9 +175,28 @@ public static class YearReviewBuilder
                 .ThenBy(pair => pair.Key, StringComparer.Ordinal)
                 .Take(TopGenreCount)
                 .Select(pair => new GenreGames { Genre = pair.Key, Games = pair.Value.Games, Share = classified > 0 ? pair.Value.Weight / classified : 0 })
-                .ToList()
+                .ToList(),
+            Releases = BuildReleases(year, ordered)
         };
         return (summary, ordered);
+    }
+
+    /// <summary>When the year's games came out (from IGDB): null until at least one game's date is known.</summary>
+    private static ReleaseSummary? BuildReleases(int year, List<PlayedGame> games)
+    {
+        var dated = games.Where(game => game.ReleaseDate != null).ToList();
+        if (dated.Count == 0)
+            return null;
+
+        var years = dated.Select(game => game.ReleaseDate!.Value.Year).OrderBy(value => value).ToList();
+        var oldest = dated.OrderBy(game => game.ReleaseDate).ThenBy(game => game.Title, StringComparer.OrdinalIgnoreCase).First();
+        return new ReleaseSummary
+        {
+            GamesDated = dated.Count,
+            ReleasedThisYear = years.Count(value => value == year),
+            MedianYear = years[years.Count / 2],
+            Oldest = new ReleasedGame { Platform = oldest.Platform, TitleId = oldest.TitleId, Title = oldest.Title, ReleaseDate = oldest.ReleaseDate!.Value }
+        };
     }
 
     /// <summary>

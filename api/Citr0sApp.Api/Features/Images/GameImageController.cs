@@ -24,7 +24,8 @@ public class GameImageController : ControllerBase
         "psn-rsc.prod.dl.playstation.net",
         "images-eds-ssl.xboxlive.com",
         "store-images.s-microsoft.com",
-        ".cdn.nintendo.net"
+        ".cdn.nintendo.net",
+        "images.igdb.com"
     };
 
     private readonly IHttpClientFactory _httpClientFactory;

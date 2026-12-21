@@ -82,6 +82,11 @@
                 <span class="compare-legend__key compare-legend__key--you">You</span>
                 <span class="compare-legend__key compare-legend__key--average">Average player</span>
             </div>
+        } @else if (hasAnyTimeToBeat()) {
+            <div class="compare-legend" aria-hidden="true">
+                <span class="compare-legend__key compare-legend__key--you">You (tracked)</span>
+                <span class="compare-legend__key compare-legend__key--average">Time to beat</span>
+            </div>
         }
 
         <ol class="game-list">
@@ -109,7 +114,7 @@
                                 }
                             </h2>
                             @if (getGameDetail(game); as detail) {
-                                <small class="game-card__genres">{{ detail }}</small>
+                                <small class="game-card__genres" [attr.title]="getRatingTitle(game)">{{ detail }}</small>
                             }
                         </div>
                         <dl class="game-card__facts">
@@ -180,6 +185,24 @@
                             }
                         </div>
 
+                        @if (getTimeToBeatTarget(game); as target) {
+                            <div class="comparison comparison--time-to-beat" role="img" [attr.aria-label]="getTimeToBeatSummary(game, target)">
+                                <span class="comparison__heading">
+                                    <small class="comparison__label">Time to beat · {{ target.label }}</small>
+                                    <small class="comparison__verdict">{{ getTimeToBeatVerdict(game, target) }}</small>
+                                </span>
+                                <span class="comparison__row">
+                                    <span class="comparison__track"><span class="comparison__bar comparison__bar--you" [style.width.%]="getTimeToBeatWidth(game, game.lifetimeMinutes ?? 0, target)"></span></span>
+                                    <span class="comparison__value">{{ formatMinutes(game.lifetimeMinutes ?? 0) }}</span>
+                                </span>
+                                <span class="comparison__row">
+                                    <span class="comparison__track"><span class="comparison__bar comparison__bar--average" [style.width.%]="getTimeToBeatWidth(game, target.minutes, target)"></span></span>
+                                    <span class="comparison__value">{{ formatMinutes(target.minutes) }}</span>
+                                </span>
+                                <small class="comparison__detail">{{ getTimeToBeatDetail(game.timeToBeat!) }}</small>
+                            </div>
+                        }
+
                         @if (game.achievements; as achievements) {
                             @if (achievements.latestUnlocks.length > 0) {
                                 <div class="unlock-list">
@@ -220,6 +243,13 @@
                     Average playtime is SteamSpy's estimate for all owners.
                 }
                 Only {{ getUnlockNoun() }} since 1 January last year are listed.
+                @if (hasAnyIgdbDetail()) {
+                    Time to beat, release years and ratings come from <a class="recent-games__footnote-link" href="https://www.igdb.com/" target="_blank" rel="noopener noreferrer">IGDB</a>.
+                }
+            </p>
+        } @else if (recentGames.platform === 'nintendo') {
+            <p class="recent-games__footnote">
+                Artwork, genres, time to beat, release years and ratings come from <a class="recent-games__footnote-link" href="https://www.igdb.com/" target="_blank" rel="noopener noreferrer">IGDB</a>, matched by name, where it lists the game for the Switch.
             </p>
         }
     }

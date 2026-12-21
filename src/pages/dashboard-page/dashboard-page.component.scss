@@ -180,9 +180,10 @@ $cover-size: 38px;
 // Hero: Steam profile, links and recent playtime
 // ---------------------------------------------------------------------------
 
+// The copy and the console badges both start at the top, so the eyebrow lines up with the first badge.
 .dashboard-hero {
     display: flex;
-    align-items: flex-end;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 30px;
     min-height: 260px;

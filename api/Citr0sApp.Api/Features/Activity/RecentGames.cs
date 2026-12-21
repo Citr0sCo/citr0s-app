@@ -85,7 +85,19 @@ public sealed class RecentGames
                 Achievements = set == null ? null : ToAchievements(set, unlocksBySet[set.TitleId]),
                 Community = title?.CommunityAverageMinutes is > 0
                     ? new CommunityPlaytime { AverageMinutes = title.CommunityAverageMinutes.Value, MedianMinutes = title.CommunityMedianMinutes }
-                    : null
+                    : null,
+                TimeToBeat = title != null && (title.TimeToBeatMainMinutes ?? title.TimeToBeatExtrasMinutes ?? title.TimeToBeatCompletionistMinutes) != null
+                    ? new TimeToBeat
+                    {
+                        MainMinutes = title.TimeToBeatMainMinutes,
+                        ExtrasMinutes = title.TimeToBeatExtrasMinutes,
+                        CompletionistMinutes = title.TimeToBeatCompletionistMinutes,
+                        Submissions = title.TimeToBeatSubmissions ?? 0
+                    }
+                    : null,
+                ReleaseDate = title?.ReleaseDate,
+                Rating = title?.IgdbRating,
+                RatingCount = title?.IgdbRating == null ? null : title.IgdbRatingCount
             };
         }).ToList();
     }

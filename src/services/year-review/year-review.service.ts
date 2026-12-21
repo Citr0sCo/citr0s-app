@@ -77,9 +77,23 @@ export class YearReviewService {
                 genres: game['Genres'] ?? [],
                 minutes: game['Minutes'] ?? 0,
                 unlocks: game['Unlocks'] ?? 0,
-                lastPlayed: game['LastPlayed'] ? new Date(game['LastPlayed']) : null
+                lastPlayed: game['LastPlayed'] ? new Date(game['LastPlayed']) : null,
+                releaseDate: game['ReleaseDate'] ?? null
             })),
-            genres: (games['Genres'] ?? []).map((genre: Json) => ({genre: genre['Genre'], games: genre['Games'], share: genre['Share']}))
+            genres: (games['Genres'] ?? []).map((genre: Json) => ({genre: genre['Genre'], games: genre['Games'], share: genre['Share']})),
+            releases: games['Releases']
+                ? {
+                    gamesDated: games['Releases']['GamesDated'],
+                    releasedThisYear: games['Releases']['ReleasedThisYear'],
+                    medianYear: games['Releases']['MedianYear'],
+                    oldest: {
+                        platform: games['Releases']['Oldest']['Platform'] as ActivityPlatform,
+                        titleId: games['Releases']['Oldest']['TitleId'],
+                        title: games['Releases']['Oldest']['Title'],
+                        releaseDate: games['Releases']['Oldest']['ReleaseDate']
+                    }
+                }
+                : null
         };
     }
 

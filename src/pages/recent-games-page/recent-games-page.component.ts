@@ -6,7 +6,8 @@ import {
     ActivityPlatform,
     IRecentGame,
     IRecentGames,
-    IRecentUnlock
+    IRecentUnlock,
+    ITimeToBeat
 } from "../../services/activity/types/activity-feed.type";
 
 /** unlockNoun is null for Nintendo, which has no achievements. */
@@ -18,6 +19,12 @@ const PLATFORMS: Record<ActivityPlatform, { name: string, icon: string, unlockNo
 };
 const PLATFORM_ORDER: ActivityPlatform[] = ['steam', 'psn', 'xbox', 'nintendo'];
 const HERO_ART = 3;
+
+/** The time to beat the tracked playtime is compared with, and which one it is. */
+export interface ITimeToBeatTarget {
+    label: string;
+    minutes: number;
+}
 
 export interface ICommunitySummary {
     completionCompared: number;
@@ -164,14 +171,70 @@ export class RecentGamesPageComponent implements OnInit, OnDestroy {
         return `Lifetime playtime: you ${this.formatMinutes(game.lifetimeMinutes ?? 0)}, the average owner ${this.formatMinutes(game.community?.averageMinutes ?? 0)}`;
     }
 
+    public hasAnyTimeToBeat(): boolean {
+        return (this.recentGames?.games ?? []).some((game) => this.getTimeToBeatTarget(game) !== null);
+    }
+
+    /** The time to compare the tracked playtime with: the main story, else the game with extras, else everything. */
+    public getTimeToBeatTarget(game: IRecentGame): ITimeToBeatTarget | null {
+        const times = game.timeToBeat;
+        if (!times || game.lifetimeMinutes === null)
+            return null;
+        if (times.mainMinutes)
+            return {label: 'Main story', minutes: times.mainMinutes};
+        if (times.extrasMinutes)
+            return {label: 'With extras', minutes: times.extrasMinutes};
+        return times.completionistMinutes ? {label: 'Completionist', minutes: times.completionistMinutes} : null;
+    }
+
+    public getTimeToBeatVerdict(game: IRecentGame, target: ITimeToBeatTarget): string {
+        const ratio = (game.lifetimeMinutes ?? 0) / target.minutes;
+        return ratio >= 1 ? 'Past its time to beat' : `${this.formatPercent(ratio * 100)} of the way`;
+    }
+
+    public getTimeToBeatSummary(game: IRecentGame, target: ITimeToBeatTarget): string {
+        const since = game.lifetimeIsTracked ? ' since tracking began' : '';
+        return `Time to beat, ${target.label.toLowerCase()}: you have played ${this.formatMinutes(game.lifetimeMinutes ?? 0)}${since}, players take ${this.formatMinutes(target.minutes)}`;
+    }
+
+    /** Whether any game has something from IGDB beyond what its platform gives, for the footnote's credit. */
+    public hasAnyIgdbDetail(): boolean {
+        return (this.recentGames?.games ?? []).some((game) => game.timeToBeat !== null || game.releaseDate !== null || game.rating !== null);
+    }
+
+    public getRatingTitle(game: IRecentGame): string | null {
+        return game.rating !== null && game.ratingCount ? `IGDB rating from ${this.formatNumber(game.ratingCount)} ${game.ratingCount === 1 ? 'rating' : 'ratings'}` : null;
+    }
+
+    /** Every time IGDB has, and how many players they come from. */
+    public getTimeToBeatDetail(times: ITimeToBeat): string {
+        const parts = [
+            times.mainMinutes ? `Main story ${this.formatMinutes(times.mainMinutes)}` : null,
+            times.extrasMinutes ? `with extras ${this.formatMinutes(times.extrasMinutes)}` : null,
+            times.completionistMinutes ? `completionist ${this.formatMinutes(times.completionistMinutes)}` : null
+        ].filter((part): part is string => part !== null);
+        const players = times.submissions > 0 ? ` · ${this.formatNumber(times.submissions)} IGDB ${times.submissions === 1 ? 'player' : 'players'}` : '';
+        return parts.join(' · ').replace(/^./, (first) => first.toUpperCase()) + players;
+    }
+
+    public getTimeToBeatWidth(game: IRecentGame, minutes: number, target: ITimeToBeatTarget): number {
+        const longest = Math.max(game.lifetimeMinutes ?? 0, target.minutes);
+        return longest > 0 ? minutes / longest * 100 : 0;
+    }
+
     /** Bar width as a share of the longer of the two playtimes, so both bars use the same scale. */
     public getPlaytimeWidth(game: IRecentGame, minutes: number): number {
         const longest = Math.max(game.lifetimeMinutes ?? 0, game.community?.averageMinutes ?? 0);
         return longest > 0 ? minutes / longest * 100 : 0;
     }
 
+    /** Up to three genres, then the release year and IGDB's rating when known. */
     public getGameDetail(game: IRecentGame): string {
-        return game.genres.slice(0, 3).join(' · ');
+        return [
+            ...game.genres.slice(0, 3),
+            game.releaseDate ? game.releaseDate.slice(0, 4) : null,
+            game.rating !== null ? `Rated ${game.rating}` : null
+        ].filter((part): part is string => !!part).join(' · ');
     }
 
     public getUnlockDetail(unlock: IRecentUnlock): string {

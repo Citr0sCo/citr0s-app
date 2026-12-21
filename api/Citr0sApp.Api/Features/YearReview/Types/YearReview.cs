@@ -92,6 +92,31 @@ public class GameSummary
 
     /// <summary>Genres by how many of the year's games they cover; each game counts once, split between its genres.</summary>
     public List<GenreGames> Genres { get; set; } = new();
+
+    /// <summary>When the year's games came out; null when no game's release date is known.</summary>
+    public ReleaseSummary? Releases { get; set; }
+}
+
+public class ReleaseSummary
+{
+    /// <summary>The year's games whose release date is known; the other figures cover only these.</summary>
+    public int GamesDated { get; set; }
+
+    /// <summary>Games that came out in the reviewed year.</summary>
+    public int ReleasedThisYear { get; set; }
+
+    /// <summary>The middle release year of the dated games (the later one of two middles).</summary>
+    public int MedianYear { get; set; }
+
+    public ReleasedGame Oldest { get; set; } = new();
+}
+
+public class ReleasedGame
+{
+    public string Platform { get; set; } = string.Empty;
+    public string TitleId { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public DateOnly ReleaseDate { get; set; }
 }
 
 public class PlayedGame
@@ -113,6 +138,9 @@ public class PlayedGame
 
     /// <summary>The last play in the year that the platform reported, when known.</summary>
     public DateTime? LastPlayed { get; set; }
+
+    /// <summary>When the game first came out, from IGDB; null when unknown.</summary>
+    public DateOnly? ReleaseDate { get; set; }
 }
 
 public class GenreGames

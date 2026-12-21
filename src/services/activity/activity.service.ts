@@ -66,7 +66,18 @@ export class ActivityService {
                             : null,
                         community: game.Community
                             ? {averageMinutes: game.Community.AverageMinutes, medianMinutes: game.Community.MedianMinutes ?? null}
-                            : null
+                            : null,
+                        timeToBeat: game.TimeToBeat
+                            ? {
+                                mainMinutes: game.TimeToBeat.MainMinutes ?? null,
+                                extrasMinutes: game.TimeToBeat.ExtrasMinutes ?? null,
+                                completionistMinutes: game.TimeToBeat.CompletionistMinutes ?? null,
+                                submissions: game.TimeToBeat.Submissions
+                            }
+                            : null,
+                        releaseDate: game.ReleaseDate ?? null,
+                        rating: game.Rating ?? null,
+                        ratingCount: game.RatingCount ?? null
                     }))
                 }))
             );

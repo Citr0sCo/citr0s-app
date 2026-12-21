@@ -37,6 +37,16 @@ public class RecentGame
 
     /// <summary>Steam only: how long owners play the game, from SteamSpy. Null when unknown.</summary>
     public CommunityPlaytime? Community { get; set; }
+
+    /// <summary>How long IGDB's players take to beat the game. Null when unknown.</summary>
+    public TimeToBeat? TimeToBeat { get; set; }
+
+    /// <summary>When the game first came out, from IGDB ("yyyy-MM-dd").</summary>
+    public DateOnly? ReleaseDate { get; set; }
+
+    /// <summary>IGDB's rating out of 100 and how many ratings it comes from; null when unrated.</summary>
+    public int? Rating { get; set; }
+    public int? RatingCount { get; set; }
 }
 
 public class GameAchievements
@@ -74,6 +84,15 @@ public class RecentUnlock
 
     /// <summary>Xbox only.</summary>
     public int? Gamerscore { get; set; }
+}
+
+/// <summary>IGDB players' times, in minutes; each is null when no one reported it.</summary>
+public class TimeToBeat
+{
+    public int? MainMinutes { get; set; }
+    public int? ExtrasMinutes { get; set; }
+    public int? CompletionistMinutes { get; set; }
+    public int Submissions { get; set; }
 }
 
 public class CommunityPlaytime

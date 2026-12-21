@@ -98,12 +98,26 @@ export interface ICommunityPlaytime {
     medianMinutes: number | null;
 }
 
+/** How long IGDB's players take to beat the game, in minutes; null where no one said. */
+export interface ITimeToBeat {
+    mainMinutes: number | null;
+    extrasMinutes: number | null;
+    completionistMinutes: number | null;
+    submissions: number;
+}
+
 export interface IRecentGame extends IActivityEntry {
     artUrl: string | null;
     genres: string[];
     /** Null until the set has been read, or when the game has none. */
     achievements: IGameAchievements | null;
     community: ICommunityPlaytime | null;
+    timeToBeat: ITimeToBeat | null;
+    /** When the game first came out ("yyyy-MM-dd"), from IGDB. */
+    releaseDate: string | null;
+    /** IGDB's rating out of 100 and how many ratings it comes from; null when unrated. */
+    rating: number | null;
+    ratingCount: number | null;
 }
 
 export interface IRecentGames {

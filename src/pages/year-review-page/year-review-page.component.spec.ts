@@ -52,11 +52,12 @@ describe('YearReviewPageComponent', () => {
             gamesPlayed: 3,
             platforms: [{platform: 'psn', count: 2}, {platform: 'steam', count: 1}],
             games: [
-                {platform: 'steam', titleId: '1', title: 'Hades II', imageUrl: 'https://img/hades.png', artUrl: 'https://img/hades-hero.jpg', genres: ['Action', 'RPG'], minutes: 600, unlocks: 3, lastPlayed: null},
-                {platform: 'psn', titleId: 'p1', title: 'Astro Bot', imageUrl: 'https://img/astro.png', artUrl: null, genres: [], minutes: 0, unlocks: 10, lastPlayed: null},
-                {platform: 'psn', titleId: 'p2', title: 'Gran Turismo 7', imageUrl: null, artUrl: null, genres: ['Racing'], minutes: 0, unlocks: 0, lastPlayed: new Date(2026, 1, 9)}
+                {platform: 'steam', titleId: '1', title: 'Hades II', imageUrl: 'https://img/hades.png', artUrl: 'https://img/hades-hero.jpg', genres: ['Action', 'RPG'], minutes: 600, unlocks: 3, lastPlayed: null, releaseDate: null},
+                {platform: 'psn', titleId: 'p1', title: 'Astro Bot', imageUrl: 'https://img/astro.png', artUrl: null, genres: [], minutes: 0, unlocks: 10, lastPlayed: null, releaseDate: null},
+                {platform: 'psn', titleId: 'p2', title: 'Gran Turismo 7', imageUrl: null, artUrl: null, genres: ['Racing'], minutes: 0, unlocks: 0, lastPlayed: new Date(2026, 1, 9), releaseDate: null}
             ],
-            genres: [{genre: 'Action', games: 1, share: 0.25}, {genre: 'RPG', games: 1, share: 0.25}, {genre: 'Racing', games: 1, share: 0.5}]
+            genres: [{genre: 'Action', games: 1, share: 0.25}, {genre: 'RPG', games: 1, share: 0.25}, {genre: 'Racing', games: 1, share: 0.5}],
+            releases: {gamesDated: 3, releasedThisYear: 1, medianYear: 2024, oldest: {platform: 'nintendo', titleId: 'z', title: 'Ocarina of Time', releaseDate: '1998-11-21'}}
         },
         community: {
             games: [
@@ -133,6 +134,18 @@ describe('YearReviewPageComponent', () => {
         expect(tiles.map((tile) => tile.querySelector('img')?.getAttribute('src') ?? null)).toEqual(['https://img/hades-hero.jpg', 'https://img/astro.png', null]);
         expect(Array.from(page.querySelectorAll('.year-review__hero-art-image')).map((image) => image.getAttribute('src'))).toEqual(['https://img/hades-hero.jpg']);
         expect(component.getGameGenres().map((genre) => [genre.label, genre.valueLabel])).toEqual([['Action', '1 game'], ['RPG', '1 game'], ['Racing', '1 game']]);
+    });
+
+    it('should say when the year\'s games came out, from IGDB', async () => {
+        await create();
+
+        const tiles = Array.from((harness.routeNativeElement as HTMLElement).querySelectorAll('[aria-label="When the year\'s games came out"] .stat-tile'))
+            .map((tile) => Array.from(tile.children).map((part) => part.textContent!.replace(/\s+/g, ' ').trim()));
+        expect(tiles).toEqual([
+            ['New this year', '1', 'of 3 games came out in 2026'],
+            ['Oldest game', '1998', 'Ocarina of Time'],
+            ['Typical release year', '2024', 'half the games are older, half newer']
+        ]);
     });
 
     it('should colour each game from its art', async () => {

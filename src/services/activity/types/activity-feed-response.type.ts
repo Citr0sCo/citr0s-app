@@ -72,6 +72,10 @@ export interface IRecentGameResponse extends IActivityEntryResponse {
     Genres: string[];
     Achievements: IGameAchievementsResponse | null;
     Community: { AverageMinutes: number; MedianMinutes: number | null } | null;
+    TimeToBeat?: { MainMinutes: number | null; ExtrasMinutes: number | null; CompletionistMinutes: number | null; Submissions: number } | null;
+    ReleaseDate?: string | null;
+    Rating?: number | null;
+    RatingCount?: number | null;
 }
 
 /** Payload shape returned by /api/activity/{platform}. */

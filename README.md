@@ -70,6 +70,8 @@ Nintendo has no public API, so the dashboard reads the (unofficial) API behind t
 
 Nintendo reports minutes per game per day and nothing earlier than the link, so playtime counts from when the console was linked, there are no achievements, and "last played" is accurate to about half an hour.
 
+Nintendo shares no artwork, genres or play times either. To fill those in from [IGDB](https://www.igdb.com/), create a free application at the [Twitch developer console](https://dev.twitch.tv/console/apps) and set `ASPNETCORE_IGDB_CLIENT_ID` and `ASPNETCORE_IGDB_CLIENT_SECRET`. Games are matched by their exact name among IGDB's Switch and Switch 2 games, a few per poll, and the Nintendo page then compares your tracked time with how long IGDB's players take to beat each game.
+
 ---
 
 ## 💡 Feature request?

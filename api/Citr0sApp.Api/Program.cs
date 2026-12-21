@@ -34,6 +34,8 @@ builder.Services.AddSingleton<NintendoAuthClient>();
 builder.Services.AddSingleton<IActivityProvider, NintendoActivityProvider>();
 builder.Services.AddSingleton<GenreLookup>();
 builder.Services.AddSingleton<CommunityPlaytimeLookup>();
+builder.Services.AddSingleton<IgdbClient>();
+builder.Services.AddSingleton<IgdbLookup>();
 builder.Services.AddSingleton(services => YearReviewSettings.FromEnvironment(services.GetRequiredService<ILoggerFactory>().CreateLogger<YearReviewSettings>()));
 builder.Services.AddScoped<YearReviews>();
 builder.Services.AddScoped<RecentGames>();
