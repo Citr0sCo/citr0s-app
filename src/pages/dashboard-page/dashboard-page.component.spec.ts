@@ -293,6 +293,11 @@ describe('DashboardPageComponent', () => {
             expect(teamSpeak6Link.getAttribute('href')).toBe('ts3server://ts6.citr0s.com?port=9988');
             expect(teamSpeak6Link.querySelector('.action-list__detail')?.textContent).toBe('ts6.citr0s.com');
 
+            const teamSpeak3Icon = links[1].querySelector('img') as HTMLImageElement;
+            const teamSpeak6Icon = teamSpeak6Link.querySelector('img') as HTMLImageElement;
+            expect(teamSpeak3Icon.getAttribute('src')).toBe('assets/apps/teamspeak3.png');
+            expect(teamSpeak6Icon.getAttribute('src')).toBe('assets/apps/teamspeak6.png');
+
             const fluxerLink = links[3];
             expect(fluxerLink.getAttribute('href')).toBe('https://chat.citr0s.com/');
             expect(fluxerLink.getAttribute('target')).toBe('_blank');
