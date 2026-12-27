@@ -7,3 +7,14 @@
     margin-right: 0;
   }
 }
+
+// The Nintendo Switch logo, used like a Font Awesome icon (Font Awesome dropped its Nintendo
+// icons at Nintendo's request): one em square, drawn in the current text colour.
+.icon-nintendo-switch {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+  background-color: currentColor;
+  mask: url("/assets/apps/nintendo-switch.svg") center / contain no-repeat;
+}

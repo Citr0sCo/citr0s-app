@@ -1,0 +1,263 @@
+@import "../../../styles/utility/variables";
+
+// "This year so far" card in the dashboard sidebar.
+// Class names follow BEM. The colours come from the art of the year's top games: the component
+// sets --year-accent-1..3 on the card and --tile-accent, --game-accent and --genre-accent on the
+// pieces, each an hsl() colour light enough to read on the dark card.
+
+$text-strong: #fff;
+$text-row: rgba(255, 255, 255, 0.9);
+$text-faint: rgba(255, 255, 255, 0.55);
+$surface: rgba(25, 23, 34, 0.82);
+// Brand purple until the art's colours are read; matches FALLBACK_ART_COLOUR.
+$accent-fallback: #b697ff;
+$banner-height: 118px;
+
+:host {
+    display: block;
+}
+
+// One line of text that ends in "…" when it runs out of room.
+@mixin single-line {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.year-card {
+    --year-accent-1: #{$accent-fallback};
+    --year-accent-2: #{$accent-fallback};
+    --year-accent-3: #{$accent-fallback};
+
+    position: relative;
+    overflow: hidden;
+    background:
+        radial-gradient(circle at 100% 0, color-mix(in srgb, var(--year-accent-2) 22%, transparent), transparent 55%),
+        radial-gradient(circle at 0 100%, color-mix(in srgb, var(--year-accent-3) 16%, transparent), transparent 50%),
+        $surface;
+    border: 1px solid color-mix(in srgb, var(--year-accent-1) 40%, transparent);
+    border-radius: 16px;
+    box-shadow: 0 12px 40px color-mix(in srgb, var(--year-accent-1) 14%, transparent);
+    transition: border-color 400ms ease, box-shadow 400ms ease;
+
+    // Art of the top three games side by side, the first one wider, fading into the card.
+    &__banner {
+        position: relative;
+        display: flex;
+        height: $banner-height;
+        gap: 2px;
+        overflow: hidden;
+
+        &::after {
+            position: absolute;
+            inset: 0;
+            content: "";
+            background: linear-gradient(180deg, transparent 25%, rgba(25, 23, 34, 0.6) 65%, rgb(25, 23, 34) 100%);
+            pointer-events: none;
+        }
+    }
+
+    &__banner-art {
+        flex: 1 1 0;
+        min-width: 0;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 600ms ease;
+
+        &:first-child {
+            flex-grow: 2;
+        }
+    }
+
+    &__banner:hover &__banner-art {
+        transform: scale(1.04);
+    }
+
+    &__body {
+        position: relative;
+        margin-top: -34px;
+        padding: 0 22px 22px;
+
+        @media (max-width: $mobile-width) {
+            padding: 0 17px 20px;
+        }
+    }
+
+    // When no game has art the body starts at the top.
+    &__banner:empty {
+        height: 40px;
+    }
+
+    &__eyebrow {
+        display: block;
+        margin-bottom: 6px;
+        color: var(--year-accent-1);
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 0.15em;
+        text-transform: uppercase;
+        text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
+    }
+
+    &__title {
+        margin: 0 0 16px;
+        color: $text-strong;
+        font-size: 1.15rem;
+        letter-spacing: -0.02em;
+        text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7);
+    }
+
+    &__subtitle {
+        margin: 18px 0 8px;
+        color: $text-faint;
+        font-size: 0.64rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+    }
+
+    &__link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 18px;
+        color: var(--year-accent-1);
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-decoration: none;
+
+        &:hover {
+            color: $text-strong;
+        }
+    }
+
+    &__link-arrow {
+        transition: transform 140ms ease;
+    }
+
+    &__link:hover &__link-arrow {
+        transform: translateX(3px);
+    }
+}
+
+// Headline numbers, each tinted with a different game's colour.
+.year-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+    gap: 8px;
+    margin: 0;
+
+    &__tile {
+        padding: 10px 11px 9px;
+        background: color-mix(in srgb, var(--tile-accent) 12%, transparent);
+        border: 1px solid color-mix(in srgb, var(--tile-accent) 26%, transparent);
+        border-radius: 10px;
+    }
+
+    &__label {
+        color: $text-faint;
+        font-size: 0.62rem;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+    }
+
+    &__value {
+        margin: 4px 0 0;
+        color: $text-strong;
+        font-size: 1.15rem;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+    }
+}
+
+// Top games with their art and a stripe in each game's own colour.
+.year-games {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    &__item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 8px 6px 6px;
+        background: linear-gradient(90deg, color-mix(in srgb, var(--game-accent) 14%, transparent), transparent 85%);
+        border-left: 3px solid var(--game-accent);
+        border-radius: 8px;
+    }
+
+    &__art {
+        position: relative;
+        display: grid;
+        width: 58px;
+        height: 30px;
+        flex: 0 0 auto;
+        place-items: center;
+        overflow: hidden;
+        background: rgba(255, 255, 255, 0.06);
+        border-radius: 5px;
+    }
+
+    &__art-image {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    &__art-placeholder {
+        color: rgba(255, 255, 255, 0.4);
+        font-size: 0.8rem;
+    }
+
+    &__text {
+        min-width: 0;
+        flex: 1;
+    }
+
+    &__title {
+        display: block;
+        @include single-line;
+        color: $text-row;
+        font-size: 0.78rem;
+        font-weight: 600;
+    }
+
+    &__detail {
+        display: block;
+        margin-top: 2px;
+        @include single-line;
+        color: $text-faint;
+        font-size: 0.66rem;
+    }
+
+    &__platform-icon {
+        margin-right: 5px;
+    }
+}
+
+// Genre chips, outlined in the top games' colours.
+.year-genres {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 14px 0 0;
+    padding: 0;
+    list-style: none;
+
+    &__item {
+        padding: 3px 9px;
+        color: $text-row;
+        font-size: 0.66rem;
+        font-weight: 600;
+        background: color-mix(in srgb, var(--genre-accent) 14%, transparent);
+        border: 1px solid color-mix(in srgb, var(--genre-accent) 45%, transparent);
+        border-radius: 999px;
+    }
+}

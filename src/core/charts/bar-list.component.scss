@@ -1,0 +1,47 @@
+// Bar list: one horizontal bar per row, label above, value at the bar's tip.
+// The component keeps room after the longest bar for its value (see getWidth).
+
+$bar-height: 10px;
+$text: #f4f2f8;
+$text-label: rgba(255, 255, 255, 0.72);
+
+:host {
+    display: block;
+}
+
+.bar-list {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    &__label {
+        display: block;
+        margin-bottom: 4px;
+        color: $text-label;
+        font-size: 0.7rem;
+    }
+
+    &__track {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    // Square where it starts, rounded at the end that carries the value.
+    &__fill {
+        flex: 0 0 auto;
+        height: $bar-height;
+        background: var(--series-single, #9887ef);
+        border-radius: 0 4px 4px 0;
+    }
+
+    &__value {
+        flex: 0 0 auto;
+        color: $text;
+        font-size: 0.68rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+}

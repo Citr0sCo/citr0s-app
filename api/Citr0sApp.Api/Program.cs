@@ -1,6 +1,11 @@
+using Citr0sApp.Api.Features.Images;
 using Citr0sApp.Api.Core.Events;
 using Citr0sApp.Api.Data;
+using Citr0sApp.Api.Features.Activity;
+using Citr0sApp.Api.Features.Sources;
+using Citr0sApp.Api.Features.SteamApi;
 using Citr0sApp.Api.Features.UptimeKuma;
+using Citr0sApp.Api.Features.YearReview;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,6 +20,29 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddHttpClient();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<UptimeKumaService>();
+builder.Services.AddSingleton<SteamApiService>();
+builder.Services.AddSingleton<SourceSnapshots>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<ActivityFeedCache>();
+builder.Services.AddSingleton<IActivityProvider, SteamActivityProvider>();
+builder.Services.AddSingleton<IActivityProvider, XboxActivityProvider>();
+builder.Services.AddHttpClient(PsnAuthClient.HttpClientName)
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+builder.Services.AddSingleton<PsnAuthClient>();
+builder.Services.AddSingleton<IActivityProvider, PsnActivityProvider>();
+builder.Services.AddSingleton<NintendoAuthClient>();
+builder.Services.AddSingleton<IActivityProvider, NintendoActivityProvider>();
+builder.Services.AddSingleton<GenreLookup>();
+builder.Services.AddSingleton<CommunityPlaytimeLookup>();
+builder.Services.AddSingleton<IgdbClient>();
+builder.Services.AddSingleton<IgdbLookup>();
+builder.Services.AddSingleton(services => YearReviewSettings.FromEnvironment(services.GetRequiredService<ILoggerFactory>().CreateLogger<YearReviewSettings>()));
+builder.Services.AddScoped<YearReviews>();
+builder.Services.AddScoped<RecentGames>();
+builder.Services.AddHttpClient(GameImageController.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(15))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddHostedService<ActivityPoller>();
+builder.Services.AddHostedService<SourcePoller>();
 
 var app = builder.Build();
 

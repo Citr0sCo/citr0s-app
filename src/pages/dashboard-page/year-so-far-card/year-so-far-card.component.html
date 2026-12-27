@@ -1,0 +1,60 @@
+@if (hasData()) {
+    <article class="year-card" aria-labelledby="year-so-far-heading"
+             [style.--year-accent-1]="getAccent(0)" [style.--year-accent-2]="getAccent(1)" [style.--year-accent-3]="getAccent(2)">
+        <a class="year-card__banner" routerLink="/year-in-review" tabindex="-1" aria-hidden="true">
+            @for (game of getGames() | slice:0:3; track getGameKey(game)) {
+                @if (getArtUrl(game); as artUrl) {
+                    <img class="year-card__banner-art" [src]="artUrl" alt="" (error)="onArtError($event, game)">
+                }
+            }
+        </a>
+
+        <div class="year-card__body">
+            <span class="year-card__eyebrow">Year in review</span>
+            <h2 class="year-card__title" id="year-so-far-heading">{{ review!.year }} so far</h2>
+
+            @if (getStats().length > 0) {
+                <dl class="year-stats">
+                    @for (stat of getStats(); track stat.label; let index = $index) {
+                        <div class="year-stats__tile" [style.--tile-accent]="getAccent(index)">
+                            <dt class="year-stats__label">{{ stat.label }}</dt>
+                            <dd class="year-stats__value">{{ stat.value }}</dd>
+                        </div>
+                    }
+                </dl>
+            }
+
+            @if (getGames().length > 0) {
+                <h3 class="year-card__subtitle">Top games</h3>
+                <ol class="year-games">
+                    @for (game of getGames(); track getGameKey(game); let index = $index) {
+                        <li class="year-games__item" [style.--game-accent]="getAccent(index)">
+                            <span class="year-games__art">
+                                @if (getArtUrl(game); as artUrl) {
+                                    <img class="year-games__art-image" [src]="artUrl" alt="" loading="lazy" (error)="onArtError($event, game)">
+                                }
+                                <i class="fas fa-gamepad year-games__art-placeholder" aria-hidden="true"></i>
+                            </span>
+                            <span class="year-games__text">
+                                <strong class="year-games__title">{{ game.title }}</strong>
+                                <small class="year-games__detail">
+                                    <i class="year-games__platform-icon" [class]="getPlatformIcon(game.platform)" aria-hidden="true"></i>{{ getPlatformName(game.platform) }} · {{ getGameDetail(game) }}
+                                </small>
+                            </span>
+                        </li>
+                    }
+                </ol>
+            }
+
+            @if (getGenres().length > 0) {
+                <ul class="year-genres" aria-label="Top genres">
+                    @for (genre of getGenres(); track genre; let index = $index) {
+                        <li class="year-genres__item" [style.--genre-accent]="getAccent(index)">{{ genre }}</li>
+                    }
+                </ul>
+            }
+
+            <a class="year-card__link" routerLink="/year-in-review">See the full year <span class="year-card__link-arrow" aria-hidden="true">→</span></a>
+        </div>
+    </article>
+}

@@ -6,7 +6,7 @@ namespace Citr0sApp.Api.Features.SteamApi;
 
 public class SteamApiService
 {
-    private readonly string? _steamApiKey = Environment.GetEnvironmentVariable("ASPNETCORE_STEAM_API_KEY");
+    private readonly string? _steamApiKey = SteamAccount.ApiKey;
     private readonly string _steamApiBaseUrl = "https://api.steampowered.com";
     private readonly HttpClient _httpClient;
 
@@ -102,43 +102,5 @@ public class SteamApiService
     private static double GetPercentage(int count, int total)
     {
         return total == 0 ? 0 : Math.Round(count * 100d / total, 1);
-    }
-
-    public async Task<SteamUserRecentlyPlayedResponse> GetRecentlyPlayed(string steamId)
-    {
-        var apiRequest = await _httpClient.GetAsync($"{_steamApiBaseUrl}/IPlayerService/GetOwnedGames/v0001/?key={_steamApiKey}&steamid={steamId}&include_appinfo=1&include_played_free_games=1&format=json").ConfigureAwait(false);
-
-        var apiResponse = await apiRequest.Content.ReadAsStringAsync();
-        var parsedResponse = JsonConvert.DeserializeObject<SteamApiUserOwnedGamesResponse>(apiResponse);
-        var recentlyPlayedGames = parsedResponse?.Response?.Games?
-            .Where(game => game.Playtime2weeks > 0 && game.RtimeLastPlayed > 0)
-            .OrderByDescending(game => game.RtimeLastPlayed)
-            .Take(5)
-            .ToList() ?? new List<SteamApiUserOwnedGamesResponse.Game>();
-
-        if (recentlyPlayedGames.Count == 0)
-        {
-            var response = new SteamUserRecentlyPlayedResponse();
-            response.AddError(new Error
-            {
-                Code = ErrorCode.ThirdPartyApiError,
-                UserMessage = "No games found for steamId " + steamId,
-                TechnicalMessage = "No recently played games found for steamId " + steamId
-            });
-            return response;
-        }
-
-        return new SteamUserRecentlyPlayedResponse
-        {
-            Total = recentlyPlayedGames.Count,
-            Games = recentlyPlayedGames.ConvertAll(game => new SteamGameSummary
-            {
-                AppId = game.Appid,
-                Name = game.Name,
-                IconUrl = $"https://media.steampowered.com/steamcommunity/public/images/apps/{game.Appid}/{game.ImgIconUrl}.jpg",
-                PlaytimeLastTwoWeeksInMinutes = game.Playtime2weeks,
-                PlaytimeForeverInMinutes = game.PlaytimeForever
-            })
-        };
     }
 }

@@ -4,13 +4,9 @@ import {map, Observable} from "rxjs";
 import {environment} from "../../environments/environment";
 import {ISteamUserProfile} from "./types/steam-user-profile.type";
 import {ISteamUserProfileDecoration} from "./types/steam-user-profile-decoration.type";
-import {ISteamUserActivity} from "./types/steam-user-activity.type";
 import {ISteamOwnedGameStats} from "./types/steam-owned-game-stats.type";
-import {ISteamGameSummary} from "./types/steam-game-summary.type";
 import {
-    ISteamGameSummaryResponse,
     ISteamOwnedGameStatsResponse,
-    ISteamUserActivityResponse,
     ISteamUserProfileDecorationResponse,
     ISteamUserProfileResponse
 } from "./types/steam-api-response.type";
@@ -20,8 +16,9 @@ export class SteamApiService {
 
     private readonly _httpClient: HttpClient = inject(HttpClient);
 
-    public getUserProfile(steamId: string): Observable<ISteamUserProfile> {
-        return this._httpClient.get<ISteamUserProfileResponse>(`${environment.apiBaseUrl}/api/steam/${steamId}`)
+    // The account is the API's ASPNETCORE_STEAM_ID, so none is passed from here.
+    public getUserProfile(): Observable<ISteamUserProfile> {
+        return this._httpClient.get<ISteamUserProfileResponse>(`${environment.apiBaseUrl}/api/steam/profile`)
             .pipe(
                 map((response: ISteamUserProfileResponse): ISteamUserProfile => {
                     return {
@@ -37,8 +34,8 @@ export class SteamApiService {
             );
     }
 
-    public getUserProfileDecoration(steamId: string): Observable<ISteamUserProfileDecoration> {
-        return this._httpClient.get<ISteamUserProfileDecorationResponse>(`${environment.apiBaseUrl}/api/steam/${steamId}/decoration`)
+    public getUserProfileDecoration(): Observable<ISteamUserProfileDecoration> {
+        return this._httpClient.get<ISteamUserProfileDecorationResponse>(`${environment.apiBaseUrl}/api/steam/decoration`)
             .pipe(
                 map((response: ISteamUserProfileDecorationResponse): ISteamUserProfileDecoration => {
                     return {
@@ -49,8 +46,8 @@ export class SteamApiService {
             );
     }
 
-    public getOwnedGameStats(steamId: string): Observable<ISteamOwnedGameStats> {
-        return this._httpClient.get<ISteamOwnedGameStatsResponse>(`${environment.apiBaseUrl}/api/steam/${steamId}/stats`)
+    public getOwnedGameStats(): Observable<ISteamOwnedGameStats> {
+        return this._httpClient.get<ISteamOwnedGameStatsResponse>(`${environment.apiBaseUrl}/api/steam/stats`)
             .pipe(
                 map((response: ISteamOwnedGameStatsResponse): ISteamOwnedGameStats => {
                     return {
@@ -60,26 +57,6 @@ export class SteamApiService {
                         recentlyActive: response.RecentlyActive,
                         playedPercentage: response.PlayedPercentage,
                         neverPlayedPercentage: response.NeverPlayedPercentage
-                    };
-                })
-            );
-    }
-
-    public getUserActivity(steamId: string): Observable<ISteamUserActivity> {
-        return this._httpClient.get<ISteamUserActivityResponse>(`${environment.apiBaseUrl}/api/steam/${steamId}/activity`)
-            .pipe(
-                map((response: ISteamUserActivityResponse): ISteamUserActivity => {
-                    return {
-                        total: response.Total,
-                        games: response.Games.map(((game: ISteamGameSummaryResponse): ISteamGameSummary => {
-                            return {
-                                appId: game.AppId,
-                                iconUrl: game.IconUrl,
-                                name: game.Name,
-                                playtimeForeverInMinutes: game.PlaytimeForeverInMinutes,
-                                playtimeLastTwoWeeksInMinutes: game.PlaytimeLastTwoWeeksInMinutes
-                            };
-                        })),
                     };
                 })
             );

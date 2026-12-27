@@ -24,13 +24,21 @@ public sealed class UptimeKumaService
         _apiKey = Environment.GetEnvironmentVariable("ASPNETCORE_UPTIME_KUMA_API_KEY");
     }
 
+    public bool IsConfigured => !string.IsNullOrWhiteSpace(_baseUrl);
+
     public async Task<UptimeKumaStatusResponse> GetStatus(CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(_baseUrl))
-        {
+        if (!IsConfigured)
             _logger.LogWarning("Uptime Kuma is not configured. Set ASPNETCORE_UPTIME_KUMA_BASE_URL.");
-            return new UptimeKumaStatusResponse { RetrievedAt = DateTimeOffset.UtcNow };
-        }
+
+        return await Fetch(cancellationToken).ConfigureAwait(false) ?? new UptimeKumaStatusResponse { RetrievedAt = DateTimeOffset.UtcNow };
+    }
+
+    /// <summary>The current status, or null when Uptime Kuma is not configured or could not be read.</summary>
+    public async Task<UptimeKumaStatusResponse?> Fetch(CancellationToken cancellationToken = default)
+    {
+        if (!IsConfigured)
+            return null;
 
         try
         {
@@ -49,7 +57,7 @@ public sealed class UptimeKumaService
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
         {
             _logger.LogWarning(exception, "Unable to read Uptime Kuma status.");
-            return new UptimeKumaStatusResponse { RetrievedAt = DateTimeOffset.UtcNow };
+            return null;
         }
     }
 

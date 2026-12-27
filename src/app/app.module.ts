@@ -9,11 +9,23 @@ import { TimeagoModule } from 'ngx-timeago';
 import { DashboardPageComponent } from "../pages/dashboard-page/dashboard-page.component";
 import {SteamApiService} from "../services/steam-api/steam-api.service";
 import {UptimeKumaService} from "../services/uptime-kuma/uptime-kuma.service";
+import {ActivityService} from "../services/activity/activity.service";
+import {YearReviewPageComponent} from "../pages/year-review-page/year-review-page.component";
+import {ColumnChartComponent} from "../core/charts/column-chart.component";
+import {BarListComponent} from "../core/charts/bar-list.component";
+import {YearReviewService} from "../services/year-review/year-review.service";
+import {YearSoFarCardComponent} from "../pages/dashboard-page/year-so-far-card/year-so-far-card.component";
+import {RecentGamesPageComponent} from "../pages/recent-games-page/recent-games-page.component";
 
 @NgModule({
     declarations: [
         AppComponent,
         DashboardPageComponent,
+        YearReviewPageComponent,
+        ColumnChartComponent,
+        BarListComponent,
+        YearSoFarCardComponent,
+        RecentGamesPageComponent,
     ],
     bootstrap: [AppComponent],
     imports: [
@@ -29,7 +41,9 @@ import {UptimeKumaService} from "../services/uptime-kuma/uptime-kuma.service";
     ], providers: [
         provideHttpClient(withXhr(), withInterceptorsFromDi()),
         SteamApiService,
-        UptimeKumaService
+        UptimeKumaService,
+        ActivityService,
+        YearReviewService
     ]
 })
 export class AppModule {
