@@ -23,6 +23,8 @@ describe('DashboardPageComponent', () => {
 
     const mockProfile: ISteamUserProfile = {
         avatarUrl: 'https://example.com/avatar.png',
+        gameExtraInfo: null,
+        gameId: null,
         lastOnline: new Date(1234567890),
         profileUrl: 'https://steamcommunity.com/id/test-user',
         status: 1,
@@ -571,6 +573,38 @@ describe('DashboardPageComponent', () => {
             
             const result = component.getSteamStatusLabel();
             expect(result).toBe('Offline');
+        });
+
+        it('should return in-game status when profile is playing a game', () => {
+            component.profile = { ...mockProfile, gameId: 730, gameExtraInfo: 'Counter-Strike 2' };
+
+            expect(component.isPlayingGame()).toBeTrue();
+            expect(component.getSteamStatusLabel()).toBe('In-Game');
+            expect(component.getSteamStatusClass()).toBe('in-game');
+        });
+
+        it('should not treat an offline profile as playing a game', () => {
+            component.profile = { ...mockProfile, status: 0, gameId: 730, gameExtraInfo: 'Counter-Strike 2' };
+
+            expect(component.isPlayingGame()).toBeFalse();
+            expect(component.getSteamStatusLabel()).toBe('Offline');
+        });
+
+        it('should render the current game name next to the in-game status', () => {
+            mockSteamApiService.getUserProfile.and.returnValue(of({ ...mockProfile, gameId: 730, gameExtraInfo: 'Counter-Strike 2' }));
+            mockSteamApiService.getUserProfileDecoration.and.returnValue(
+                of({ avatarBorder: 'https://example.com/border.png', profileBackground: 'https://example.com/bg.png' })
+            );
+            mockActivityService.getActivity.and.returnValue(of(mockActivity));
+            mockSteamApiService.getOwnedGameStats.and.returnValue(of(mockOwnedGameStats));
+            mockUptimeKumaService.getStatus.and.returnValue(of(mockUptimeStatus));
+
+            component.ngOnInit();
+            fixture.detectChanges();
+
+            const stateText = fixture.nativeElement.querySelector('.profile__state').textContent;
+            expect(stateText).toContain('In-Game');
+            expect(stateText).toContain('Playing Counter-Strike 2');
         });
     });
 

@@ -194,9 +194,16 @@ export class DashboardPageComponent implements OnInit, AfterViewInit, OnDestroy 
         return this.getSteamStatusLabel().toLowerCase();
     }
 
+    public isPlayingGame(): boolean {
+        return !!this.profile?.gameExtraInfo && this.profile.status !== SteamUserStatus.Offline;
+    }
+
     public getSteamStatusLabel(): string {
         if (!this.profile)
             return 'Offline';
+
+        if (this.isPlayingGame())
+            return 'In-Game';
 
         return SteamUserStatus[this.profile.status];
     }

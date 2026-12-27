@@ -7,6 +7,8 @@ export interface ISteamUserProfileResponse {
     ProfileUrl: string;
     Status: SteamUserStatus;
     Username: string;
+    GameId: number | null;
+    GameExtraInfo: string | null;
 }
 
 export interface ISteamUserProfileDecorationResponse {

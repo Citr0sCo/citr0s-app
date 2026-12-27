@@ -44,7 +44,9 @@ public class SteamApiService
             AvatarUrl = user.Avatarfull,
             ProfileUrl = user.Profileurl,
             Status = (SteamUserStatus)user.PersonaState,
-            LastOnline = DateTimeOffset.FromUnixTimeSeconds(user.Lastlogoff).DateTime
+            LastOnline = DateTimeOffset.FromUnixTimeSeconds(user.Lastlogoff).DateTime,
+            GameId = int.TryParse(user.GameId, out var gameId) ? gameId : null,
+            GameExtraInfo = user.GameExtraInfo
         };
     }
 
