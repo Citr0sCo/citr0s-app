@@ -26,6 +26,8 @@ export class SteamApiService {
                 map((response: ISteamUserProfileResponse): ISteamUserProfile => {
                     return {
                         avatarUrl: response.AvatarUrl,
+                        gameExtraInfo: response.GameExtraInfo ?? null,
+                        gameId: response.GameId ?? null,
                         lastOnline: response.LastOnline,
                         profileUrl: response.ProfileUrl,
                         status: response.Status,

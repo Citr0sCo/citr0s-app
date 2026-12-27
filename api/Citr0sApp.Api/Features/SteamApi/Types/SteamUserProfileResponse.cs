@@ -9,4 +9,6 @@ public class SteamUserProfileResponse : CommunicationResponse
     public string ProfileUrl { get; set; }
     public SteamUserStatus Status { get; set; }
     public DateTime LastOnline { get; set; }
+    public int? GameId { get; set; }
+    public string GameExtraInfo { get; set; }
 }

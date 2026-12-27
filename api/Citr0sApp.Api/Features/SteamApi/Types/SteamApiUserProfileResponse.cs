@@ -45,6 +45,12 @@ public class SteamApiUserProfileResponse
         [JsonProperty("personastate")]
         public int PersonaState { get; set; }
 
+        [JsonProperty("gameid")]
+        public string GameId { get; set; }
+
+        [JsonProperty("gameextrainfo")]
+        public string GameExtraInfo { get; set; }
+
         [JsonProperty("primaryclanid")]
         public string Primaryclanid { get; set; }
 

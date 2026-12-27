@@ -18,6 +18,7 @@
                     </div>
                     <p class="profile-state" [class.profile-state--offline]="getSteamStatusClass() === 'offline'">
                         {{ getSteamStatusLabel() }}
+                        <span *ngIf="isPlayingGame()"> · Playing {{ profile.gameExtraInfo }}</span>
                         <span *ngIf="getSteamStatusClass() === 'offline' && profile.lastOnline"> · last online {{ profile.lastOnline | date : 'MMM d, y @ HH:mm' }}</span>
                     </p>
                 </div>

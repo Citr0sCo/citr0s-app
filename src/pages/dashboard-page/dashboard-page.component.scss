@@ -118,7 +118,8 @@
     background: #93909e;
 }
 
-.presence-dot--online {
+.presence-dot--online,
+.presence-dot--in-game {
     background: $success-color;
     box-shadow: 0 0 14px rgba(46, 204, 113, 0.75);
 }
