@@ -1,4 +1,5 @@
 using Citr0sApp.Api.Core.Types;
+using Citr0sApp.Api.Data.Records;
 
 namespace Citr0sApp.Api.Features.Activity.Types;
 
@@ -93,6 +94,33 @@ public class TimeToBeat
     public int? ExtrasMinutes { get; set; }
     public int? CompletionistMinutes { get; set; }
     public int Submissions { get; set; }
+
+    /// <summary>
+    /// How much longer a smaller goal may take than a larger one. The times come from a handful of
+    /// different players, so small differences are chance; more than this and one of them is wrong.
+    /// </summary>
+    private const double Tolerance = 1.25;
+
+    /// <summary>The title's times; null when it has none, or when they contradict each other.</summary>
+    public static TimeToBeat? From(GameTitleRecord? title)
+    {
+        if (title == null)
+            return null;
+
+        var (main, extras, completionist) = (title.TimeToBeatMainMinutes, title.TimeToBeatExtrasMinutes, title.TimeToBeatCompletionistMinutes);
+        if ((main ?? extras ?? completionist) == null || Contradicts(main, extras) || Contradicts(main, completionist) || Contradicts(extras, completionist))
+            return null;
+
+        return new TimeToBeat
+        {
+            MainMinutes = main,
+            ExtrasMinutes = extras,
+            CompletionistMinutes = completionist,
+            Submissions = title.TimeToBeatSubmissions ?? 0
+        };
+    }
+
+    private static bool Contradicts(int? smallerGoal, int? largerGoal) => smallerGoal > largerGoal * Tolerance;
 }
 
 public class CommunityPlaytime

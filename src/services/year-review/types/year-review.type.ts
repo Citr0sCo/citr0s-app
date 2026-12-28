@@ -1,4 +1,4 @@
-import {ActivityPlatform} from "../../activity/types/activity-feed.type";
+import {ActivityPlatform, ITimeToBeat} from "../../activity/types/activity-feed.type";
 
 /** Monday first, as the API sends them. JavaScript's 0 = Sunday numbering. */
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -54,6 +54,12 @@ export interface IGameSummary {
     releases: IReleaseSummary | null;
 }
 
+export interface IPlatformMinutes {
+    platform: ActivityPlatform;
+    minutes: number;
+    gamesPlayed: number;
+}
+
 export interface IPlaytimeSummary {
     trackedFrom: string;
     totalMinutes: number;
@@ -61,11 +67,11 @@ export interface IPlaytimeSummary {
     daysPlayed: number;
     longestStreak: { days: number, from: string, to: string } | null;
     busiestDay: { date: string, minutes: number } | null;
-    platforms: { platform: ActivityPlatform, minutes: number, gamesPlayed: number }[];
+    platforms: IPlatformMinutes[];
     topGames: IGameMinutes[];
-    months: { month: number, minutes: number, gamesPlayed: number, topGame: IGameMinutes | null }[];
-    weekdays: { day: Weekday, minutes: number }[];
-    timesOfDay: { label: string, fromHour: number, toHour: number, minutes: number }[];
+    months: { month: number, minutes: number, gamesPlayed: number, topGame: IGameMinutes | null, platforms: IPlatformMinutes[] }[];
+    weekdays: { day: Weekday, minutes: number, platforms: IPlatformMinutes[] }[];
+    timesOfDay: { label: string, fromHour: number, toHour: number, minutes: number, platforms: IPlatformMinutes[] }[];
     genres: { genre: string, minutes: number, share: number }[];
 }
 
@@ -105,10 +111,12 @@ export interface ICommunityGame {
     /** The owner's and the average player's share of the achievements, 0-100. */
     completion: number | null;
     averageCompletion: number | null;
-    /** Lifetime minutes: the owner's, and the average and median Steam owner's (SteamSpy). */
+    /** Lifetime minutes: the owner's on any platform, and the average and median Steam owner's (SteamSpy). */
     lifetimeMinutes: number | null;
     averageMinutes: number | null;
     medianMinutes: number | null;
+    /** IGDB's time to beat, for games with lifetime minutes but no average. */
+    timeToBeat: ITimeToBeat | null;
 }
 
 export interface ICommunitySummary {

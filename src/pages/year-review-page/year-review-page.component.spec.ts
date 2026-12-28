@@ -15,7 +15,7 @@ describe('YearReviewPageComponent', () => {
     let service: jasmine.SpyObj<YearReviewService>;
     let palette: jasmine.SpyObj<ArtPaletteService>;
 
-    const game = {platform: 'steam' as const, titleId: '1', title: 'Hades II', imageUrl: null, artUrl: null, minutes: 600, share: 0.75, genres: ['Action', 'RPG']};
+    const game = {platform: 'steam' as const, titleId: '1', title: 'Hades II', imageUrl: 'https://img/hades.png', artUrl: 'https://img/hades-hero.jpg', minutes: 600, share: 0.75, genres: ['Action', 'RPG']};
     const review: IYearReview = {
         year: 2026,
         isPartial: true,
@@ -31,9 +31,9 @@ describe('YearReviewPageComponent', () => {
             busiestDay: {date: '2026-12-21', minutes: 400},
             platforms: [{platform: 'steam', minutes: 600, gamesPlayed: 1}, {platform: 'psn', minutes: 200, gamesPlayed: 1}],
             topGames: [game],
-            months: [{month: 11, minutes: 0, gamesPlayed: 0, topGame: null}, {month: 12, minutes: 800, gamesPlayed: 2, topGame: game}],
-            weekdays: [{day: 1, minutes: 100}, {day: 6, minutes: 700}],
-            timesOfDay: [{label: 'Evening', fromHour: 18, toHour: 24, minutes: 800}],
+            months: [{month: 11, minutes: 0, gamesPlayed: 0, topGame: null, platforms: []}, {month: 12, minutes: 800, gamesPlayed: 2, topGame: game, platforms: [{platform: 'psn', minutes: 200, gamesPlayed: 1}, {platform: 'steam', minutes: 600, gamesPlayed: 1}]}],
+            weekdays: [{day: 1, minutes: 100, platforms: [{platform: 'steam', minutes: 100, gamesPlayed: 1}]}, {day: 6, minutes: 700, platforms: [{platform: 'steam', minutes: 500, gamesPlayed: 1}, {platform: 'psn', minutes: 200, gamesPlayed: 1}]}],
+            timesOfDay: [{label: 'Evening', fromHour: 18, toHour: 24, minutes: 800, platforms: [{platform: 'steam', minutes: 600, gamesPlayed: 1}, {platform: 'psn', minutes: 200, gamesPlayed: 1}]}],
             genres: [{genre: 'Action', minutes: 300, share: 0.5}]
         },
         achievements: {
@@ -64,12 +64,12 @@ describe('YearReviewPageComponent', () => {
                 {
                     platform: 'steam', titleId: '1', title: 'Hades II', imageUrl: 'https://img/hades.png', artUrl: null,
                     unlocked: 32, achievementCount: 50, completion: 64, averageCompletion: 18.4,
-                    lifetimeMinutes: 1500, averageMinutes: 6000, medianMinutes: 2400
+                    lifetimeMinutes: 1500, averageMinutes: 6000, medianMinutes: 2400, timeToBeat: null
                 },
                 {
                     platform: 'psn', titleId: 'NPWR1', title: 'Astro Bot', imageUrl: null, artUrl: null,
                     unlocked: 1, achievementCount: 40, completion: 2.5, averageCompletion: 30,
-                    lifetimeMinutes: null, averageMinutes: null, medianMinutes: null
+                    lifetimeMinutes: 43, averageMinutes: null, medianMinutes: null, timeToBeat: null
                 }
             ],
             completionCompared: 2,
@@ -146,6 +146,28 @@ describe('YearReviewPageComponent', () => {
             ['Oldest game', '1998', 'Ocarina of Time'],
             ['Typical release year', '2024', 'half the games are older, half newer']
         ]);
+    });
+
+    it('should split months, weekdays and times of day by platform, in the same order everywhere', async () => {
+        await create();
+        const page = harness.routeNativeElement as HTMLElement;
+        const parts = (datum: { parts?: { key: string, valueLabel: string }[] }) => datum.parts?.map((part) => `${part.key} ${part.valueLabel}`);
+
+        expect(component.getMonthPlaytime().map(parts)).toEqual([[], ['steam 10h', 'psn 3.3h']]);
+        expect(component.getWeekdayPlaytime().map(parts)).toEqual([['steam 1.7h'], ['steam 8.3h', 'psn 3.3h']]);
+        expect(component.getTimeOfDayPlaytime().map(parts)).toEqual([['steam 10h', 'psn 3.3h']]);
+        const legends = Array.from(page.querySelectorAll('[aria-label="Platform colours"]'));
+        expect(legends.map((legend) => Array.from(legend.children).map((item) => item.textContent?.trim()))).toEqual(Array(3).fill(['Steam', 'PlayStation']));
+    });
+
+    it('should show each month\'s top game over its art, with its platform', async () => {
+        await create();
+        const tiles = (harness.routeNativeElement as HTMLElement).querySelectorAll('.month-games__item');
+
+        expect(tiles.length).toBe(1);
+        expect(tiles[0].querySelector('img')?.getAttribute('src')).toBe('https://img/hades-hero.jpg');
+        expect(tiles[0].querySelector('.month-games__detail')?.textContent?.trim()).toBe('Steam · 10h');
+        expect(tiles[0].querySelector('.month-games__icon')?.classList).toContain('fa-steam-symbol');
     });
 
     it('should colour each game from its art', async () => {
@@ -301,7 +323,26 @@ describe('YearReviewPageComponent', () => {
             expect(hades.textContent).toContain('32 of 50 unlocked');
             expect(hades.textContent).toContain('Half of owners play under 40h');
             expect(charts(astro)).toEqual(['Completion: you 2.5%, the average player 30%']);
+            // Only Steam has an average playtime; the time played shows on every platform.
+            expect(astro.querySelector('.comparison--alone')?.textContent).toContain('43m');
+            expect(astro.querySelector('.comparison--alone')?.textContent).toContain('PlayStation shares no average to compare with');
             expect(astro.querySelector('.compare-list__cover--placeholder')).not.toBeNull();
+        });
+
+        it('should set games without an average against their time to beat', async () => {
+            const [hades, astro] = review.community!.games;
+            const zelda = {
+                ...astro, platform: 'nintendo' as const, titleId: 'z', title: 'Ocarina of Time', completion: null, averageCompletion: null,
+                lifetimeMinutes: 450, timeToBeat: {mainMinutes: 1800, extrasMinutes: null, completionistMinutes: 2120, submissions: 5}
+            };
+            await create([2026], '/year-in-review', {...review, community: {...review.community!, games: [hades, zelda]}});
+            const chart = rows()[1].querySelector('.comparison') as HTMLElement;
+
+            expect(rows()[1].querySelectorAll('.comparison').length).toBe(1);
+            expect(chart.getAttribute('aria-label')).toBe('Time to beat, main story: you have played 7.5h since tracking began, players take 30h');
+            expect(chart.querySelector('.comparison__detail')?.textContent).toBe('Main story 30h · completionist 35h · 5 IGDB players · yours since tracking began');
+            expect(Array.from(chart.querySelectorAll<HTMLElement>('.comparison__bar')).map((bar) => bar.style.width)).toEqual(['25%', '100%']);
+            expect((harness.routeNativeElement as HTMLElement).querySelector('.compare-legend')?.textContent).toContain('or time to beat');
         });
 
         it('should scale both playtime bars to the longer of the two', async () => {

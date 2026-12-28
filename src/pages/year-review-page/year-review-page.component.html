@@ -182,15 +182,22 @@
 
             <section class="review-card" aria-labelledby="months-heading">
                 <h2 class="review-card__title" id="months-heading">Month by month</h2>
-                <column-chart [data]="getMonthPlaytime()" label="Month" valueHeading="Playtime"></column-chart>
+                <column-chart [data]="getMonthPlaytime()" label="Month" valueHeading="Playtime">
+                    <ng-container [ngTemplateOutlet]="chartLegend"></ng-container>
+                </column-chart>
                 @if (getMonthTopGames().length > 0) {
                     <h3 class="review-card__subtitle">Top game each month</h3>
                     <ul class="month-games">
                         @for (item of getMonthTopGames(); track item.month) {
                             <li class="month-games__item">
+                                @if (item.game.artUrl ?? item.game.imageUrl; as artUrl) {
+                                    <img class="month-games__art" [src]="artUrl" alt="" loading="lazy" (error)="onArtError($event, item.game)">
+                                }
                                 <small class="month-games__month">{{ item.month }}</small>
-                                <strong class="month-games__title">{{ item.game.title }}</strong>
-                                <span class="month-games__time">{{ formatMinutes(item.game.minutes) }}</span>
+                                <span class="month-games__text">
+                                    <strong class="month-games__title" [attr.title]="item.game.title">{{ item.game.title }}</strong>
+                                    <small class="month-games__detail"><i class="month-games__icon" [class]="getPlatformIcon(item.game.platform)" aria-hidden="true"></i>{{ getPlatformName(item.game.platform) }} · {{ formatMinutes(item.game.minutes) }}</small>
+                                </span>
                             </li>
                         }
                     </ul>
@@ -201,10 +208,12 @@
                 <section class="review-card" aria-labelledby="weekdays-heading">
                     <h2 class="review-card__title" id="weekdays-heading">Days of the week</h2>
                     <bar-list [data]="getWeekdayPlaytime()" label="Playtime by day of the week"></bar-list>
+                    <ng-container [ngTemplateOutlet]="chartLegend"></ng-container>
                 </section>
                 <section class="review-card" aria-labelledby="times-heading">
                     <h2 class="review-card__title" id="times-heading">Time of day</h2>
                     <bar-list [data]="getTimeOfDayPlaytime()" label="Playtime by time of day"></bar-list>
+                    <ng-container [ngTemplateOutlet]="chartLegend"></ng-container>
                 </section>
             </div>
 
@@ -280,7 +289,7 @@
             </div>
         }
 
-        <!-- Against other players: completion from the platforms' global unlock rates, Steam playtime from SteamSpy. -->
+        <!-- Against other players: completion from the platforms' global unlock rates, average Steam playtime from SteamSpy. -->
         @if (review.community; as community) {
             <section class="stat-grid" aria-label="Compared with other players">
                 @if (community.completionCompared > 0) {
@@ -316,10 +325,10 @@
             @if (community.games.length > 0) {
                 <section class="review-card" aria-labelledby="community-heading">
                     <h2 class="review-card__title" id="community-heading">You vs the average player</h2>
-                    <p class="review-card__lead">How much of each game you've completed, from each platform's global unlock rates, and lifetime Steam playtime from SteamSpy's estimates.</p>
+                    <p class="review-card__lead">How much of each game you've completed, from each platform's global unlock rates, and how long you've played it. Only Steam games have an average playtime, from SteamSpy's estimates; other games are set against how long IGDB's players take to beat them, when known.</p>
                     <div class="compare-legend" aria-hidden="true">
                         <span class="compare-legend__key compare-legend__key--you">You</span>
-                        <span class="compare-legend__key compare-legend__key--average">Average player</span>
+                        <span class="compare-legend__key compare-legend__key--average">Average player{{ hasAnyTimeToBeat() ? ', or time to beat' : '' }}</span>
                     </div>
                     <ul class="compare-list">
                         @for (game of community.games; track game.platform + game.titleId) {
@@ -365,6 +374,25 @@
                                                 <small class="comparison__detail">Half of owners play under {{ formatMinutes(game.medianMinutes) }}</small>
                                             }
                                         </div>
+                                    } @else if (getTimeToBeatTarget(game); as target) {
+                                        <div class="comparison comparison--time-to-beat" role="img" [attr.aria-label]="getTimeToBeatSummary(game, target)">
+                                            <small class="comparison__label">Time to beat · {{ target.label }}</small>
+                                            <span class="comparison__row">
+                                                <span class="comparison__track"><span class="comparison__bar comparison__bar--you" [style.width.%]="getPlaytimeWidth(game, game.lifetimeMinutes ?? 0, target.minutes)"></span></span>
+                                                <span class="comparison__value">{{ formatMinutes(game.lifetimeMinutes ?? 0) }}</span>
+                                            </span>
+                                            <span class="comparison__row">
+                                                <span class="comparison__track"><span class="comparison__bar comparison__bar--average" [style.width.%]="getPlaytimeWidth(game, target.minutes, target.minutes)"></span></span>
+                                                <span class="comparison__value">{{ formatMinutes(target.minutes) }}</span>
+                                            </span>
+                                            <small class="comparison__detail">{{ getTimeToBeatDetail(game) }}</small>
+                                        </div>
+                                    } @else if (game.lifetimeMinutes !== null) {
+                                        <div class="comparison comparison--alone">
+                                            <small class="comparison__label">Lifetime playtime</small>
+                                            <span class="comparison__value">{{ formatMinutes(game.lifetimeMinutes) }}</span>
+                                            <small class="comparison__detail">{{ getPlatformName(game.platform) }} shares no average to compare with</small>
+                                        </div>
                                     }
                                 </div>
                             </li>
@@ -375,3 +403,16 @@
         }
     }
 </main>
+
+<!-- Which colour is which platform, under each chart split by platform. -->
+<ng-template #chartLegend>
+    <ul class="platform-legend" aria-label="Platform colours">
+        @for (platform of getChartPlatforms(); track platform) {
+            <li class="platform-legend__item">
+                <span class="platform-legend__swatch platform-legend__swatch--{{ platform }}"></span>
+                <i [class]="getPlatformIcon(platform)" aria-hidden="true"></i>
+                {{ getPlatformName(platform) }}
+            </li>
+        }
+    </ul>
+</ng-template>

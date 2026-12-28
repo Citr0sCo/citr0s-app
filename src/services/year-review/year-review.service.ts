@@ -2,8 +2,8 @@ import {inject, Injectable} from "@angular/core";
 import {HttpClient} from "@angular/common/http";
 import {map, Observable} from "rxjs";
 import {environment} from "../../environments/environment";
-import {ActivityPlatform} from "../activity/types/activity-feed.type";
-import {IAchievementSummary, ICommunitySummary, IGameMinutes, IGameSummary, IPlaytimeSummary, IYearReview, IYearReviewYears, Weekday} from "./types/year-review.type";
+import {ActivityPlatform, ITimeToBeat} from "../activity/types/activity-feed.type";
+import {IAchievementSummary, ICommunitySummary, IGameMinutes, IGameSummary, IPlatformMinutes, IPlaytimeSummary, IYearReview, IYearReviewYears, Weekday} from "./types/year-review.type";
 
 /* The API keeps .NET's PascalCase names; these are its shapes, loosely typed and mapped below. */
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -51,7 +51,8 @@ export class YearReviewService {
                 averageCompletion: game['AverageCompletion'] ?? null,
                 lifetimeMinutes: game['LifetimeMinutes'] ?? null,
                 averageMinutes: game['AverageMinutes'] ?? null,
-                medianMinutes: game['MedianMinutes'] ?? null
+                medianMinutes: game['MedianMinutes'] ?? null,
+                timeToBeat: YearReviewService.mapTimeToBeat(game['TimeToBeat'])
             })),
             completionCompared: community['CompletionCompared'] ?? 0,
             completionAboveAverage: community['CompletionAboveAverage'] ?? 0,
@@ -62,6 +63,15 @@ export class YearReviewService {
             rareBelowPercent: community['RareBelowPercent'] ?? 10,
             averageUnlockRarity: community['AverageUnlockRarity'] ?? null
         };
+    }
+
+    private static mapTimeToBeat(times: Json | null | undefined): ITimeToBeat | null {
+        return times ? {
+            mainMinutes: times['MainMinutes'] ?? null,
+            extrasMinutes: times['ExtrasMinutes'] ?? null,
+            completionistMinutes: times['CompletionistMinutes'] ?? null,
+            submissions: times['Submissions'] ?? 0
+        } : null;
     }
 
     private static mapGames(games: Json): IGameSummary {
@@ -110,6 +120,15 @@ export class YearReviewService {
         };
     }
 
+    /** Reviews saved before the split existed have no platforms here. */
+    private static mapPlatforms(period: Json): IPlatformMinutes[] {
+        return (period['Platforms'] ?? []).map((platform: Json) => ({
+            platform: platform['Platform'] as ActivityPlatform,
+            minutes: platform['Minutes'],
+            gamesPlayed: platform['GamesPlayed']
+        }));
+    }
+
     private static mapPlaytime(playtime: Json): IPlaytimeSummary {
         const streak = playtime['LongestStreak'];
         const busiest = playtime['BusiestDay'];
@@ -120,24 +139,22 @@ export class YearReviewService {
             daysPlayed: playtime['DaysPlayed'],
             longestStreak: streak ? {days: streak['Days'], from: streak['From'], to: streak['To']} : null,
             busiestDay: busiest ? {date: busiest['Date'], minutes: busiest['Minutes']} : null,
-            platforms: (playtime['Platforms'] ?? []).map((platform: Json) => ({
-                platform: platform['Platform'] as ActivityPlatform,
-                minutes: platform['Minutes'],
-                gamesPlayed: platform['GamesPlayed']
-            })),
+            platforms: YearReviewService.mapPlatforms(playtime),
             topGames: (playtime['TopGames'] ?? []).map(YearReviewService.mapGame),
             months: (playtime['Months'] ?? []).map((month: Json) => ({
                 month: month['Month'],
                 minutes: month['Minutes'],
                 gamesPlayed: month['GamesPlayed'],
-                topGame: month['TopGame'] ? YearReviewService.mapGame(month['TopGame']) : null
+                topGame: month['TopGame'] ? YearReviewService.mapGame(month['TopGame']) : null,
+                platforms: YearReviewService.mapPlatforms(month)
             })),
-            weekdays: (playtime['Weekdays'] ?? []).map((day: Json) => ({day: day['Day'] as Weekday, minutes: day['Minutes']})),
+            weekdays: (playtime['Weekdays'] ?? []).map((day: Json) => ({day: day['Day'] as Weekday, minutes: day['Minutes'], platforms: YearReviewService.mapPlatforms(day)})),
             timesOfDay: (playtime['TimesOfDay'] ?? []).map((slot: Json) => ({
                 label: slot['Label'],
                 fromHour: slot['FromHour'],
                 toHour: slot['ToHour'],
-                minutes: slot['Minutes']
+                minutes: slot['Minutes'],
+                platforms: YearReviewService.mapPlatforms(slot)
             })),
             genres: (playtime['Genres'] ?? []).map((genre: Json) => ({genre: genre['Genre'], minutes: genre['Minutes'], share: genre['Share']}))
         };

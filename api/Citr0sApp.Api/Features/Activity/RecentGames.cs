@@ -86,15 +86,7 @@ public sealed class RecentGames
                 Community = title?.CommunityAverageMinutes is > 0
                     ? new CommunityPlaytime { AverageMinutes = title.CommunityAverageMinutes.Value, MedianMinutes = title.CommunityMedianMinutes }
                     : null,
-                TimeToBeat = title != null && (title.TimeToBeatMainMinutes ?? title.TimeToBeatExtrasMinutes ?? title.TimeToBeatCompletionistMinutes) != null
-                    ? new TimeToBeat
-                    {
-                        MainMinutes = title.TimeToBeatMainMinutes,
-                        ExtrasMinutes = title.TimeToBeatExtrasMinutes,
-                        CompletionistMinutes = title.TimeToBeatCompletionistMinutes,
-                        Submissions = title.TimeToBeatSubmissions ?? 0
-                    }
-                    : null,
+                TimeToBeat = TimeToBeat.From(title),
                 ReleaseDate = title?.ReleaseDate,
                 Rating = title?.IgdbRating,
                 RatingCount = title?.IgdbRating == null ? null : title.IgdbRatingCount

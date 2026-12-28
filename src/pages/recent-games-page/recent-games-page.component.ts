@@ -9,6 +9,7 @@ import {
     IRecentUnlock,
     ITimeToBeat
 } from "../../services/activity/types/activity-feed.type";
+import {describeTimeToBeat, getTimeToBeatTarget, ITimeToBeatTarget, summariseTimeToBeat} from "../../services/activity/time-to-beat";
 
 /** unlockNoun is null for Nintendo, which has no achievements. */
 const PLATFORMS: Record<ActivityPlatform, { name: string, icon: string, unlockNoun: string | null }> = {
@@ -19,12 +20,6 @@ const PLATFORMS: Record<ActivityPlatform, { name: string, icon: string, unlockNo
 };
 const PLATFORM_ORDER: ActivityPlatform[] = ['steam', 'psn', 'xbox', 'nintendo'];
 const HERO_ART = 3;
-
-/** The time to beat the tracked playtime is compared with, and which one it is. */
-export interface ITimeToBeatTarget {
-    label: string;
-    minutes: number;
-}
 
 export interface ICommunitySummary {
     completionCompared: number;
@@ -175,16 +170,8 @@ export class RecentGamesPageComponent implements OnInit, OnDestroy {
         return (this.recentGames?.games ?? []).some((game) => this.getTimeToBeatTarget(game) !== null);
     }
 
-    /** The time to compare the tracked playtime with: the main story, else the game with extras, else everything. */
     public getTimeToBeatTarget(game: IRecentGame): ITimeToBeatTarget | null {
-        const times = game.timeToBeat;
-        if (!times || game.lifetimeMinutes === null)
-            return null;
-        if (times.mainMinutes)
-            return {label: 'Main story', minutes: times.mainMinutes};
-        if (times.extrasMinutes)
-            return {label: 'With extras', minutes: times.extrasMinutes};
-        return times.completionistMinutes ? {label: 'Completionist', minutes: times.completionistMinutes} : null;
+        return getTimeToBeatTarget(game.timeToBeat, game.lifetimeMinutes);
     }
 
     public getTimeToBeatVerdict(game: IRecentGame, target: ITimeToBeatTarget): string {
@@ -193,8 +180,7 @@ export class RecentGamesPageComponent implements OnInit, OnDestroy {
     }
 
     public getTimeToBeatSummary(game: IRecentGame, target: ITimeToBeatTarget): string {
-        const since = game.lifetimeIsTracked ? ' since tracking began' : '';
-        return `Time to beat, ${target.label.toLowerCase()}: you have played ${this.formatMinutes(game.lifetimeMinutes ?? 0)}${since}, players take ${this.formatMinutes(target.minutes)}`;
+        return summariseTimeToBeat(game.lifetimeMinutes ?? 0, target, game.lifetimeIsTracked);
     }
 
     /** Whether any game has something from IGDB beyond what its platform gives, for the footnote's credit. */
@@ -206,15 +192,8 @@ export class RecentGamesPageComponent implements OnInit, OnDestroy {
         return game.rating !== null && game.ratingCount ? `IGDB rating from ${this.formatNumber(game.ratingCount)} ${game.ratingCount === 1 ? 'rating' : 'ratings'}` : null;
     }
 
-    /** Every time IGDB has, and how many players they come from. */
     public getTimeToBeatDetail(times: ITimeToBeat): string {
-        const parts = [
-            times.mainMinutes ? `Main story ${this.formatMinutes(times.mainMinutes)}` : null,
-            times.extrasMinutes ? `with extras ${this.formatMinutes(times.extrasMinutes)}` : null,
-            times.completionistMinutes ? `completionist ${this.formatMinutes(times.completionistMinutes)}` : null
-        ].filter((part): part is string => part !== null);
-        const players = times.submissions > 0 ? ` · ${this.formatNumber(times.submissions)} IGDB ${times.submissions === 1 ? 'player' : 'players'}` : '';
-        return parts.join(' · ').replace(/^./, (first) => first.toUpperCase()) + players;
+        return describeTimeToBeat(times);
     }
 
     public getTimeToBeatWidth(game: IRecentGame, minutes: number, target: ITimeToBeatTarget): number {

@@ -1,7 +1,7 @@
 import {ChangeDetectionStrategy, Component, Input} from '@angular/core';
-import {IChartDatum} from "./chart.types";
+import {describeDatum, IChartDatum} from "./chart.types";
 
-/** Horizontal bars with the label above and the value at the tip; every row is readable as text, so it doubles as its own table. */
+/** Horizontal bars with the label above and the value at the tip; every row is readable as text, so it doubles as its own table. Bars with parts are stacked and list them in a tooltip. */
 @Component({
     selector: 'bar-list',
     templateUrl: './bar-list.component.html',
@@ -14,6 +14,10 @@ export class BarListComponent {
 
     @Input() public data: IChartDatum[] = [];
     @Input() public label: string = '';
+
+    public describe(datum: IChartDatum): string {
+        return describeDatum(datum);
+    }
 
     /** The longest bar leaves room for its value label at the tip. */
     public getWidth(datum: IChartDatum): string {

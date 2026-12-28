@@ -106,16 +106,17 @@ public sealed class YearReviews
         var sets = await _context.AchievementSyncs.AsNoTracking()
             .Where(set => set.AchievementCount > 0)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        // Only Steam has community playtime to compare with; lifetime minutes only ever grow.
+        // Every platform's: only Steam has an average to set them against, but the owner's own time shows for all.
+        // Lifetime minutes only ever grow.
         var lifetime = await _context.PlaytimeSnapshots.AsNoTracking()
-            .Where(snapshot => snapshot.Platform == ActivityPlatform.Steam && snapshot.LifetimeMinutes != null)
-            .GroupBy(snapshot => snapshot.TitleId)
-            .Select(group => new { TitleId = group.Key, Minutes = group.Max(snapshot => snapshot.LifetimeMinutes)!.Value })
+            .Where(snapshot => snapshot.LifetimeMinutes != null)
+            .GroupBy(snapshot => new { snapshot.Platform, snapshot.TitleId })
+            .Select(group => new { group.Key.Platform, group.Key.TitleId, Minutes = group.Max(snapshot => snapshot.LifetimeMinutes)!.Value })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var community = new CommunityData
         {
             AchievementSets = sets,
-            LifetimeMinutes = lifetime.ToDictionary(item => (ActivityPlatform.Steam, item.TitleId), item => item.Minutes)
+            LifetimeMinutes = lifetime.ToDictionary(item => (item.Platform, item.TitleId), item => item.Minutes)
         };
 
         return YearReviewBuilder.Build(year, _timeZone, hours, titles, unlocks, now, plays, community);

@@ -1,3 +1,5 @@
+using Citr0sApp.Api.Features.Activity.Types;
+
 namespace Citr0sApp.Api.Features.YearReview.Types;
 
 /// <summary>
@@ -72,12 +74,14 @@ public class CommunityGame
     public double? Completion { get; set; }
     /// <summary>The average player's share of the set, 0-100.</summary>
     public double? AverageCompletion { get; set; }
-    /// <summary>The owner's lifetime minutes; null without a playtime comparison.</summary>
+    /// <summary>The owner's lifetime minutes on any platform; null when it reports none.</summary>
     public int? LifetimeMinutes { get; set; }
-    /// <summary>The average Steam owner's lifetime minutes.</summary>
+    /// <summary>The average Steam owner's lifetime minutes; null without a playtime comparison.</summary>
     public int? AverageMinutes { get; set; }
     /// <summary>The median Steam owner's lifetime minutes, when known.</summary>
     public int? MedianMinutes { get; set; }
+    /// <summary>How long IGDB's players take to beat it, for a game with lifetime minutes but no average to set them against.</summary>
+    public TimeToBeat? TimeToBeat { get; set; }
 }
 
 public class GameSummary
@@ -216,6 +220,9 @@ public class MonthPlaytime
     public int Minutes { get; set; }
     public int GamesPlayed { get; set; }
     public GameMinutes? TopGame { get; set; }
+
+    /// <summary>The month's minutes per platform, most played first.</summary>
+    public List<PlatformMinutes> Platforms { get; set; } = new();
 }
 
 public class WeekdayMinutes
@@ -224,6 +231,9 @@ public class WeekdayMinutes
     public DayOfWeek Day { get; set; }
 
     public int Minutes { get; set; }
+
+    /// <summary>The day's minutes per platform, most played first.</summary>
+    public List<PlatformMinutes> Platforms { get; set; } = new();
 }
 
 public class TimeOfDayMinutes
@@ -232,6 +242,9 @@ public class TimeOfDayMinutes
     public int FromHour { get; set; }
     public int ToHour { get; set; }
     public int Minutes { get; set; }
+
+    /// <summary>The slot's minutes per platform, most played first.</summary>
+    public List<PlatformMinutes> Platforms { get; set; } = new();
 }
 
 public class GenreMinutes

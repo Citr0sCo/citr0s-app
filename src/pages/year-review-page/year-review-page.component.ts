@@ -3,9 +3,10 @@ import {ActivatedRoute, Router} from "@angular/router";
 import {Subject, switchMap, takeUntil, of, catchError, map, distinctUntilChanged} from 'rxjs';
 import {YearReviewService} from "../../services/year-review/year-review.service";
 import {formatPlaytime} from "../../services/year-review/format-playtime";
-import {ICommunityGame, IGameMinutes, IPlayedGame, IYearReview, Weekday} from "../../services/year-review/types/year-review.type";
+import {ICommunityGame, IGameMinutes, IPlatformMinutes, IPlayedGame, IYearReview, Weekday} from "../../services/year-review/types/year-review.type";
 import {ActivityPlatform} from "../../services/activity/types/activity-feed.type";
-import {IChartDatum} from "../../core/charts/chart.types";
+import {describeTimeToBeat, getTimeToBeatTarget, ITimeToBeatTarget, summariseTimeToBeat} from "../../services/activity/time-to-beat";
+import {IChartDatum, IChartPart} from "../../core/charts/chart.types";
 import {ArtPaletteService, FALLBACK_ART_COLOUR} from "../../core/game-art/art-palette.service";
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -19,6 +20,9 @@ const PLATFORMS: Record<ActivityPlatform, { name: string, icon: string }> = {
     xbox: {name: 'Xbox', icon: 'fab fa-xbox'},
     nintendo: {name: 'Nintendo', icon: 'icon-nintendo-switch'}
 };
+
+/** The order platforms stack in on every chart, so each keeps its place; it keeps the two closest colours apart. */
+const PLATFORM_ORDER: ActivityPlatform[] = ['steam', 'psn', 'xbox', 'nintendo'];
 
 export interface IPlatformShare {
     platform: ActivityPlatform;
@@ -136,9 +140,26 @@ export class YearReviewPageComponent implements OnInit, OnDestroy {
         return `Lifetime playtime: you ${this.formatMinutes(game.lifetimeMinutes ?? 0)}, the average owner ${this.formatMinutes(game.averageMinutes ?? 0)}`;
     }
 
+    public hasAnyTimeToBeat(): boolean {
+        return (this.review?.community?.games ?? []).some((game) => this.getTimeToBeatTarget(game) !== null);
+    }
+
+    public getTimeToBeatTarget(game: ICommunityGame): ITimeToBeatTarget | null {
+        return getTimeToBeatTarget(game.timeToBeat, game.lifetimeMinutes);
+    }
+
+    /** Nintendo reports no lifetime total: its playtime is what the dashboard has tracked. */
+    public getTimeToBeatSummary(game: ICommunityGame, target: ITimeToBeatTarget): string {
+        return summariseTimeToBeat(game.lifetimeMinutes ?? 0, target, game.platform === 'nintendo');
+    }
+
+    public getTimeToBeatDetail(game: ICommunityGame): string {
+        return `${describeTimeToBeat(game.timeToBeat!)}${game.platform === 'nintendo' ? ' · yours since tracking began' : ''}`;
+    }
+
     /** Both playtime bars share one scale: the longer of the two fills the row. */
-    public getPlaytimeWidth(game: ICommunityGame, minutes: number): number {
-        const longest = Math.max(game.lifetimeMinutes ?? 0, game.averageMinutes ?? 0);
+    public getPlaytimeWidth(game: ICommunityGame, minutes: number, other: number | null = game.averageMinutes): number {
+        const longest = Math.max(game.lifetimeMinutes ?? 0, other ?? 0);
         return longest > 0 ? minutes / longest * 100 : 0;
     }
 
@@ -193,7 +214,7 @@ export class YearReviewPageComponent implements OnInit, OnDestroy {
     }
 
     /** Falls back from the wide art to the cover, then to the tile's plain background. */
-    public onArtError(event: Event, game: IPlayedGame): void {
+    public onArtError(event: Event, game: { imageUrl: string | null }): void {
         const image = event.target as HTMLImageElement;
         if (game.imageUrl && image.dataset['fallback'] !== 'cover' && image.src !== game.imageUrl) {
             image.dataset['fallback'] = 'cover';
@@ -215,6 +236,12 @@ export class YearReviewPageComponent implements OnInit, OnDestroy {
             }));
     }
 
+    /** The platforms played this year, in the order the charts stack them. */
+    public getChartPlatforms(): ActivityPlatform[] {
+        const played = this.review?.playtime?.platforms ?? [];
+        return PLATFORM_ORDER.filter((platform) => played.some((item) => item.platform === platform && item.minutes > 0));
+    }
+
     public getPlatformSummary(): string {
         return 'Playtime by platform: ' + this.getPlatformShares()
             .map((share) => `${this.getPlatformName(share.platform)} ${share.valueLabel} (${this.formatShare(share.share)})`)
@@ -227,7 +254,8 @@ export class YearReviewPageComponent implements OnInit, OnDestroy {
             label: MONTHS[month.month - 1],
             value: month.minutes,
             valueLabel: this.formatMinutes(month.minutes),
-            detail: month.topGame ? `Top game: ${month.topGame.title}` : null
+            detail: month.topGame ? `Top game: ${month.topGame.title}` : null,
+            parts: this.splitByPlatform(month.platforms)
         }));
     }
 
@@ -238,7 +266,10 @@ export class YearReviewPageComponent implements OnInit, OnDestroy {
     }
 
     public getWeekdayPlaytime(): IChartDatum[] {
-        return (this.review?.playtime?.weekdays ?? []).map((day) => this.weekdayDatum(day.day, day.minutes, this.formatMinutes(day.minutes)));
+        return (this.review?.playtime?.weekdays ?? []).map((day) => ({
+            ...this.weekdayDatum(day.day, day.minutes, this.formatMinutes(day.minutes)),
+            parts: this.splitByPlatform(day.platforms)
+        }));
     }
 
     public getTimeOfDayPlaytime(): IChartDatum[] {
@@ -246,7 +277,8 @@ export class YearReviewPageComponent implements OnInit, OnDestroy {
             key: slot.label,
             label: `${slot.label} (${this.pad(slot.fromHour)}–${this.pad(slot.toHour)})`,
             value: slot.minutes,
-            valueLabel: this.formatMinutes(slot.minutes)
+            valueLabel: this.formatMinutes(slot.minutes),
+            parts: this.splitByPlatform(slot.platforms)
         }));
     }
 
@@ -307,6 +339,18 @@ export class YearReviewPageComponent implements OnInit, OnDestroy {
                 this._changes.markForCheck();
             });
         });
+    }
+
+    private splitByPlatform(platforms: IPlatformMinutes[]): IChartPart[] {
+        return PLATFORM_ORDER
+            .map((platform) => platforms.find((item) => item.platform === platform))
+            .filter((item): item is IPlatformMinutes => !!item && item.minutes > 0)
+            .map((item) => ({
+                key: item.platform,
+                label: this.getPlatformName(item.platform),
+                value: item.minutes,
+                valueLabel: this.formatMinutes(item.minutes)
+            }));
     }
 
     private weekdayDatum(day: Weekday, value: number, valueLabel: string): IChartDatum {

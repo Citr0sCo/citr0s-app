@@ -1,5 +1,6 @@
 using Citr0sApp.Api.Data.Records;
 using Citr0sApp.Api.Features.Activity;
+using Citr0sApp.Api.Features.Activity.Types;
 using Citr0sApp.Api.Features.YearReview.Types;
 
 namespace Citr0sApp.Api.Features.YearReview;
@@ -201,7 +202,8 @@ public static class YearReviewBuilder
 
     /// <summary>
     /// Sets each game played in the year against other players: its completion against the average
-    /// player's (every platform), and its lifetime playtime against the average Steam owner's.
+    /// player's (every platform), and its lifetime playtime against the average Steam owner's. Other
+    /// platforms publish no average playtime, so their games get IGDB's time to beat instead, when known.
     /// </summary>
     private static CommunitySummary? BuildCommunity(
         List<PlayedGame> games,
@@ -226,9 +228,10 @@ public static class YearReviewBuilder
             var set = setsById.GetValueOrDefault((game.Platform, game.TitleId))
                 ?? setsByName.GetValueOrDefault((game.Platform, TitleNames.ForMatching(game.Title)));
             titles.TryGetValue((game.Platform, game.TitleId), out var title);
-            var hasPlaytime = title?.CommunityAverageMinutes is > 0
-                && community.LifetimeMinutes.TryGetValue((game.Platform, game.TitleId), out var lifetime) && lifetime > 0;
-            if (set == null && !hasPlaytime)
+            int? lifetime = community.LifetimeMinutes.TryGetValue((game.Platform, game.TitleId), out var minutes) && minutes > 0 ? minutes : null;
+            var hasAverage = lifetime != null && title?.CommunityAverageMinutes is > 0;
+            var timeToBeat = lifetime != null && !hasAverage ? TimeToBeat.From(title) : null;
+            if (set == null && !hasAverage && timeToBeat == null)
                 continue;
 
             var item = new CommunityGame
@@ -237,7 +240,9 @@ public static class YearReviewBuilder
                 TitleId = game.TitleId,
                 Title = game.Title,
                 ImageUrl = game.ImageUrl,
-                ArtUrl = game.ArtUrl
+                ArtUrl = game.ArtUrl,
+                LifetimeMinutes = lifetime,
+                TimeToBeat = timeToBeat
             };
             if (set != null)
             {
@@ -246,9 +251,8 @@ public static class YearReviewBuilder
                 item.Completion = Math.Min(100, 100.0 * set.UnlockedCount!.Value / set.AchievementCount!.Value);
                 item.AverageCompletion = set.AverageCompletion;
             }
-            if (hasPlaytime)
+            if (hasAverage)
             {
-                item.LifetimeMinutes = community.LifetimeMinutes[(game.Platform, game.TitleId)];
                 item.AverageMinutes = title!.CommunityAverageMinutes;
                 item.MedianMinutes = title.CommunityMedianMinutes;
             }
@@ -260,7 +264,7 @@ public static class YearReviewBuilder
             return null;
 
         var withCompletion = compared.Where(game => game.Completion != null).ToList();
-        var withPlaytime = compared.Where(game => game.LifetimeMinutes != null).ToList();
+        var withPlaytime = compared.Where(game => game.AverageMinutes != null).ToList();
         return new CommunitySummary
         {
             Games = compared.Take(CommunityGameCount).ToList(),
@@ -296,16 +300,7 @@ public static class YearReviewBuilder
             DaysPlayed = days.Count,
             LongestStreak = LongestStreak(days.Select(day => day.Date).ToList()),
             BusiestDay = days.Count == 0 ? null : new DayMinutes { Date = busiest.Date, Minutes = Round(busiest.Minutes) },
-            Platforms = hours
-                .GroupBy(item => item.Hour.Platform)
-                .Select(group => new PlatformMinutes
-                {
-                    Platform = group.Key,
-                    Minutes = Round(group.Sum(item => item.Hour.Minutes)),
-                    GamesPlayed = group.Select(item => item.Hour.TitleId).Distinct().Count()
-                })
-                .OrderByDescending(platform => platform.Minutes)
-                .ToList(),
+            Platforms = PlatformTotals(hours.Select(item => item.Hour)),
             TopGames = games.Take(TopGameCount).ToList(),
             Months = Enumerable.Range(1, 12).Select(month =>
             {
@@ -317,24 +312,42 @@ public static class YearReviewBuilder
                     Month = month,
                     Minutes = Round(monthTotal),
                     GamesPlayed = monthGames.Count,
-                    TopGame = monthGames.FirstOrDefault()
+                    TopGame = monthGames.FirstOrDefault(),
+                    Platforms = PlatformTotals(inMonth)
                 };
             }).ToList(),
-            Weekdays = Week.Select(day => new WeekdayMinutes
+            Weekdays = Week.Select(day =>
             {
-                Day = day,
-                Minutes = Round(hours.Where(item => item.Local.DayOfWeek == day).Sum(item => item.Hour.Minutes))
+                var onDay = hours.Where(item => item.Local.DayOfWeek == day).Select(item => item.Hour).ToList();
+                return new WeekdayMinutes { Day = day, Minutes = Round(onDay.Sum(hour => hour.Minutes)), Platforms = PlatformTotals(onDay) };
             }).ToList(),
-            TimesOfDay = TimesOfDay.Select(slot => new TimeOfDayMinutes
+            TimesOfDay = TimesOfDay.Select(slot =>
             {
-                Label = slot.Label,
-                FromHour = slot.From,
-                ToHour = slot.To,
-                Minutes = Round(hours.Where(item => item.Local.Hour >= slot.From && item.Local.Hour < slot.To).Sum(item => item.Hour.Minutes))
+                var inSlot = hours.Where(item => item.Local.Hour >= slot.From && item.Local.Hour < slot.To).Select(item => item.Hour).ToList();
+                return new TimeOfDayMinutes
+                {
+                    Label = slot.Label,
+                    FromHour = slot.From,
+                    ToHour = slot.To,
+                    Minutes = Round(inSlot.Sum(hour => hour.Minutes)),
+                    Platforms = PlatformTotals(inSlot)
+                };
             }).ToList(),
             Genres = GenreTotals(games, total)
         };
     }
+
+    /// <summary>Minutes and games per platform, most played first.</summary>
+    private static List<PlatformMinutes> PlatformTotals(IEnumerable<PlaytimeHourRecord> hours) => hours
+        .GroupBy(hour => hour.Platform)
+        .Select(group => new PlatformMinutes
+        {
+            Platform = group.Key,
+            Minutes = Round(group.Sum(hour => hour.Minutes)),
+            GamesPlayed = group.Select(hour => hour.TitleId).Distinct().Count()
+        })
+        .OrderByDescending(platform => platform.Minutes)
+        .ToList();
 
     /// <summary>Per-title totals, most played first. Minutes are rounded only here, so totals add up.</summary>
     private static List<GameMinutes> Games(IEnumerable<PlaytimeHourRecord> hours, IReadOnlyDictionary<(string, string), GameTitleRecord> titles, double total)

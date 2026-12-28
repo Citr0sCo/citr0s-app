@@ -46,6 +46,25 @@ public sealed class YearReviewBuilderTests
     }
 
     [Test]
+    public void SplitsMonthsWeekdaysAndTimesOfDayByPlatform()
+    {
+        // Friday evening on both, Saturday afternoon on Steam only; then a Friday in August.
+        var playtime = Build(2026,
+            Hour(ActivityPlatform.Psn, "PPSA1", Utc(2026, 7, 3, 18), 40),
+            Hour(ActivityPlatform.Steam, "20", Utc(2026, 7, 3, 19), 30),
+            Hour(ActivityPlatform.Steam, "20", Utc(2026, 7, 4, 13), 50),
+            Hour(ActivityPlatform.Xbox, "9", Utc(2026, 8, 7, 18), 20)).Playtime!;
+
+        static IEnumerable<(string, int)> Split(IEnumerable<Citr0sApp.Api.Features.YearReview.Types.PlatformMinutes> platforms) => platforms.Select(platform => (platform.Platform, platform.Minutes));
+        Assert.That(Split(playtime.Months[6].Platforms), Is.EqualTo(new[] { (ActivityPlatform.Steam, 80), (ActivityPlatform.Psn, 40) }));
+        Assert.That(Split(playtime.Months[7].Platforms), Is.EqualTo(new[] { (ActivityPlatform.Xbox, 20) }));
+        Assert.That(playtime.Months[8].Platforms, Is.Empty);
+        Assert.That(Split(playtime.Weekdays.Single(day => day.Day == DayOfWeek.Friday).Platforms),
+            Is.EqualTo(new[] { (ActivityPlatform.Psn, 40), (ActivityPlatform.Steam, 30), (ActivityPlatform.Xbox, 20) }));
+        Assert.That(Split(playtime.TimesOfDay.Single(slot => slot.Label == "Afternoon").Platforms), Is.EqualTo(new[] { (ActivityPlatform.Steam, 50) }));
+    }
+
+    [Test]
     public void CountsDaysWeekdaysAndHoursInTheLocalTimeZone()
     {
         // 23:30 UTC on Friday 3 July is 00:30 on Saturday 4 July in London (BST).
@@ -191,7 +210,7 @@ public sealed class YearReviewBuilderTests
                 Set(ActivityPlatform.Psn, "NPWR2", "GTA VI", 40, 0, 30),
                 Set(ActivityPlatform.Xbox, "77", "Unplayed", 10, 10, 50)
             },
-            LifetimeMinutes = new Dictionary<(string, string), int> { [(ActivityPlatform.Steam, "20")] = 900 }
+            LifetimeMinutes = new Dictionary<(string, string), int> { [(ActivityPlatform.Steam, "20")] = 900, [(ActivityPlatform.Xbox, "9")] = 43 }
         };
         var hours = new[] { Hour(ActivityPlatform.Steam, "20", Utc(2026, 5, 1, 20), 60), Hour(ActivityPlatform.Xbox, "9", Utc(2026, 5, 2, 20), 30) };
         var unlocks = new[]
@@ -212,11 +231,44 @@ public sealed class YearReviewBuilderTests
             ("GTA VI", 2, 50, 4, 10)
         }));
         Assert.That((result.Games[0].LifetimeMinutes, result.Games[0].AverageMinutes, result.Games[0].MedianMinutes), Is.EqualTo(((int?)900, (int?)600, (int?)300)));
-        Assert.That(result.Games[1].LifetimeMinutes, Is.Null, "Only Steam has community playtime.");
+        Assert.That((result.Games[1].LifetimeMinutes, result.Games[1].AverageMinutes), Is.EqualTo(((int?)43, (int?)null)), "Only Steam has an average, but the owner's time shows anyway.");
+        Assert.That(result.Games[2].LifetimeMinutes, Is.Null, "No total reported.");
         Assert.That((result.CompletionCompared, result.CompletionAboveAverage, result.PlaytimeCompared, result.PlaytimeAboveAverage), Is.EqualTo((3, 1, 1, 1)));
 
         // Only this year's unlocks with a known rate: 5% and 40%.
         Assert.That((result.UnlocksWithRarity, result.RareUnlocks, result.AverageUnlockRarity), Is.EqualTo((2, 1, (double?)22.5)));
+    }
+
+    [Test]
+    public void ComparesWithTheTimeToBeatOnlyWithoutAnAveragePlaytime()
+    {
+        var titles = new Dictionary<(string, string), GameTitleRecord>
+        {
+            [(ActivityPlatform.Steam, "20")] = Title(ActivityPlatform.Steam, "20", "Dirt Town", null),
+            [(ActivityPlatform.Nintendo, "zelda")] = Title(ActivityPlatform.Nintendo, "zelda", "Ocarina of Time", null),
+            [(ActivityPlatform.Nintendo, "untimed")] = Title(ActivityPlatform.Nintendo, "untimed", "Untimed", null)
+        };
+        titles[(ActivityPlatform.Steam, "20")].CommunityAverageMinutes = 600;
+        titles[(ActivityPlatform.Steam, "20")].TimeToBeatMainMinutes = 300;
+        titles[(ActivityPlatform.Nintendo, "zelda")].TimeToBeatMainMinutes = 1800;
+        titles[(ActivityPlatform.Nintendo, "zelda")].TimeToBeatSubmissions = 5;
+        var community = new CommunityData { LifetimeMinutes = titles.Keys.ToDictionary(key => key, _ => 75) };
+        var hours = new[]
+        {
+            Hour(ActivityPlatform.Steam, "20", Utc(2026, 5, 1, 20), 50),
+            Hour(ActivityPlatform.Nintendo, "zelda", Utc(2026, 5, 2, 20), 40),
+            Hour(ActivityPlatform.Nintendo, "untimed", Utc(2026, 5, 3, 20), 30)
+        };
+
+        var result = YearReviewBuilder.Build(2026, London, hours, titles, Array.Empty<AchievementUnlockRecord>(), Now, null, community).Community!;
+
+        // The untimed game has neither achievements, an average nor a time to beat: nothing to compare.
+        Assert.That(result.Games.Select(game => (game.Title, game.LifetimeMinutes, game.AverageMinutes, game.TimeToBeat?.MainMinutes, game.TimeToBeat?.Submissions)), Is.EqualTo(new[]
+        {
+            ("Dirt Town", (int?)75, (int?)600, (int?)null, (int?)null),
+            ("Ocarina of Time", 75, null, 1800, 5)
+        }));
+        Assert.That((result.PlaytimeCompared, result.PlaytimeAboveAverage), Is.EqualTo((1, 0)), "A time to beat is not an average.");
     }
 
     [Test]

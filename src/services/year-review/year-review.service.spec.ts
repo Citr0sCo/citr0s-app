@@ -51,7 +51,7 @@ describe('YearReviewService', () => {
                     Platforms: [{Platform: 'psn', Minutes: 300, GamesPlayed: 1}],
                     TopGames: [game],
                     Months: [{Month: 12, Minutes: 500, GamesPlayed: 2, TopGame: game}],
-                    Weekdays: [{Day: 0, Minutes: 500}],
+                    Weekdays: [{Day: 0, Minutes: 500, Platforms: [{Platform: 'psn', Minutes: 500, GamesPlayed: 2}]}],
                     TimesOfDay: [{Label: 'Evening', FromHour: 18, ToHour: 24, Minutes: 500}],
                     Genres: [{Genre: 'Platformer', Minutes: 300, Share: 1}]
                 },
@@ -73,7 +73,9 @@ describe('YearReviewService', () => {
         expect(review?.isPartial).toBeTrue();
         expect(review?.generatedAt).toEqual(new Date('2026-12-20T12:00:00Z'));
         expect(review?.playtime?.months[0].topGame?.title).toBe('Astro Bot');
-        expect(review?.playtime?.weekdays).toEqual([{day: 0, minutes: 500}]);
+        expect(review?.playtime?.weekdays).toEqual([{day: 0, minutes: 500, platforms: [{platform: 'psn', minutes: 500, gamesPlayed: 2}]}]);
+        // A review saved before the split existed.
+        expect(review?.playtime?.months[0].platforms).toEqual([]);
         expect(review?.playtime?.longestStreak).toEqual({days: 1, from: '2026-12-20', to: '2026-12-20'});
         expect(review?.achievements?.rarest[0].unlockedAt).toEqual(new Date('2026-12-20T20:00:00Z'));
         expect(review?.achievements?.trophies).toBeNull();
@@ -140,7 +142,7 @@ describe('YearReviewService', () => {
                 Community: {
                     Games: [
                         {Platform: 'steam', TitleId: '1', Title: 'Hades II', ImageUrl: 'https://img/h.png', ArtUrl: null, Unlocked: 32, AchievementCount: 50, Completion: 64, AverageCompletion: 18.4, LifetimeMinutes: 1500, AverageMinutes: 6000, MedianMinutes: 2400},
-                        {Platform: 'psn', TitleId: 'NPWR1', Title: 'Astro Bot'}
+                        {Platform: 'psn', TitleId: 'NPWR1', Title: 'Astro Bot', TimeToBeat: {MainMinutes: 700, Submissions: 5}}
                     ],
                     CompletionCompared: 2, CompletionAboveAverage: 1, PlaytimeCompared: 1, PlaytimeAboveAverage: 0,
                     UnlocksWithRarity: 13, RareUnlocks: 4, RareBelowPercent: 10, AverageUnlockRarity: 21.37
@@ -150,8 +152,8 @@ describe('YearReviewService', () => {
 
         expect(review?.community).toEqual({
             games: [
-                {platform: 'steam', titleId: '1', title: 'Hades II', imageUrl: 'https://img/h.png', artUrl: null, unlocked: 32, achievementCount: 50, completion: 64, averageCompletion: 18.4, lifetimeMinutes: 1500, averageMinutes: 6000, medianMinutes: 2400},
-                {platform: 'psn', titleId: 'NPWR1', title: 'Astro Bot', imageUrl: null, artUrl: null, unlocked: null, achievementCount: null, completion: null, averageCompletion: null, lifetimeMinutes: null, averageMinutes: null, medianMinutes: null}
+                {platform: 'steam', titleId: '1', title: 'Hades II', imageUrl: 'https://img/h.png', artUrl: null, unlocked: 32, achievementCount: 50, completion: 64, averageCompletion: 18.4, lifetimeMinutes: 1500, averageMinutes: 6000, medianMinutes: 2400, timeToBeat: null},
+                {platform: 'psn', titleId: 'NPWR1', title: 'Astro Bot', imageUrl: null, artUrl: null, unlocked: null, achievementCount: null, completion: null, averageCompletion: null, lifetimeMinutes: null, averageMinutes: null, medianMinutes: null, timeToBeat: {mainMinutes: 700, extrasMinutes: null, completionistMinutes: null, submissions: 5}}
             ],
             completionCompared: 2, completionAboveAverage: 1, playtimeCompared: 1, playtimeAboveAverage: 0,
             unlocksWithRarity: 13, rareUnlocks: 4, rareBelowPercent: 10, averageUnlockRarity: 21.37

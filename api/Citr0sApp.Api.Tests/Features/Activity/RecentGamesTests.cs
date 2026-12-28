@@ -41,6 +41,25 @@ public sealed class RecentGamesTests
         Assert.That(await _recentGames.Get(ActivityPlatform.Steam, CancellationToken.None), Is.Null);
     }
 
+    [TestCase(540, 618, 1230, true, TestName = "Times that grow with the goal")]
+    [TestCase(1800, 1660, 2120, true, TestName = "Times that differ by chance")]
+    [TestCase(null, 6000, 6000, true, TestName = "No main story")]
+    [TestCase(50235, 220654, 10820, false, TestName = "A main story longer than finishing everything")]
+    [TestCase(360, 840, 180, false, TestName = "Extras longer than finishing everything")]
+    [TestCase(1000, 500, null, false, TestName = "A main story longer than one with extras")]
+    [TestCase(null, null, null, false, TestName = "No times")]
+    public void LeavesOutTimesToBeatThatContradictEachOther(int? main, int? extras, int? completionist, bool kept)
+    {
+        var times = Citr0sApp.Api.Features.Activity.Types.TimeToBeat.From(new GameTitleRecord
+        {
+            TimeToBeatMainMinutes = main, TimeToBeatExtrasMinutes = extras, TimeToBeatCompletionistMinutes = completionist, TimeToBeatSubmissions = 4
+        });
+
+        Assert.That(times != null, Is.EqualTo(kept));
+        if (kept)
+            Assert.That((times!.MainMinutes, times.ExtrasMinutes, times.CompletionistMinutes, times.Submissions), Is.EqualTo((main, extras, completionist, 4)));
+    }
+
     [Test]
     public async Task AddsAchievementProgressUnlocksGenresAndCommunityPlaytime()
     {
