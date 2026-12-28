@@ -70,6 +70,7 @@ describe('ActivityService', () => {
                     Url: 'https://profile.playstation.com/Citr0s',
                     AvatarUrl: 'https://psn-rsc.prod.dl.playstation.net/avatar.png',
                     Status: 'offline',
+                    CurrentGame: 'Horizon Forbidden West',
                     LastOnline: '2026-12-19T22:10:00Z'
                 },
                 Library: {
@@ -89,6 +90,7 @@ describe('ActivityService', () => {
             url: 'https://profile.playstation.com/Citr0s',
             avatarUrl: 'https://psn-rsc.prod.dl.playstation.net/avatar.png',
             status: 'offline',
+            currentGame: 'Horizon Forbidden West',
             lastOnline: new Date('2026-12-19T22:10:00Z')
         });
         expect(feed?.platforms[0].library).toEqual({
@@ -114,7 +116,7 @@ describe('ActivityService', () => {
             Platforms: [{Platform: 'xbox', LastUpdatedAt: null, IsStale: false, Profile: {Name: 'Citr0s', Url: 'https://x', Status: 'busy'}}]
         });
 
-        expect(feed?.platforms[0].profile).toEqual({name: 'Citr0s', url: 'https://x', avatarUrl: null, status: null, lastOnline: null});
+        expect(feed?.platforms[0].profile).toEqual({name: 'Citr0s', url: 'https://x', avatarUrl: null, status: null, currentGame: null, lastOnline: null});
     });
     it('should map a platform\'s recent games with achievements and community playtime', () => {
         let recent: IRecentGames | undefined;

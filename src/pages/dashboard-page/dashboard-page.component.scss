@@ -361,6 +361,7 @@ $cover-size: 38px;
     align-items: center;
     gap: 10px;
     min-width: 210px;
+    max-width: 320px;
     padding: 7px 14px 7px 7px;
     color: $text-strong;
     text-decoration: none;
@@ -439,7 +440,7 @@ $cover-size: 38px;
     }
 
     &__state {
-        display: block;
+        @include single-line;
         margin-top: 2px;
         color: rgba(255, 255, 255, 0.85);
         font-size: 0.66rem;

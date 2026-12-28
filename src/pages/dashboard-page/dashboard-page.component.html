@@ -71,7 +71,7 @@
                             <strong class="console-badge__name">{{ console.profile.name }}</strong>
                             <i class="console-badge__platform" [class]="getPlatformIcon(console.platform)" aria-hidden="true"></i>
                         </span>
-                        <small class="console-badge__state">{{ getConsoleStatusLabel(console.profile, console.platform) }}</small>
+                        <small class="console-badge__state" [attr.title]="getConsoleStatusLabel(console.profile, console.platform)">{{ getConsoleStatusLabel(console.profile, console.platform) }}</small>
                     </span>
                 </ng-template>
             }
