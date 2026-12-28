@@ -83,6 +83,7 @@ describe('DashboardPageComponent', () => {
                     url: 'https://www.xbox.com/en-US/play/user/Citr0s',
                     avatarUrl: null,
                     status: null,
+                    currentGame: null,
                     lastOnline: null
                 },
                 library: {
@@ -106,6 +107,7 @@ describe('DashboardPageComponent', () => {
                     url: 'https://profile.playstation.com/Citr0s_PS',
                     avatarUrl: 'https://psn-rsc.prod.dl.playstation.net/avatar.png',
                     status: 'offline',
+                    currentGame: null,
                     lastOnline: new Date(2026, 11, 18, 17, 40)
                 },
                 library: {
@@ -362,6 +364,32 @@ describe('DashboardPageComponent', () => {
             expect(text(badges[1], '.console-badge__state')).toBe('Status unknown');
         });
 
+        it('should show the current game on an online console badge', () => {
+            const feed: IActivityFeed = {
+                entries: [],
+                platforms: [{
+                    platform: 'psn',
+                    lastUpdatedAt: new Date(),
+                    isStale: false,
+                    profile: {
+                        name: 'Citr0s_PS',
+                        url: 'https://profile.playstation.com/Citr0s_PS',
+                        avatarUrl: null,
+                        status: 'online',
+                        currentGame: 'Horizon Forbidden West',
+                        lastOnline: new Date(2026, 11, 20, 11, 55)
+                    },
+                    library: null
+                }]
+            };
+
+            const badge = renderDashboard(feed).querySelector('.dashboard-hero__side .console-badge--psn') as HTMLElement;
+
+            expect(badge.querySelector('.presence-dot--online')).not.toBeNull();
+            expect(badge.querySelector('.console-badge__state')?.textContent?.trim()).toBe('Playing Horizon Forbidden West');
+            expect(badge.getAttribute('aria-label')).toBe('PlayStation profile: Citr0s_PS, Playing Horizon Forbidden West');
+        });
+
         it('should link the Steam, PlayStation and Xbox profiles in the header', () => {
             const links = Array.from(renderDashboard().querySelectorAll('.profile-links .profile-links__link[target="_blank"]'));
 
@@ -397,7 +425,7 @@ describe('DashboardPageComponent', () => {
                     platform: 'nintendo',
                     lastUpdatedAt: new Date(),
                     isStale: false,
-                    profile: {name: 'Citr0s', url: '', avatarUrl: 'https://storage.example/citr0s.jpg', status: null, lastOnline: new Date(2026, 11, 21, 7, 41)},
+                    profile: {name: 'Citr0s', url: '', avatarUrl: 'https://storage.example/citr0s.jpg', status: null, currentGame: null, lastOnline: new Date(2026, 11, 21, 7, 41)},
                     library: {
                         playedCount: 2,
                         recentlyActiveCount: 1,
@@ -781,14 +809,15 @@ describe('DashboardPageComponent', () => {
     });
 
     describe('Console status', () => {
-        const profile = { name: 'n', url: 'u', avatarUrl: null };
+        const profile = { name: 'n', url: 'u', avatarUrl: null, currentGame: null };
 
         it('should say online, away, or when it was last online', () => {
             const lastOnline = new Date(2026, 10, 17, 19, 19);
 
             expect(component.getConsoleStatusLabel({ ...profile, status: 'online', lastOnline })).toBe('Online');
-            expect(component.getConsoleStatusLabel({ ...profile, status: 'away', lastOnline })).toBe('Away');
-            expect(component.getConsoleStatusLabel({ ...profile, status: 'offline', lastOnline })).toBe('Offline · last online Nov 17, 19:19');
+            expect(component.getConsoleStatusLabel({ ...profile, status: 'online', currentGame: 'Halo Infinite', lastOnline })).toBe('Playing Halo Infinite');
+            expect(component.getConsoleStatusLabel({ ...profile, status: 'away', currentGame: 'Halo Infinite', lastOnline })).toBe('Away');
+            expect(component.getConsoleStatusLabel({ ...profile, status: 'offline', currentGame: 'Halo Infinite', lastOnline })).toBe('Offline · last online Nov 17, 19:19');
             expect(component.getConsoleStatusLabel({ ...profile, status: 'offline', lastOnline: null })).toBe('Offline');
             expect(component.getConsoleStatusLabel({ ...profile, status: null, lastOnline })).toBe('Last online Nov 17, 19:19');
             expect(component.getConsoleStatusLabel({ ...profile, status: null, lastOnline: null })).toBe('Status unknown');

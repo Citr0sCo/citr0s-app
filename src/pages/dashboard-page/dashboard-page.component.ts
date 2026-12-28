@@ -236,8 +236,8 @@ export class DashboardPageComponent implements OnInit, AfterViewInit, OnDestroy 
     }
 
     /**
-     * "Online", "Away", or when it was last online; "Status unknown" when the platform says neither.
-     * Nintendo has no presence, so its badge says when a game was last played.
+     * "Playing <game>" or "Online", "Away", or when it was last online; "Status unknown" when
+     * the platform says neither. Nintendo has no presence, so its badge says when a game was last played.
      */
     public getConsoleStatusLabel(profile: IPlatformProfile, platform?: ActivityPlatform): string {
         const lastOnline = profile.lastOnline ? formatDate(profile.lastOnline, 'MMM d, HH:mm', this._locale) : null;
@@ -246,7 +246,7 @@ export class DashboardPageComponent implements OnInit, AfterViewInit, OnDestroy 
 
         switch (profile.status) {
             case 'online':
-                return 'Online';
+                return profile.currentGame ? `Playing ${profile.currentGame}` : 'Online';
             case 'away':
                 return 'Away';
             case 'offline':

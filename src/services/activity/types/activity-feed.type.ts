@@ -28,6 +28,8 @@ export interface IPlatformProfile {
     avatarUrl: string | null;
     /** Null when the platform did not say (a failed or throttled presence lookup). */
     status: PresenceStatus | null;
+    /** The game the platform reports is being played now; null when none or offline. */
+    currentGame: string | null;
     /** The later of the platform's last-online time and the newest game played. */
     lastOnline: Date | null;
 }

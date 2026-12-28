@@ -126,6 +126,7 @@ export class ActivityService {
             url: profile.Url,
             avatarUrl: profile.AvatarUrl ?? null,
             status,
+            currentGame: profile.CurrentGame ?? null,
             lastOnline: profile.LastOnline ? new Date(profile.LastOnline) : null
         };
     }

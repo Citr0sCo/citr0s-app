@@ -66,6 +66,7 @@ public sealed class PsnActivityProvider : IActivityProvider, IAchievementReader
                 Url = _profile.Url,
                 AvatarUrl = _profile.AvatarUrl,
                 Status = presence?.Status,
+                CurrentGame = presence?.CurrentGame,
                 LastOnline = PresenceStatus.Latest(presence?.LastOnline, games.Max(game => game.LastPlayed))
             };
         }
@@ -295,10 +296,11 @@ public sealed class PsnActivityProvider : IActivityProvider, IAchievementReader
     }
 
     /// <summary>
-    /// Reads the owner's presence: <c>{"basicPresence": {"primaryPlatformInfo": {"onlineStatus": "offline", "lastOnlineDate": "..."}}}</c>.
+    /// Reads the owner's presence: <c>{"basicPresence": {"primaryPlatformInfo": {"onlineStatus": "offline", "lastOnlineDate": "..."}}}</c>,
+    /// with the active title under <c>gameTitleInfoList</c> when online.
     /// A failure is logged and leaves the status unknown for this poll.
     /// </summary>
-    private async Task<(string? Status, DateTime? LastOnline)?> ReadPresence(HttpClient client, string accountId, CancellationToken cancellationToken)
+    private async Task<(string? Status, string? CurrentGame, DateTime? LastOnline)?> ReadPresence(HttpClient client, string accountId, CancellationToken cancellationToken)
     {
         try
         {
@@ -320,13 +322,29 @@ public sealed class PsnActivityProvider : IActivityProvider, IAchievementReader
                 ? parsed
                 : null;
 
-            return (status, lastOnline);
+            var currentGame = status == PresenceStatus.Online ? GetCurrentGame(presence) : null;
+            return (status, currentGame, lastOnline);
         }
         catch (Exception exception) when ((exception is HttpRequestException or JsonException or TaskCanceledException or PsnAuthException) && !cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning(exception, "Reading the PSN presence failed; the status is retried on the next poll.");
             return null;
         }
+    }
+
+    private static string? GetCurrentGame(JsonElement presence)
+    {
+        if (!presence.TryGetProperty("gameTitleInfoList", out var games) || games.ValueKind != JsonValueKind.Array)
+            return null;
+
+        foreach (var game in games.EnumerateArray())
+        {
+            var title = GetString(game, "titleName");
+            if (!string.IsNullOrWhiteSpace(title))
+                return title;
+        }
+
+        return null;
     }
 
     /// <summary>GETs a PSN API URL. A cached access token can be revoked early: on 401, sign in again once and retry.</summary>

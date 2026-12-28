@@ -78,6 +78,7 @@ public sealed class XboxActivityProvider : IActivityProvider, IAchievementReader
         {
             var presence = await GetPresence(client, cancellationToken).ConfigureAwait(false);
             profile.Status = presence?.Status;
+            profile.CurrentGame = presence?.CurrentGame;
             profile.LastOnline = PresenceStatus.Latest(presence?.LastSeen, games.Max(game => game.LastPlayed));
         }
 
@@ -157,10 +158,11 @@ public sealed class XboxActivityProvider : IActivityProvider, IAchievementReader
     }
 
     /// <summary>
-    /// Reads the owner's presence: <c>[{"state": "Online", "lastSeen": {"timestamp": "..."}}]</c>.
+    /// Reads the owner's presence: <c>[{"state": "Online", "lastSeen": {"timestamp": "..."}}]</c>,
+    /// with the active titles under <c>devices[].titles[]</c> when online.
     /// A failure is logged and leaves the status unknown for this poll.
     /// </summary>
-    private async Task<(string? Status, DateTime? LastSeen)?> GetPresence(HttpClient client, CancellationToken cancellationToken)
+    private async Task<(string? Status, string? CurrentGame, DateTime? LastSeen)?> GetPresence(HttpClient client, CancellationToken cancellationToken)
     {
         try
         {
@@ -194,13 +196,42 @@ public sealed class XboxActivityProvider : IActivityProvider, IAchievementReader
                     ? timestamp
                     : null;
 
-            return (status, lastSeen);
+            var currentGame = status == PresenceStatus.Online ? GetCurrentGame(presence) : null;
+            return (status, currentGame, lastSeen);
         }
         catch (Exception exception) when ((exception is HttpRequestException or JsonException or TaskCanceledException) && !cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning(exception, "Reading the Xbox presence failed; the status keeps its last known value.");
             return null;
         }
+    }
+
+    /// <summary>The first active game title in the presence, skipping the console's Home shell and apps.</summary>
+    private static string? GetCurrentGame(JsonElement presence)
+    {
+        if (!TryGetProperty(presence, "devices", out var devices) || devices.ValueKind != JsonValueKind.Array)
+            return null;
+
+        foreach (var device in devices.EnumerateArray())
+        {
+            if (!TryGetProperty(device, "titles", out var titles) || titles.ValueKind != JsonValueKind.Array)
+                continue;
+
+            foreach (var title in titles.EnumerateArray())
+            {
+                var type = GetString(title, "type");
+                if (!string.IsNullOrWhiteSpace(type) && !"Game".Equals(type, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var name = GetString(title, "name");
+                if (string.IsNullOrWhiteSpace(name) || "Home".Equals(name, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                return name;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Xbox One and Series titles with at least one unlock; the marker is the unlock count and gamerscore.</summary>

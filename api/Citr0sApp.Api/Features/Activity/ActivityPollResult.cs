@@ -37,6 +37,9 @@ public class PlatformProfile
     /// <summary>"online", "away" or "offline"; null when the platform's presence could not be read this poll.</summary>
     public string? Status { get; set; }
 
+    /// <summary>The game the platform reports the account is playing now; null when none or offline.</summary>
+    public string? CurrentGame { get; set; }
+
     /// <summary>
     /// The later of the platform's last-online time and the last time a game was played. Accounts
     /// that appear offline stop updating the former, so the latter keeps this meaningful.

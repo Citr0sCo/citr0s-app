@@ -226,6 +226,7 @@ public sealed class XboxActivityProviderTests
         Assert.That(result.Profile.Url, Is.EqualTo("https://www.xbox.com/en-US/play/user/Citr0s%20Test"));
         Assert.That(result.Profile.AvatarUrl, Is.EqualTo("https://images-eds-ssl.xboxlive.com/image?url=pic"));
         Assert.That(result.Profile.Status, Is.EqualTo(PresenceStatus.Offline));
+        Assert.That(result.Profile.CurrentGame, Is.Null);
         // Presence (19 Dec 21:00) is later than the last game (18 Dec), and is read as UTC.
         Assert.That(result.Profile.LastOnline, Is.EqualTo(new DateTime(2026, 12, 19, 21, 0, 0, DateTimeKind.Utc).AddTicks(1234567)));
 
@@ -237,6 +238,25 @@ public sealed class XboxActivityProviderTests
         Assert.That(result.Library.Gamerscore, Is.EqualTo(33176));
         Assert.That(result.Library.TotalPlaytimeMinutes, Is.Null);
         Assert.That(result.Library.Trophies, Is.Null);
+    }
+
+    [Test]
+    public async Task ReadsTheCurrentGameFromThePresence()
+    {
+        var handler = new StubHandler(TitleHistory, HttpStatusCode.OK, Stats, HttpStatusCode.OK)
+        {
+            PresenceBody = """
+                {"content":[{"xuid":"2535400000000001","state":"Online","devices":[{"type":"D","titles":[
+                  {"id":"750323071","name":"Home","activity":{}},
+                  {"id":"2001700854","name":"Call of Duty®","activity":{"richPresence":"In lobby"}}
+                ]}],"lastSeen":{"deviceType":"Scarlett","titleId":"750323071","titleName":"Home","timestamp":"2026-12-19T21:00:00.1234567"}}],"code":200}
+                """
+        };
+
+        var profile = (await CreateProvider(handler).Poll(CancellationToken.None)).Profile!;
+
+        Assert.That(profile.Status, Is.EqualTo(PresenceStatus.Online));
+        Assert.That(profile.CurrentGame, Is.EqualTo("Call of Duty®"));
     }
 
     [Test]

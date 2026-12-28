@@ -192,7 +192,22 @@ public sealed class PsnActivityProviderTests
 
         Assert.That(profile.AvatarUrl, Is.EqualTo("https://psn-rsc.prod.dl.playstation.net/avatar-xl.png"));
         Assert.That(profile.Status, Is.EqualTo(PresenceStatus.Offline));
+        Assert.That(profile.CurrentGame, Is.Null);
         Assert.That(profile.LastOnline, Is.EqualTo(new DateTime(2026, 12, 19, 22, 10, 0, DateTimeKind.Utc)));
+    }
+
+    [Test]
+    public async Task ReadsTheCurrentGameFromThePresence()
+    {
+        _psn.Presence = () => FakePsn.Json(HttpStatusCode.OK, """
+            {"basicPresence":{"availability":"availableToPlay","primaryPlatformInfo":{"onlineStatus":"online","platform":"PS5","lastOnlineDate":"2026-12-20T11:55:00Z"},
+             "gameTitleInfoList":[{"npTitleId":"PPSA01547_00","titleName":"Grand Theft Auto VI","format":"PS5","launchPlatform":"PS5"}]}}
+            """);
+
+        var profile = (await CreateProvider().Poll(CancellationToken.None)).Profile!;
+
+        Assert.That(profile.Status, Is.EqualTo(PresenceStatus.Online));
+        Assert.That(profile.CurrentGame, Is.EqualTo("Grand Theft Auto VI"));
     }
 
     [Test]

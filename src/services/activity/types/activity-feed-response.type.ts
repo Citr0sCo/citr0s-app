@@ -18,6 +18,7 @@ export interface IPlatformProfileResponse {
     Url: string;
     AvatarUrl?: string | null;
     Status?: string | null;
+    CurrentGame?: string | null;
     LastOnline?: string | null;
 }
 
