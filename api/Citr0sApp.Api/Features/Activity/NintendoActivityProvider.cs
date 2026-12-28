@@ -77,13 +77,14 @@ public sealed class NintendoActivityProvider : IActivityProvider
         var played = NintendoDailySummaries.GamesPerDay(days, player?.PlayerId);
 
         List<NintendoPlayDayRecord> rows;
+        string? currentGame;
         using (var scope = _scopeFactory.CreateScope())
         {
             var context = scope.ServiceProvider.GetRequiredService<DatabaseContext>();
-            rows = await new NintendoPlayDayStore(context).Record(played, now, cancellationToken).ConfigureAwait(false);
+            (rows, currentGame) = await new NintendoPlayDayStore(context).Record(played, now, cancellationToken).ConfigureAwait(false);
         }
 
-        return NintendoPlayDayStore.ToPollResult(rows, player, now);
+        return NintendoPlayDayStore.ToPollResult(rows, player, now, currentGame);
     }
 
     private async Task<JsonDocument> Get(string path, CancellationToken cancellationToken)
@@ -254,26 +255,34 @@ public sealed class NintendoPlayDayStore
 
     /// <summary>
     /// Saves each day's minutes, never lowering one (a day can be revised while Nintendo is still
-    /// counting it), notes when a day's minutes went up, and returns every saved day.
+    /// counting it), notes when a day's minutes went up, and returns every saved day plus the
+    /// game whose minutes went up for today during this poll (the closest Nintendo gets to presence).
     /// </summary>
-    public async Task<List<NintendoPlayDayRecord>> Record(IEnumerable<NintendoDayPlay> played, DateTime now, CancellationToken cancellationToken)
+    public async Task<(List<NintendoPlayDayRecord> Rows, string? CurrentGame)> Record(IEnumerable<NintendoDayPlay> played, DateTime now, CancellationToken cancellationToken)
     {
         var rows = await _context.NintendoPlayDays.ToListAsync(cancellationToken).ConfigureAwait(false);
+        string? currentGame = null;
         foreach (var play in played.Where(play => play.Game.Minutes > 0))
         {
             var row = rows.FirstOrDefault(row => row.TitleId == play.Game.TitleId && row.Date == play.Date);
+            var isToday = play.Date == LocalDate(now, play.UtcOffsetSeconds);
             if (row == null)
             {
                 row = new NintendoPlayDayRecord { TitleId = play.Game.TitleId, Date = play.Date };
                 rows.Add(row);
                 _context.NintendoPlayDays.Add(row);
                 // A day first seen after it ended was played at some unknown time on it.
-                if (play.Date == LocalDate(now, play.UtcOffsetSeconds))
+                if (isToday)
+                {
                     row.LastIncreasedAt = now;
+                    currentGame = play.Game.Title;
+                }
             }
             else if (play.Game.Minutes > row.Minutes)
             {
                 row.LastIncreasedAt = now;
+                if (isToday)
+                    currentGame = play.Game.Title;
             }
 
             row.Minutes = Math.Max(row.Minutes, play.Game.Minutes);
@@ -285,7 +294,7 @@ public sealed class NintendoPlayDayStore
         }
 
         await _context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return rows;
+        return (rows, currentGame);
     }
 
     /// <summary>
@@ -293,7 +302,7 @@ public sealed class NintendoPlayDayStore
     /// every game played in the last two weeks with its tracked total for the playtime history,
     /// and every game ever seen for the year in review.
     /// </summary>
-    public static ActivityPollResult ToPollResult(List<NintendoPlayDayRecord> rows, NintendoPlayer? player, DateTime now)
+    public static ActivityPollResult ToPollResult(List<NintendoPlayDayRecord> rows, NintendoPlayer? player, DateTime now, string? currentGame = null)
     {
         var games = rows
             .GroupBy(row => row.TitleId)
@@ -342,7 +351,8 @@ public sealed class NintendoPlayDayStore
                 Name = player.Nickname,
                 Url = string.Empty,
                 AvatarUrl = player.ImageUrl,
-                Status = null,
+                Status = currentGame == null ? null : PresenceStatus.Online,
+                CurrentGame = currentGame,
                 LastOnline = lastPlayed
             }
         };

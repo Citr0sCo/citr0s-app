@@ -390,6 +390,32 @@ describe('DashboardPageComponent', () => {
             expect(badge.getAttribute('aria-label')).toBe('PlayStation profile: Citr0s_PS, Playing Horizon Forbidden West');
         });
 
+        it('should show Nintendo as playing while its latest poll recorded new minutes', () => {
+            const feed: IActivityFeed = {
+                entries: [],
+                platforms: [{
+                    platform: 'nintendo',
+                    lastUpdatedAt: new Date(),
+                    isStale: false,
+                    profile: {
+                        name: 'Citr0s',
+                        url: '',
+                        avatarUrl: null,
+                        status: 'online',
+                        currentGame: 'Zelda',
+                        lastOnline: new Date(2026, 11, 21, 7, 41)
+                    },
+                    library: null
+                }]
+            };
+
+            const badge = renderDashboard(feed).querySelector('.dashboard-hero__side .console-badge--nintendo') as HTMLElement;
+
+            expect(badge.querySelector('.presence-dot--online')).not.toBeNull();
+            expect(badge.querySelector('.console-badge__state')?.textContent?.trim()).toBe('Playing Zelda');
+            expect(badge.getAttribute('aria-label')).toBe('Nintendo: Citr0s, Playing Zelda');
+        });
+
         it('should link the Steam, PlayStation and Xbox profiles in the header', () => {
             const links = Array.from(renderDashboard().querySelectorAll('.profile-links .profile-links__link[target="_blank"]'));
 
@@ -816,6 +842,8 @@ describe('DashboardPageComponent', () => {
 
             expect(component.getConsoleStatusLabel({ ...profile, status: 'online', lastOnline })).toBe('Online');
             expect(component.getConsoleStatusLabel({ ...profile, status: 'online', currentGame: 'Halo Infinite', lastOnline })).toBe('Playing Halo Infinite');
+            expect(component.getConsoleStatusLabel({ ...profile, status: 'online', currentGame: 'Zelda', lastOnline }, 'nintendo')).toBe('Playing Zelda');
+            expect(component.getConsoleStatusLabel({ ...profile, status: null, lastOnline }, 'nintendo')).toBe('Last played Nov 17, 19:19');
             expect(component.getConsoleStatusLabel({ ...profile, status: 'away', currentGame: 'Halo Infinite', lastOnline })).toBe('Away');
             expect(component.getConsoleStatusLabel({ ...profile, status: 'offline', currentGame: 'Halo Infinite', lastOnline })).toBe('Offline · last online Nov 17, 19:19');
             expect(component.getConsoleStatusLabel({ ...profile, status: 'offline', lastOnline: null })).toBe('Offline');
