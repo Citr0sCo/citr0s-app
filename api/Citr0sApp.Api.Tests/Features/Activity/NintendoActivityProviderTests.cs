@@ -103,7 +103,8 @@ public sealed class NintendoActivityProviderTests
         Assert.That(entry.LastPlayed, Is.EqualTo(_time.GetUtcNow().UtcDateTime), "today's minutes were first seen by this poll");
         Assert.That(first.Played.Single().LifetimeMinutes, Is.EqualTo(5), "the tracked total feeds the playtime history");
         Assert.That(first.Profile!.Name, Is.EqualTo("Citr0s"));
-        Assert.That(first.Profile.Status, Is.Null);
+        Assert.That(first.Profile.Status, Is.EqualTo(PresenceStatus.Online));
+        Assert.That(first.Profile.CurrentGame, Is.EqualTo("Zelda"));
         Assert.That(first.Profile.LastOnline, Is.EqualTo(entry.LastPlayed));
         Assert.That(_handler.Authorizations, Has.All.EqualTo("Bearer test-id-token"));
 
@@ -113,6 +114,8 @@ public sealed class NintendoActivityProviderTests
         var second = await provider.Poll(CancellationToken.None);
         Assert.That(second.Played.Single().LifetimeMinutes, Is.EqualTo(35));
         Assert.That(second.Entries.Single().LastPlayed, Is.EqualTo(_time.GetUtcNow().UtcDateTime));
+        Assert.That(second.Profile!.Status, Is.EqualTo(PresenceStatus.Online));
+        Assert.That(second.Profile.CurrentGame, Is.EqualTo("Zelda"));
 
         var increasedAt = _time.GetUtcNow().UtcDateTime;
         _time.Advance(TimeSpan.FromMinutes(15));
@@ -120,6 +123,27 @@ public sealed class NintendoActivityProviderTests
         var third = await provider.Poll(CancellationToken.None);
         Assert.That(third.Played.Single().LifetimeMinutes, Is.EqualTo(35));
         Assert.That(third.Entries.Single().LastPlayed, Is.EqualTo(increasedAt));
+        Assert.That(third.Profile!.Status, Is.Null, "no more minutes than the previous poll means no longer flagged online");
+        Assert.That(third.Profile.CurrentGame, Is.Null);
+    }
+
+    [Test]
+    public async Task DoesNotReportAPastDayCorrectionAsOnline()
+    {
+        Environment.SetEnvironmentVariable("ASPNETCORE_NINTENDO_PLAYER", "Citr0s");
+        var provider = CreateProvider();
+        _handler.Daily = Summaries(Day("2026-12-20", Player("p1", "Citr0s", Game("A", "Zelda", 30))));
+
+        var first = await provider.Poll(CancellationToken.None);
+
+        Assert.That(first.Profile!.Status, Is.Null);
+        Assert.That(first.Profile.CurrentGame, Is.Null);
+
+        _handler.Daily = Summaries(Day("2026-12-20", Player("p1", "Citr0s", Game("A", "Zelda", 45))));
+        var second = await provider.Poll(CancellationToken.None);
+
+        Assert.That(second.Profile!.Status, Is.Null, "yesterday's minutes are not playing now");
+        Assert.That(second.Profile.CurrentGame, Is.Null);
     }
 
     [Test]
