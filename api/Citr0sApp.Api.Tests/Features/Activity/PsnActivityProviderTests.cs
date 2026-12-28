@@ -91,6 +91,7 @@ public sealed class PsnActivityProviderTests
         // Crimson Desert is older than two weeks: in the feed, but not in the playtime history.
         Assert.That(entries.Select(entry => entry.Title), Is.EqualTo(new[] { "Grand Theft Auto VI", "ARC Raiders", "Crimson Desert Enhanced" }));
         Assert.That(result.Played.Select(entry => entry.Title), Is.EqualTo(new[] { "Grand Theft Auto VI", "ARC Raiders" }));
+        Assert.That(result.KnownTotals, Has.Count.GreaterThan(result.Played.Count), "every game's total, however long ago it was played");
 
         var gta = entries[0];
         Assert.That(gta.Platform, Is.EqualTo(ActivityPlatform.Psn));

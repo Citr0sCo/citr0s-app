@@ -63,6 +63,7 @@ public sealed class SteamActivityProvider : IActivityProvider, IAchievementReade
             // The newest games however long ago they were played; playtime history only needs the last two weeks'.
             Entries = newest.Take(MaxTitles).Select(ToEntry).ToList(),
             Played = played,
+            KnownTotals = games.Select(ToEntry).ToList(),
             Titles = games
                 .Where(game => game.RtimeLastPlayed >= historyStart)
                 .Select(ToEntry)

@@ -93,6 +93,12 @@ public sealed class ActivityPoller : BackgroundService
 
             if (_lastPrunedAt == null || now - _lastPrunedAt >= TimeSpan.FromDays(1))
             {
+                // Before cleanup, which removes the snapshots this reads.
+                var restored = await LostPlaytime.Restore(context, cancellationToken).ConfigureAwait(false);
+                if (restored.Count > 0)
+                    _logger.LogInformation("Restored playtime missing from the hourly records: {Restored}.",
+                        string.Join(", ", restored.Select(item => $"{item.Title} ({item.Platform}) {item.Minutes} min")));
+
                 // A year's review is saved before cleanup removes any of the rows it is built from.
                 var savedYears = await new YearReviews(context, _yearReviewSettings)
                     .SaveYearsBeforePruning(now - ActivityRetention.HourRetention, AchievementSync.HistoryStart(now), now, cancellationToken)
@@ -138,6 +144,7 @@ public sealed class ActivityPoller : BackgroundService
             var windowStart = now - RecentPlaytimeCalculator.Window;
             var recentEntries = result.Entries.Where(entry => entry.LastPlayed >= windowStart).ToList();
             await store.Record(result.Played.Count > 0 ? result.Played : recentEntries, now, cancellationToken).ConfigureAwait(false);
+            await store.RecordStartingTotals(provider.Platform, result.KnownTotals, now, cancellationToken).ConfigureAwait(false);
             await store.RecordTitles(result.Titles, now, cancellationToken).ConfigureAwait(false);
             await store.FillDerivedRecentMinutes(recentEntries, now, cancellationToken).ConfigureAwait(false);
         }

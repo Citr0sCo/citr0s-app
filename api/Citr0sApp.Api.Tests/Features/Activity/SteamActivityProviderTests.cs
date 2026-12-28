@@ -151,6 +151,7 @@ public sealed class SteamActivityProviderTests
         // "Not recent" has no playtime in the last two weeks: in the feed, but not in the playtime history.
         Assert.That(entries.Select(entry => entry.Title), Is.EqualTo(new[] { "Dirt Town", "Older", "Not recent" }));
         Assert.That(result.Played.Select(entry => entry.Title), Is.EqualTo(new[] { "Dirt Town", "Older" }));
+        Assert.That(result.KnownTotals, Has.Count.GreaterThan(result.Played.Count), "every game's total, however long ago it was played");
         Assert.That(entries[2].RecentMinutes, Is.EqualTo(0));
 
         var dirtTown = entries[0];

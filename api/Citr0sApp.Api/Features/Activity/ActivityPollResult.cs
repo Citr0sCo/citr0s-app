@@ -13,6 +13,12 @@ public class ActivityPollResult
     public List<ActivityEntry> Played { get; set; } = new();
 
     /// <summary>
+    /// Every title whose lifetime minutes are known, however long ago it was played. Saved once as
+    /// a starting total, so returning to an old game counts from its first minute.
+    /// </summary>
+    public List<ActivityEntry> KnownTotals { get; set; } = new();
+
+    /// <summary>
     /// Every title played since the start of last year, with the platform's last-played time. Kept
     /// so the year in review can list the games of a year even where no hourly playtime exists.
     /// </summary>
