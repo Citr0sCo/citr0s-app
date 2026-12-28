@@ -15,7 +15,7 @@ describe('YearReviewPageComponent', () => {
     let service: jasmine.SpyObj<YearReviewService>;
     let palette: jasmine.SpyObj<ArtPaletteService>;
 
-    const game = {platform: 'steam' as const, titleId: '1', title: 'Hades II', imageUrl: null, artUrl: null, minutes: 600, share: 0.75, genres: ['Action', 'RPG']};
+    const game = {platform: 'steam' as const, titleId: '1', title: 'Hades II', imageUrl: 'https://img/hades.png', artUrl: 'https://img/hades-hero.jpg', minutes: 600, share: 0.75, genres: ['Action', 'RPG']};
     const review: IYearReview = {
         year: 2026,
         isPartial: true,
@@ -31,9 +31,9 @@ describe('YearReviewPageComponent', () => {
             busiestDay: {date: '2026-12-21', minutes: 400},
             platforms: [{platform: 'steam', minutes: 600, gamesPlayed: 1}, {platform: 'psn', minutes: 200, gamesPlayed: 1}],
             topGames: [game],
-            months: [{month: 11, minutes: 0, gamesPlayed: 0, topGame: null}, {month: 12, minutes: 800, gamesPlayed: 2, topGame: game}],
-            weekdays: [{day: 1, minutes: 100}, {day: 6, minutes: 700}],
-            timesOfDay: [{label: 'Evening', fromHour: 18, toHour: 24, minutes: 800}],
+            months: [{month: 11, minutes: 0, gamesPlayed: 0, topGame: null, platforms: []}, {month: 12, minutes: 800, gamesPlayed: 2, topGame: game, platforms: [{platform: 'psn', minutes: 200, gamesPlayed: 1}, {platform: 'steam', minutes: 600, gamesPlayed: 1}]}],
+            weekdays: [{day: 1, minutes: 100, platforms: [{platform: 'steam', minutes: 100, gamesPlayed: 1}]}, {day: 6, minutes: 700, platforms: [{platform: 'steam', minutes: 500, gamesPlayed: 1}, {platform: 'psn', minutes: 200, gamesPlayed: 1}]}],
+            timesOfDay: [{label: 'Evening', fromHour: 18, toHour: 24, minutes: 800, platforms: [{platform: 'steam', minutes: 600, gamesPlayed: 1}, {platform: 'psn', minutes: 200, gamesPlayed: 1}]}],
             genres: [{genre: 'Action', minutes: 300, share: 0.5}]
         },
         achievements: {
@@ -146,6 +146,28 @@ describe('YearReviewPageComponent', () => {
             ['Oldest game', '1998', 'Ocarina of Time'],
             ['Typical release year', '2024', 'half the games are older, half newer']
         ]);
+    });
+
+    it('should split months, weekdays and times of day by platform, in the same order everywhere', async () => {
+        await create();
+        const page = harness.routeNativeElement as HTMLElement;
+        const parts = (datum: { parts?: { key: string, valueLabel: string }[] }) => datum.parts?.map((part) => `${part.key} ${part.valueLabel}`);
+
+        expect(component.getMonthPlaytime().map(parts)).toEqual([[], ['steam 10h', 'psn 3.3h']]);
+        expect(component.getWeekdayPlaytime().map(parts)).toEqual([['steam 1.7h'], ['steam 8.3h', 'psn 3.3h']]);
+        expect(component.getTimeOfDayPlaytime().map(parts)).toEqual([['steam 10h', 'psn 3.3h']]);
+        const legends = Array.from(page.querySelectorAll('[aria-label="Platform colours"]'));
+        expect(legends.map((legend) => Array.from(legend.children).map((item) => item.textContent?.trim()))).toEqual(Array(3).fill(['Steam', 'PlayStation']));
+    });
+
+    it('should show each month\'s top game over its art, with its platform', async () => {
+        await create();
+        const tiles = (harness.routeNativeElement as HTMLElement).querySelectorAll('.month-games__item');
+
+        expect(tiles.length).toBe(1);
+        expect(tiles[0].querySelector('img')?.getAttribute('src')).toBe('https://img/hades-hero.jpg');
+        expect(tiles[0].querySelector('.month-games__detail')?.textContent?.trim()).toBe('Steam · 10h');
+        expect(tiles[0].querySelector('.month-games__icon')?.classList).toContain('fa-steam-symbol');
     });
 
     it('should colour each game from its art', async () => {

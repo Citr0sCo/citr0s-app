@@ -182,15 +182,22 @@
 
             <section class="review-card" aria-labelledby="months-heading">
                 <h2 class="review-card__title" id="months-heading">Month by month</h2>
-                <column-chart [data]="getMonthPlaytime()" label="Month" valueHeading="Playtime"></column-chart>
+                <column-chart [data]="getMonthPlaytime()" label="Month" valueHeading="Playtime">
+                    <ng-container [ngTemplateOutlet]="chartLegend"></ng-container>
+                </column-chart>
                 @if (getMonthTopGames().length > 0) {
                     <h3 class="review-card__subtitle">Top game each month</h3>
                     <ul class="month-games">
                         @for (item of getMonthTopGames(); track item.month) {
                             <li class="month-games__item">
+                                @if (item.game.artUrl ?? item.game.imageUrl; as artUrl) {
+                                    <img class="month-games__art" [src]="artUrl" alt="" loading="lazy" (error)="onArtError($event, item.game)">
+                                }
                                 <small class="month-games__month">{{ item.month }}</small>
-                                <strong class="month-games__title">{{ item.game.title }}</strong>
-                                <span class="month-games__time">{{ formatMinutes(item.game.minutes) }}</span>
+                                <span class="month-games__text">
+                                    <strong class="month-games__title" [attr.title]="item.game.title">{{ item.game.title }}</strong>
+                                    <small class="month-games__detail"><i class="month-games__icon" [class]="getPlatformIcon(item.game.platform)" aria-hidden="true"></i>{{ getPlatformName(item.game.platform) }} · {{ formatMinutes(item.game.minutes) }}</small>
+                                </span>
                             </li>
                         }
                     </ul>
@@ -201,10 +208,12 @@
                 <section class="review-card" aria-labelledby="weekdays-heading">
                     <h2 class="review-card__title" id="weekdays-heading">Days of the week</h2>
                     <bar-list [data]="getWeekdayPlaytime()" label="Playtime by day of the week"></bar-list>
+                    <ng-container [ngTemplateOutlet]="chartLegend"></ng-container>
                 </section>
                 <section class="review-card" aria-labelledby="times-heading">
                     <h2 class="review-card__title" id="times-heading">Time of day</h2>
                     <bar-list [data]="getTimeOfDayPlaytime()" label="Playtime by time of day"></bar-list>
+                    <ng-container [ngTemplateOutlet]="chartLegend"></ng-container>
                 </section>
             </div>
 
@@ -375,3 +384,16 @@
         }
     }
 </main>
+
+<!-- Which colour is which platform, under each chart split by platform. -->
+<ng-template #chartLegend>
+    <ul class="platform-legend" aria-label="Platform colours">
+        @for (platform of getChartPlatforms(); track platform) {
+            <li class="platform-legend__item">
+                <span class="platform-legend__swatch platform-legend__swatch--{{ platform }}"></span>
+                <i [class]="getPlatformIcon(platform)" aria-hidden="true"></i>
+                {{ getPlatformName(platform) }}
+            </li>
+        }
+    </ul>
+</ng-template>

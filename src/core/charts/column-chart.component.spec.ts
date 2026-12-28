@@ -44,6 +44,27 @@ describe('Charts', () => {
         });
     });
 
+    it('should stack a value\'s parts, in their colours and to scale', () => {
+        const stacked: IChartDatum[] = [
+            {key: '1', label: 'Monday', value: 40, valueLabel: '40m', parts: [{key: 'steam', label: 'Steam', value: 30, valueLabel: '30m'}, {key: 'psn', label: 'PlayStation', value: 10, valueLabel: '10m'}]},
+            {key: '2', label: 'Tuesday', value: 20, valueLabel: '20m', parts: [{key: 'psn', label: 'PlayStation', value: 20, valueLabel: '20m'}]}
+        ];
+        const columns = TestBed.createComponent(ColumnChartComponent);
+        columns.componentInstance.data = stacked;
+        columns.detectChanges();
+        const bars = TestBed.createComponent(BarListComponent);
+        bars.componentInstance.data = stacked;
+        bars.detectChanges();
+
+        for (const [element, name] of [[columns.nativeElement, 'column-chart'], [bars.nativeElement, 'bar-list']] as [HTMLElement, string][]) {
+            const parts = Array.from(element.querySelectorAll<HTMLElement>(`.${name}__part`));
+            expect(parts.map((part) => [part.style.flexGrow, part.style.background])).toEqual([['30', 'var(--series-steam)'], ['10', 'var(--series-psn)'], ['20', 'var(--series-psn)']]);
+            expect(element.querySelector('[tabindex="0"]')?.getAttribute('aria-label')).toBe('Monday: 40m, Steam 30m, PlayStation 10m');
+        }
+        const rows = Array.from((columns.nativeElement as HTMLElement).querySelectorAll('tr')).map((row) => Array.from(row.children).map((cell) => cell.textContent?.trim()));
+        expect(rows).toEqual([['', 'Value', 'Steam', 'PlayStation'], ['Monday', '40m', '30m', '10m'], ['Tuesday', '20m', '—', '20m']]);
+    });
+
     describe('BarListComponent', () => {
         it('should size bars against the longest and show every value', () => {
             const fixture = TestBed.createComponent(BarListComponent);

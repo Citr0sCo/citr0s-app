@@ -54,6 +54,12 @@ export interface IGameSummary {
     releases: IReleaseSummary | null;
 }
 
+export interface IPlatformMinutes {
+    platform: ActivityPlatform;
+    minutes: number;
+    gamesPlayed: number;
+}
+
 export interface IPlaytimeSummary {
     trackedFrom: string;
     totalMinutes: number;
@@ -61,11 +67,11 @@ export interface IPlaytimeSummary {
     daysPlayed: number;
     longestStreak: { days: number, from: string, to: string } | null;
     busiestDay: { date: string, minutes: number } | null;
-    platforms: { platform: ActivityPlatform, minutes: number, gamesPlayed: number }[];
+    platforms: IPlatformMinutes[];
     topGames: IGameMinutes[];
-    months: { month: number, minutes: number, gamesPlayed: number, topGame: IGameMinutes | null }[];
-    weekdays: { day: Weekday, minutes: number }[];
-    timesOfDay: { label: string, fromHour: number, toHour: number, minutes: number }[];
+    months: { month: number, minutes: number, gamesPlayed: number, topGame: IGameMinutes | null, platforms: IPlatformMinutes[] }[];
+    weekdays: { day: Weekday, minutes: number, platforms: IPlatformMinutes[] }[];
+    timesOfDay: { label: string, fromHour: number, toHour: number, minutes: number, platforms: IPlatformMinutes[] }[];
     genres: { genre: string, minutes: number, share: number }[];
 }
 

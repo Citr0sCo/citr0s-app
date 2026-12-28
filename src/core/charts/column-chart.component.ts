@@ -1,9 +1,10 @@
 import {ChangeDetectionStrategy, Component, Input} from '@angular/core';
-import {IChartDatum} from "./chart.types";
+import {describeDatum, IChartDatum, IChartPart} from "./chart.types";
 
 /**
- * A single-series column chart in plain HTML. Only the tallest column is labelled on its cap;
- * every column has a hover/focus tooltip, and the data is available as a table.
+ * A column chart in plain HTML, stacked when its data has parts. Only the tallest column is labelled
+ * on its cap; every column has a hover/focus tooltip, and the data is available as a table.
+ * Content placed inside it, such as a legend, shows between the columns and the table.
  */
 @Component({
     selector: 'column-chart',
@@ -25,6 +26,21 @@ export class ColumnChartComponent {
     public isPeak(datum: IChartDatum): boolean {
         const max = this.getMax();
         return max > 0 && datum.value === max && this.data.find((item) => item.value === max) === datum;
+    }
+
+    public describe(datum: IChartDatum): string {
+        return describeDatum(datum);
+    }
+
+    /** Every part that appears in any column, for the table's headings. */
+    public getSeries(): IChartPart[] {
+        const series = new Map<string, IChartPart>();
+        this.data.forEach((datum) => datum.parts?.forEach((part) => series.set(part.key, series.get(part.key) ?? part)));
+        return [...series.values()];
+    }
+
+    public getPartLabel(datum: IChartDatum, key: string): string {
+        return datum.parts?.find((part) => part.key === key)?.valueLabel ?? '—';
     }
 
     public hasDetail(): boolean {

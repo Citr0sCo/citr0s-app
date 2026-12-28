@@ -4,6 +4,9 @@
 $bar-height: 10px;
 $text: #f4f2f8;
 $text-label: rgba(255, 255, 255, 0.72);
+$tooltip-background: #26222f;
+$tooltip-border: rgba(255, 255, 255, 0.14);
+$focus-ring: rgba(182, 151, 255, 0.6);
 
 :host {
     display: block;
@@ -15,6 +18,28 @@ $text-label: rgba(255, 255, 255, 0.72);
     margin: 0;
     padding: 0;
     list-style: none;
+
+    // Rows with parts are a hover and focus target for their tooltip.
+    &__item {
+        position: relative;
+        outline: none;
+
+        &:focus-visible {
+            border-radius: 6px;
+            box-shadow: 0 0 0 2px $focus-ring;
+        }
+
+        &:hover,
+        &:focus-visible {
+            .bar-list__fill--stacked {
+                filter: brightness(1.15);
+            }
+
+            .bar-list__tip {
+                display: block;
+            }
+        }
+    }
 
     &__label {
         display: block;
@@ -35,6 +60,56 @@ $text-label: rgba(255, 255, 255, 0.72);
         height: $bar-height;
         background: var(--series-single, #9887ef);
         border-radius: 0 4px 4px 0;
+
+        &--stacked {
+            display: flex;
+            gap: 2px;
+            overflow: hidden;
+            background: none;
+        }
+    }
+
+    &__part {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    &__tip {
+        position: absolute;
+        right: 0;
+        bottom: calc(100% + 2px);
+        z-index: 2;
+        display: none;
+        min-width: 130px;
+        padding: 7px 9px;
+        color: $text;
+        font-size: 0.68rem;
+        background: $tooltip-background;
+        border: 1px solid $tooltip-border;
+        border-radius: 8px;
+        pointer-events: none;
+    }
+
+    // One platform (or other part) in the tooltip.
+    &__tip-part {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 3px;
+        color: rgba(255, 255, 255, 0.72);
+        white-space: nowrap;
+    }
+
+    &__tip-swatch {
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+    }
+
+    &__tip-value {
+        margin-left: auto;
+        padding-left: 10px;
+        color: $text;
     }
 
     &__value {

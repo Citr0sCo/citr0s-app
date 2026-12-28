@@ -51,7 +51,7 @@ describe('YearReviewService', () => {
                     Platforms: [{Platform: 'psn', Minutes: 300, GamesPlayed: 1}],
                     TopGames: [game],
                     Months: [{Month: 12, Minutes: 500, GamesPlayed: 2, TopGame: game}],
-                    Weekdays: [{Day: 0, Minutes: 500}],
+                    Weekdays: [{Day: 0, Minutes: 500, Platforms: [{Platform: 'psn', Minutes: 500, GamesPlayed: 2}]}],
                     TimesOfDay: [{Label: 'Evening', FromHour: 18, ToHour: 24, Minutes: 500}],
                     Genres: [{Genre: 'Platformer', Minutes: 300, Share: 1}]
                 },
@@ -73,7 +73,9 @@ describe('YearReviewService', () => {
         expect(review?.isPartial).toBeTrue();
         expect(review?.generatedAt).toEqual(new Date('2026-12-20T12:00:00Z'));
         expect(review?.playtime?.months[0].topGame?.title).toBe('Astro Bot');
-        expect(review?.playtime?.weekdays).toEqual([{day: 0, minutes: 500}]);
+        expect(review?.playtime?.weekdays).toEqual([{day: 0, minutes: 500, platforms: [{platform: 'psn', minutes: 500, gamesPlayed: 2}]}]);
+        // A review saved before the split existed.
+        expect(review?.playtime?.months[0].platforms).toEqual([]);
         expect(review?.playtime?.longestStreak).toEqual({days: 1, from: '2026-12-20', to: '2026-12-20'});
         expect(review?.achievements?.rarest[0].unlockedAt).toEqual(new Date('2026-12-20T20:00:00Z'));
         expect(review?.achievements?.trophies).toBeNull();

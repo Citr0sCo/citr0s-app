@@ -216,6 +216,9 @@ public class MonthPlaytime
     public int Minutes { get; set; }
     public int GamesPlayed { get; set; }
     public GameMinutes? TopGame { get; set; }
+
+    /// <summary>The month's minutes per platform, most played first.</summary>
+    public List<PlatformMinutes> Platforms { get; set; } = new();
 }
 
 public class WeekdayMinutes
@@ -224,6 +227,9 @@ public class WeekdayMinutes
     public DayOfWeek Day { get; set; }
 
     public int Minutes { get; set; }
+
+    /// <summary>The day's minutes per platform, most played first.</summary>
+    public List<PlatformMinutes> Platforms { get; set; } = new();
 }
 
 public class TimeOfDayMinutes
@@ -232,6 +238,9 @@ public class TimeOfDayMinutes
     public int FromHour { get; set; }
     public int ToHour { get; set; }
     public int Minutes { get; set; }
+
+    /// <summary>The slot's minutes per platform, most played first.</summary>
+    public List<PlatformMinutes> Platforms { get; set; } = new();
 }
 
 public class GenreMinutes

@@ -1,4 +1,4 @@
-// Column chart: one series of vertical columns on a shared baseline.
+// Column chart: vertical columns on a shared baseline, in one colour or stacked by part.
 // Only the tallest column is labelled; the others show their value in a tooltip.
 
 $plot-height: 150px;
@@ -70,6 +70,25 @@ $focus-ring: rgba(182, 151, 255, 0.6);
         width: min(#{$column-width}, 70%);
         background: var(--series-single, #9887ef);
         border-radius: 4px 4px 0 0;
+
+        // Parts build up from the baseline, kept apart by a sliver of the card behind them.
+        &--stacked {
+            display: flex;
+            flex-direction: column-reverse;
+            gap: 2px;
+            overflow: hidden;
+            background: none;
+        }
+    }
+
+    &__part {
+        flex: 1 1 0;
+        min-height: 0;
+    }
+
+    // Clears the month names, which hang below the baseline.
+    &__legend {
+        margin-top: 28px;
     }
 
     // Value label above the tallest column.
@@ -107,6 +126,40 @@ $focus-ring: rgba(182, 151, 255, 0.6);
         pointer-events: none;
     }
 
+    // Tooltips of the outer columns open inwards, so they stay on a narrow screen.
+    &__column:nth-child(-n + 3) &__tip {
+        left: 0;
+        transform: none;
+    }
+
+    &__column:nth-child(n + 4):nth-last-child(-n + 3) &__tip {
+        right: 0;
+        left: auto;
+        transform: none;
+    }
+
+    // One platform (or other part) in the tooltip.
+    &__tip-part {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 3px;
+        color: rgba(255, 255, 255, 0.72);
+        white-space: nowrap;
+    }
+
+    &__tip-swatch {
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+    }
+
+    &__tip-value {
+        margin-left: auto;
+        padding-left: 10px;
+        color: $text;
+    }
+
     &__tip-detail {
         display: block;
         margin-top: 2px;
@@ -116,7 +169,7 @@ $focus-ring: rgba(182, 151, 255, 0.6);
 
 // The same data as a table, folded away under the chart.
 .chart-table {
-    margin-top: 28px;
+    margin-top: 14px;
     color: rgba(255, 255, 255, 0.6);
     font-size: 0.68rem;
 

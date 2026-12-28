@@ -1,11 +1,23 @@
 <ul class="bar-list" [attr.aria-label]="label">
     @for (datum of data; track datum.key) {
-        <li class="bar-list__item" [attr.title]="datum.detail ?? null">
+        <li class="bar-list__item" [attr.title]="datum.detail ?? null" [attr.tabindex]="datum.parts?.length ? 0 : null" [attr.aria-label]="datum.parts?.length ? describe(datum) : null">
             <span class="bar-list__label">{{ datum.label }}</span>
             <span class="bar-list__track">
-                <span class="bar-list__fill" [style.width]="getWidth(datum)"></span>
+                <span class="bar-list__fill" [class.bar-list__fill--stacked]="datum.parts?.length" [style.width]="getWidth(datum)">
+                    @for (part of datum.parts ?? []; track part.key) {
+                        <span class="bar-list__part" [style.flex-grow]="part.value" [style.background]="'var(--series-' + part.key + ')'"></span>
+                    }
+                </span>
                 <span class="bar-list__value">{{ datum.valueLabel }}</span>
             </span>
+            @if (datum.parts?.length) {
+                <span class="bar-list__tip" aria-hidden="true">
+                    <strong>{{ datum.label }}</strong> {{ datum.valueLabel }}
+                    @for (part of datum.parts ?? []; track part.key) {
+                        <span class="bar-list__tip-part"><i class="bar-list__tip-swatch" [style.background]="'var(--series-' + part.key + ')'"></i>{{ part.label }} <b class="bar-list__tip-value">{{ part.valueLabel }}</b></span>
+                    }
+                </span>
+            }
         </li>
     }
 </ul>

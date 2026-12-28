@@ -296,16 +296,7 @@ public static class YearReviewBuilder
             DaysPlayed = days.Count,
             LongestStreak = LongestStreak(days.Select(day => day.Date).ToList()),
             BusiestDay = days.Count == 0 ? null : new DayMinutes { Date = busiest.Date, Minutes = Round(busiest.Minutes) },
-            Platforms = hours
-                .GroupBy(item => item.Hour.Platform)
-                .Select(group => new PlatformMinutes
-                {
-                    Platform = group.Key,
-                    Minutes = Round(group.Sum(item => item.Hour.Minutes)),
-                    GamesPlayed = group.Select(item => item.Hour.TitleId).Distinct().Count()
-                })
-                .OrderByDescending(platform => platform.Minutes)
-                .ToList(),
+            Platforms = PlatformTotals(hours.Select(item => item.Hour)),
             TopGames = games.Take(TopGameCount).ToList(),
             Months = Enumerable.Range(1, 12).Select(month =>
             {
@@ -317,24 +308,42 @@ public static class YearReviewBuilder
                     Month = month,
                     Minutes = Round(monthTotal),
                     GamesPlayed = monthGames.Count,
-                    TopGame = monthGames.FirstOrDefault()
+                    TopGame = monthGames.FirstOrDefault(),
+                    Platforms = PlatformTotals(inMonth)
                 };
             }).ToList(),
-            Weekdays = Week.Select(day => new WeekdayMinutes
+            Weekdays = Week.Select(day =>
             {
-                Day = day,
-                Minutes = Round(hours.Where(item => item.Local.DayOfWeek == day).Sum(item => item.Hour.Minutes))
+                var onDay = hours.Where(item => item.Local.DayOfWeek == day).Select(item => item.Hour).ToList();
+                return new WeekdayMinutes { Day = day, Minutes = Round(onDay.Sum(hour => hour.Minutes)), Platforms = PlatformTotals(onDay) };
             }).ToList(),
-            TimesOfDay = TimesOfDay.Select(slot => new TimeOfDayMinutes
+            TimesOfDay = TimesOfDay.Select(slot =>
             {
-                Label = slot.Label,
-                FromHour = slot.From,
-                ToHour = slot.To,
-                Minutes = Round(hours.Where(item => item.Local.Hour >= slot.From && item.Local.Hour < slot.To).Sum(item => item.Hour.Minutes))
+                var inSlot = hours.Where(item => item.Local.Hour >= slot.From && item.Local.Hour < slot.To).Select(item => item.Hour).ToList();
+                return new TimeOfDayMinutes
+                {
+                    Label = slot.Label,
+                    FromHour = slot.From,
+                    ToHour = slot.To,
+                    Minutes = Round(inSlot.Sum(hour => hour.Minutes)),
+                    Platforms = PlatformTotals(inSlot)
+                };
             }).ToList(),
             Genres = GenreTotals(games, total)
         };
     }
+
+    /// <summary>Minutes and games per platform, most played first.</summary>
+    private static List<PlatformMinutes> PlatformTotals(IEnumerable<PlaytimeHourRecord> hours) => hours
+        .GroupBy(hour => hour.Platform)
+        .Select(group => new PlatformMinutes
+        {
+            Platform = group.Key,
+            Minutes = Round(group.Sum(hour => hour.Minutes)),
+            GamesPlayed = group.Select(hour => hour.TitleId).Distinct().Count()
+        })
+        .OrderByDescending(platform => platform.Minutes)
+        .ToList();
 
     /// <summary>Per-title totals, most played first. Minutes are rounded only here, so totals add up.</summary>
     private static List<GameMinutes> Games(IEnumerable<PlaytimeHourRecord> hours, IReadOnlyDictionary<(string, string), GameTitleRecord> titles, double total)

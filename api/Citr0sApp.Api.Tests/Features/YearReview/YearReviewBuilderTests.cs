@@ -46,6 +46,25 @@ public sealed class YearReviewBuilderTests
     }
 
     [Test]
+    public void SplitsMonthsWeekdaysAndTimesOfDayByPlatform()
+    {
+        // Friday evening on both, Saturday afternoon on Steam only; then a Friday in August.
+        var playtime = Build(2026,
+            Hour(ActivityPlatform.Psn, "PPSA1", Utc(2026, 7, 3, 18), 40),
+            Hour(ActivityPlatform.Steam, "20", Utc(2026, 7, 3, 19), 30),
+            Hour(ActivityPlatform.Steam, "20", Utc(2026, 7, 4, 13), 50),
+            Hour(ActivityPlatform.Xbox, "9", Utc(2026, 8, 7, 18), 20)).Playtime!;
+
+        static IEnumerable<(string, int)> Split(IEnumerable<Citr0sApp.Api.Features.YearReview.Types.PlatformMinutes> platforms) => platforms.Select(platform => (platform.Platform, platform.Minutes));
+        Assert.That(Split(playtime.Months[6].Platforms), Is.EqualTo(new[] { (ActivityPlatform.Steam, 80), (ActivityPlatform.Psn, 40) }));
+        Assert.That(Split(playtime.Months[7].Platforms), Is.EqualTo(new[] { (ActivityPlatform.Xbox, 20) }));
+        Assert.That(playtime.Months[8].Platforms, Is.Empty);
+        Assert.That(Split(playtime.Weekdays.Single(day => day.Day == DayOfWeek.Friday).Platforms),
+            Is.EqualTo(new[] { (ActivityPlatform.Psn, 40), (ActivityPlatform.Steam, 30), (ActivityPlatform.Xbox, 20) }));
+        Assert.That(Split(playtime.TimesOfDay.Single(slot => slot.Label == "Afternoon").Platforms), Is.EqualTo(new[] { (ActivityPlatform.Steam, 50) }));
+    }
+
+    [Test]
     public void CountsDaysWeekdaysAndHoursInTheLocalTimeZone()
     {
         // 23:30 UTC on Friday 3 July is 00:30 on Saturday 4 July in London (BST).
