@@ -83,6 +83,7 @@ public sealed class PsnActivityProvider : IActivityProvider, IAchievementReader
             // The newest games however long ago they were played; playtime history only needs the last two weeks'.
             Entries = newest.Take(MaxTitles).ToList(),
             Played = played,
+            KnownTotals = games,
             Titles = games.Where(game => game.LastPlayed >= historyStart).ToList(),
             AchievementTitles = await ReadTrophyTitles(client, cancellationToken).ConfigureAwait(false),
             Library = library,

@@ -410,6 +410,41 @@ public sealed class XboxActivityProviderTests
     }
 
     [Test]
+    public async Task ReadsTheRestOfTheLibrarysTotalsOncePerStart()
+    {
+        var handler = new StubHandler(LargeHistory(), HttpStatusCode.OK, LargeStats(), HttpStatusCode.OK);
+        var provider = CreateProvider(handler);
+
+        var first = await provider.Poll(CancellationToken.None);
+        await provider.Poll(CancellationToken.None);
+
+        Assert.That(first.KnownTotals.Select(title => title.LifetimeMinutes), Is.EqualTo(Enumerable.Range(1, 12).Select(id => (int?)(id * 10))));
+        Assert.That(StatsRequests(handler), Is.EqualTo(3), "the feed on each poll, the other titles once");
+    }
+
+    [Test]
+    public async Task AsksForTheLibrarysTotalsAgainAfterXboxLiveThrottles()
+    {
+        var handler = new StubHandler(LargeHistory(), HttpStatusCode.OK, "{\"content\":{\"limitType\":\"Rate\",\"maxRequests\":\"30\"},\"code\":200}", HttpStatusCode.OK);
+        var provider = CreateProvider(handler);
+
+        var first = await provider.Poll(CancellationToken.None);
+        await provider.Poll(CancellationToken.None);
+
+        Assert.That(first.KnownTotals, Is.Empty);
+        Assert.That(StatsRequests(handler), Is.EqualTo(4));
+    }
+
+    private static int StatsRequests(StubHandler handler) => handler.Requests.Count(request => request.Url.EndsWith("/player/stats", StringComparison.Ordinal));
+
+    /// <summary>Twelve old games: ten fill the feed, two are left over.</summary>
+    private static string LargeHistory() => "{\"xuid\":\"1\",\"titles\":[" + string.Join(",", Enumerable.Range(1, 12).Select(id =>
+        $"{{\"titleId\":\"{id}\",\"name\":\"Game {id}\",\"type\":\"Game\",\"devices\":[\"XboxOne\"],\"titleHistory\":{{\"lastTimePlayed\":\"2024-01-{id:00}T10:00:00Z\"}}}}")) + "]}";
+
+    private static string LargeStats() => "{\"statlistscollection\":[{\"stats\":[" + string.Join(",", Enumerable.Range(1, 12).Select(id =>
+        $"{{\"name\":\"MinutesPlayed\",\"titleid\":\"{id}\",\"value\":\"{id * 10}\"}}")) + "]}]}";
+
+    [Test]
     public async Task SkipsTheStatsCallWhenNothingWasPlayedRecently()
     {
         var handler = new StubHandler("""{"xuid":"1","titles":[]}""", HttpStatusCode.OK, Stats, HttpStatusCode.OK);

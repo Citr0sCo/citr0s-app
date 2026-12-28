@@ -9,7 +9,7 @@ namespace Citr0sApp.Api.Features.Activity;
 /// </summary>
 public static class ActivityRetention
 {
-    /// <summary>Raw snapshots older than this are deleted, except the newest one before the cut-off of each title (its baseline).</summary>
+    /// <summary>Raw snapshots older than this are deleted, except each title's newest known total before the cut-off (its baseline).</summary>
     public static readonly TimeSpan SnapshotRetention = TimeSpan.FromDays(30);
 
     /// <summary>About 13 months: a full year plus time to build its review.</summary>
@@ -23,6 +23,7 @@ public static class ActivityRetention
                 && context.PlaytimeSnapshots.Any(newer => newer.Platform == snapshot.Platform
                     && newer.TitleId == snapshot.TitleId
                     && newer.CapturedAt > snapshot.CapturedAt
+                    && (newer.LifetimeMinutes != null || snapshot.LifetimeMinutes == null)
                     && newer.CapturedAt < snapshotCutoff))
             .ExecuteDeleteAsync(cancellationToken)
             .ConfigureAwait(false);

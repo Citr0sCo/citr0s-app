@@ -262,6 +262,137 @@ public sealed class ActivityPollerTests
         LifetimeIsTracked = true
     };
 
+    [TestCase(ActivityPlatform.Steam)]
+    [TestCase(ActivityPlatform.Psn)]
+    [TestCase(ActivityPlatform.Xbox)]
+    public async Task CountsMinutesGainedAcrossPollsWithoutATotal(string platform)
+    {
+        await PollTotals(platform, 100, null, null, 160, 170);
+
+        Assert.That(RecordedMinutes("1"), Is.EqualTo(70).Within(0.01));
+    }
+
+    [TestCase(ActivityPlatform.Steam)]
+    [TestCase(ActivityPlatform.Psn)]
+    [TestCase(ActivityPlatform.Xbox)]
+    public async Task DoesNotCountATotalAgainAfterItBrieflyDrops(string platform)
+    {
+        await PollTotals(platform, 5000, 0, 5000, 5010);
+
+        Assert.That(RecordedMinutes("1"), Is.EqualTo(10).Within(0.01));
+    }
+
+    [TestCase(ActivityPlatform.Steam)]
+    [TestCase(ActivityPlatform.Psn)]
+    [TestCase(ActivityPlatform.Xbox)]
+    public async Task CountsANewGamesFirstMinutes(string platform)
+    {
+        // Another game was there from the first poll; the new one first appears without a total.
+        int?[] totals = { null, 7, null, 43 };
+        var poll = -1;
+        var other = Entry(platform, "other", 900, null);
+        var provider = new FakeProvider(platform, () => poll < 0 ? new() { other } : new() { other, Entry(platform, "new", totals[poll], null, new DateTime(2026, 12, 20, 12, 5, 0, DateTimeKind.Utc)) });
+        var cache = new ActivityFeedCache();
+        var poller = CreatePoller(cache, provider);
+        for (; poll < totals.Length; poll++, _time.Advance(TimeSpan.FromMinutes(10)))
+            await poller.PollOnce(CancellationToken.None);
+
+        Assert.That(RecordedMinutes("new"), Is.EqualTo(43).Within(0.01));
+        Assert.That(RecordedMinutes("other"), Is.Zero, "a game there from the start only has a starting point");
+        Assert.That(cache.GetFeed().Entries.Single(entry => entry.TitleId == "new").RecentMinutes, Is.EqualTo(43));
+    }
+
+    [Test]
+    public async Task DoesNotCountTheYearsOfAnOldGameThatTurnsUpAgain()
+    {
+        var listed = new List<ActivityEntry> { Entry(ActivityPlatform.Psn, "other", 900, null) };
+        var poller = CreatePoller(new ActivityFeedCache(), new FakeProvider(ActivityPlatform.Psn, () => listed));
+        await poller.PollOnce(CancellationToken.None);
+        _time.Advance(TimeSpan.FromMinutes(10));
+        listed.Add(Entry(ActivityPlatform.Psn, "old", 12000, null, _time.GetUtcNow().UtcDateTime));
+        await poller.PollOnce(CancellationToken.None);
+
+        Assert.That(RecordedMinutes("old"), Is.Zero);
+    }
+
+    [TestCase(ActivityPlatform.Steam)]
+    [TestCase(ActivityPlatform.Psn)]
+    [TestCase(ActivityPlatform.Xbox)]
+    public async Task CountsTheWholeFirstSessionBackInAnOldGame(string platform)
+    {
+        var old = Entry(platform, "old", 600, null, new DateTime(2023, 5, 1, 20, 0, 0, DateTimeKind.Utc));
+        var played = new List<ActivityEntry> { Entry(platform, "other", 900, null) };
+        var provider = new FakeProvider(platform, () => played) { KnownTotals = () => new() { old } };
+        var poller = CreatePoller(new ActivityFeedCache(), provider);
+        await poller.PollOnce(CancellationToken.None);
+
+        // Reported in one go when the session ends, as PSN does.
+        _time.Advance(TimeSpan.FromHours(4));
+        old = Entry(platform, "old", 780, null, _time.GetUtcNow().UtcDateTime);
+        played.Add(old);
+        await poller.PollOnce(CancellationToken.None);
+
+        Assert.That(RecordedMinutes("old"), Is.EqualTo(180).Within(0.01));
+    }
+
+    [Test]
+    public async Task RestoresPlaytimeLostByEarlierVersionsOnce()
+    {
+        // Halo as it was recorded: 7 minutes as a starting point, a poll without a total, then 43.
+        var played = new DateTime(2026, 12, 20, 10, 0, 0, DateTimeKind.Utc);
+        Query(context =>
+        {
+            context.GameTitles.AddRange(
+                new GameTitleRecord { Platform = ActivityPlatform.Xbox, TitleId = "other", Title = "Other", FirstSeenAt = played.AddDays(-8), LastSeenAt = played.AddDays(-8) },
+                new GameTitleRecord { Platform = ActivityPlatform.Xbox, TitleId = "halo", Title = "Halo", FirstSeenAt = played.AddMinutes(10), LastSeenAt = played.AddMinutes(40) });
+            foreach (var (id, total, minute) in new (string, int?, int)[] { ("halo", 7, 10), ("halo", null, 20), ("halo", 43, 40), ("other", 900, -11520), ("other", 910, -11500) })
+                context.PlaytimeSnapshots.Add(new PlaytimeSnapshotRecord { Platform = ActivityPlatform.Xbox, TitleId = id, Title = id, LifetimeMinutes = total, LastPlayedAt = played.AddMinutes(Math.Min(minute, 0)), CapturedAt = played.AddMinutes(minute) });
+            context.PlaytimeHours.Add(new PlaytimeHourRecord { Platform = ActivityPlatform.Xbox, TitleId = "other", HourStart = played.AddDays(-8), Minutes = 10 });
+            return context.SaveChanges();
+        });
+
+        await CreatePoller(new ActivityFeedCache()).PollOnce(CancellationToken.None);
+        await CreatePoller(new ActivityFeedCache()).PollOnce(CancellationToken.None);
+
+        Assert.That(RecordedMinutes("halo"), Is.EqualTo(43).Within(0.01), "restored once, not on every start");
+        Assert.That(RecordedMinutes("other"), Is.EqualTo(10).Within(0.01), "nothing was missing");
+        Assert.That(Query(context => context.PlaytimeHours.Where(hour => hour.TitleId == "halo").Select(hour => hour.HourStart).ToList()).Distinct(),
+            Is.EquivalentTo(new[] { played.AddHours(-1), played }));
+    }
+
+    [Test]
+    public async Task KeepsTheLastKnownTotalWhenPruningAroundAMissingOne()
+    {
+        var now = _time.GetUtcNow().UtcDateTime;
+        Query(context =>
+        {
+            var missing = Snapshot("1", 0, now.AddDays(-40));
+            missing.LifetimeMinutes = null;
+            context.PlaytimeSnapshots.AddRange(Snapshot("1", 500, now.AddDays(-50)), missing);
+            return context.SaveChanges();
+        });
+
+        await CreatePoller(new ActivityFeedCache()).PollOnce(CancellationToken.None);
+
+        Assert.That(Query(context => context.PlaytimeSnapshots.Any(snapshot => snapshot.LifetimeMinutes == 500)), Is.True);
+    }
+
+    /// <summary>Polls one game every ten minutes, with these lifetime totals in turn.</summary>
+    private async Task PollTotals(string platform, params int?[] totals)
+    {
+        int? total = null;
+        var poller = CreatePoller(new ActivityFeedCache(), new FakeProvider(platform, () => new() { Entry(platform, "1", total, null, _time.GetUtcNow().UtcDateTime) }));
+        foreach (var next in totals)
+        {
+            total = next;
+            await poller.PollOnce(CancellationToken.None);
+            _time.Advance(TimeSpan.FromMinutes(10));
+        }
+    }
+
+    private double RecordedMinutes(string titleId) =>
+        Query(context => context.PlaytimeHours.Where(hour => hour.TitleId == titleId).ToList()).Sum(hour => hour.Minutes);
+
     [Test]
     public async Task RecordsEveryPlayedTitleNotJustTheFeed()
     {
@@ -517,7 +648,7 @@ public sealed class ActivityPollerTests
         }
     }
 
-    private static ActivityEntry Entry(string platform, string titleId, int lifetime, int? recent, DateTime? lastPlayed = null) => new()
+    private static ActivityEntry Entry(string platform, string titleId, int? lifetime, int? recent, DateTime? lastPlayed = null) => new()
     {
         Platform = platform,
         TitleId = titleId,
@@ -533,6 +664,7 @@ public sealed class ActivityPollerTests
         public Func<List<ActivityEntry>> Next { get; set; } = next;
         public Func<List<ActivityEntry>>? Played { get; init; }
         public Func<List<ActivityEntry>>? Titles { get; init; }
+        public Func<List<ActivityEntry>>? KnownTotals { get; init; }
         public Func<PlatformProfile?>? Profile { get; set; }
         public Func<PlatformLibrary?>? Library { get; set; }
         public bool Configured { get; init; } = true;
@@ -545,6 +677,7 @@ public sealed class ActivityPollerTests
                 Entries = Next(),
                 Played = Played?.Invoke() ?? new List<ActivityEntry>(),
                 Titles = Titles?.Invoke() ?? new List<ActivityEntry>(),
+                KnownTotals = KnownTotals?.Invoke() ?? new List<ActivityEntry>(),
                 Profile = Profile?.Invoke(),
                 Library = Library?.Invoke()
             });

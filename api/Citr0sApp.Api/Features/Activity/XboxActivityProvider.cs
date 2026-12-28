@@ -23,6 +23,7 @@ public sealed class XboxActivityProvider : IActivityProvider, IAchievementReader
     private readonly TimeProvider _timeProvider;
     private readonly string? _apiKey;
     private string? _xuid;
+    private bool _readKnownTotals;
 
     public XboxActivityProvider(IHttpClientFactory httpClientFactory, ILogger<XboxActivityProvider> logger, TimeProvider timeProvider)
     {
@@ -82,12 +83,23 @@ public sealed class XboxActivityProvider : IActivityProvider, IAchievementReader
             profile.LastOnline = PresenceStatus.Latest(presence?.LastSeen, games.Max(game => game.LastPlayed));
         }
 
+        // Xbox gives minutes only when asked per title, so the rest of the library is read once per
+        // start (until it works), as the starting totals of games that may be played again.
+        var knownTotals = withMinutes;
+        var others = games.Except(withMinutes).ToList();
+        if (!_readKnownTotals && others.Count > 0 && !string.IsNullOrWhiteSpace(xuid))
+        {
+            _readKnownTotals = await FillLifetimeMinutes(client, xuid, others, cancellationToken).ConfigureAwait(false);
+            knownTotals = games;
+        }
+
         var historyStart = AchievementSync.HistoryStart(_timeProvider.GetUtcNow().UtcDateTime);
 
         return new ActivityPollResult
         {
             Entries = entries,
             Played = played,
+            KnownTotals = knownTotals.Where(entry => entry.LifetimeMinutes.HasValue).ToList(),
             Titles = games.Where(game => game.LastPlayed >= historyStart).ToList(),
             AchievementTitles = titles.EnumerateArray().Select(ToAchievementTitle).OfType<AchievementTitle>().ToList(),
             Profile = profile,
@@ -447,8 +459,8 @@ public sealed class XboxActivityProvider : IActivityProvider, IAchievementReader
         _ => 3
     };
 
-    /// <summary>Fills LifetimeMinutes from the MinutesPlayed stat. A failure here is logged and leaves the minutes unknown.</summary>
-    private async Task FillLifetimeMinutes(HttpClient client, string xuid, List<ActivityEntry> entries, CancellationToken cancellationToken)
+    /// <summary>Fills LifetimeMinutes from the MinutesPlayed stat. A failure here is logged and leaves the minutes unknown; returns whether it worked.</summary>
+    private async Task<bool> FillLifetimeMinutes(HttpClient client, string xuid, List<ActivityEntry> entries, CancellationToken cancellationToken)
     {
         try
         {
@@ -463,16 +475,27 @@ public sealed class XboxActivityProvider : IActivityProvider, IAchievementReader
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
             using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
 
-            var minutesByTitle = ReadMinutesPlayed(Unwrap(document.RootElement));
+            var content = Unwrap(document.RootElement);
+            // Xbox Live's throttle reply comes back as a 200 without any stats.
+            if (!TryGetProperty(content, "statlistscollection", out _))
+            {
+                _logger.LogWarning("OpenXBL returned no Xbox minutes played (possibly rate-limited); they stay unknown for this poll.");
+                return false;
+            }
+
+            var minutesByTitle = ReadMinutesPlayed(content);
             foreach (var entry in entries)
             {
                 if (minutesByTitle.TryGetValue(entry.TitleId, out var minutes))
                     entry.LifetimeMinutes = minutes;
             }
+
+            return true;
         }
         catch (Exception exception) when ((exception is HttpRequestException or JsonException or TaskCanceledException) && !cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning(exception, "Reading Xbox minutes played failed; showing last-played dates only.");
+            return false;
         }
     }
 
