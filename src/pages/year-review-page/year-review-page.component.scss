@@ -571,8 +571,12 @@ $platforms: (
         }
     }
 
+    // Blurred so the text reads clearly; enlarged so the blur's faded edges fall outside the tile.
     &__art {
         @include tile-art;
+
+        filter: blur(4px);
+        transform: scale(1.12);
     }
 
     &__text {
@@ -722,6 +726,11 @@ $compare-average: rgba(255, 255, 255, 0.3);
     display: grid;
     gap: 4px;
     min-width: 0;
+
+    // Your own time with no average beside it: just the figure, at the top of its column.
+    &--alone {
+        align-content: start;
+    }
 
     &__label,
     &__detail {

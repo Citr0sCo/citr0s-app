@@ -72,9 +72,9 @@ public class CommunityGame
     public double? Completion { get; set; }
     /// <summary>The average player's share of the set, 0-100.</summary>
     public double? AverageCompletion { get; set; }
-    /// <summary>The owner's lifetime minutes; null without a playtime comparison.</summary>
+    /// <summary>The owner's lifetime minutes on any platform; null when it reports none.</summary>
     public int? LifetimeMinutes { get; set; }
-    /// <summary>The average Steam owner's lifetime minutes.</summary>
+    /// <summary>The average Steam owner's lifetime minutes; null without a playtime comparison.</summary>
     public int? AverageMinutes { get; set; }
     /// <summary>The median Steam owner's lifetime minutes, when known.</summary>
     public int? MedianMinutes { get; set; }

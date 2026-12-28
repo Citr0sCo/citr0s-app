@@ -75,14 +75,17 @@ public sealed class YearReviewsTests
         _context.PlaytimeHours.Add(new PlaytimeHourRecord { Platform = ActivityPlatform.Steam, TitleId = "20", HourStart = new DateTime(2026, 12, 18, 20, 0, 0, DateTimeKind.Utc), Minutes = 30 });
         _context.PlaytimeSnapshots.AddRange(
             new PlaytimeSnapshotRecord { Platform = ActivityPlatform.Steam, TitleId = "20", Title = "Dirt Town", LifetimeMinutes = 700, CapturedAt = Now.AddDays(-2) },
-            new PlaytimeSnapshotRecord { Platform = ActivityPlatform.Steam, TitleId = "20", Title = "Dirt Town", LifetimeMinutes = 730, CapturedAt = Now.AddDays(-1) });
+            new PlaytimeSnapshotRecord { Platform = ActivityPlatform.Steam, TitleId = "20", Title = "Dirt Town", LifetimeMinutes = 730, CapturedAt = Now.AddDays(-1) },
+            new PlaytimeSnapshotRecord { Platform = ActivityPlatform.Psn, TitleId = "PPSA1", Title = "GTA VI", LifetimeMinutes = 8755, CapturedAt = Now.AddDays(-1) },
+            // Another platform's game with the same ID.
+            new PlaytimeSnapshotRecord { Platform = ActivityPlatform.Xbox, TitleId = "20", Title = "Other", LifetimeMinutes = 9999, CapturedAt = Now.AddDays(-1) });
         await _context.SaveChangesAsync();
 
         var community = (await _reviews.Get(2026, Now, CancellationToken.None))!.Community!;
 
         Assert.That(community.Games.Select(game => (game.Title, game.Completion, game.AverageCompletion, game.LifetimeMinutes, game.AverageMinutes)), Is.EqualTo(new[]
         {
-            ("GTA VI", (double?)20, (double?)12, (int?)null, (int?)null),
+            ("GTA VI", (double?)20, (double?)12, (int?)8755, (int?)null),
             ("Dirt Town", null, null, 730, 600)
         }));
         Assert.That((community.CompletionAboveAverage, community.PlaytimeAboveAverage), Is.EqualTo((1, 1)));

@@ -289,7 +289,7 @@
             </div>
         }
 
-        <!-- Against other players: completion from the platforms' global unlock rates, Steam playtime from SteamSpy. -->
+        <!-- Against other players: completion from the platforms' global unlock rates, average Steam playtime from SteamSpy. -->
         @if (review.community; as community) {
             <section class="stat-grid" aria-label="Compared with other players">
                 @if (community.completionCompared > 0) {
@@ -325,7 +325,7 @@
             @if (community.games.length > 0) {
                 <section class="review-card" aria-labelledby="community-heading">
                     <h2 class="review-card__title" id="community-heading">You vs the average player</h2>
-                    <p class="review-card__lead">How much of each game you've completed, from each platform's global unlock rates, and lifetime Steam playtime from SteamSpy's estimates.</p>
+                    <p class="review-card__lead">How much of each game you've completed, from each platform's global unlock rates, and how long you've played it. Only Steam games have an average playtime, from SteamSpy's estimates.</p>
                     <div class="compare-legend" aria-hidden="true">
                         <span class="compare-legend__key compare-legend__key--you">You</span>
                         <span class="compare-legend__key compare-legend__key--average">Average player</span>
@@ -373,6 +373,12 @@
                                             @if (game.medianMinutes !== null) {
                                                 <small class="comparison__detail">Half of owners play under {{ formatMinutes(game.medianMinutes) }}</small>
                                             }
+                                        </div>
+                                    } @else if (game.lifetimeMinutes !== null) {
+                                        <div class="comparison comparison--alone">
+                                            <small class="comparison__label">Lifetime playtime</small>
+                                            <span class="comparison__value">{{ formatMinutes(game.lifetimeMinutes) }}</span>
+                                            <small class="comparison__detail">{{ getPlatformName(game.platform) }} shares no average to compare with</small>
                                         </div>
                                     }
                                 </div>

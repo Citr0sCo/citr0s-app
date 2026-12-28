@@ -111,7 +111,7 @@ export interface ICommunityGame {
     /** The owner's and the average player's share of the achievements, 0-100. */
     completion: number | null;
     averageCompletion: number | null;
-    /** Lifetime minutes: the owner's, and the average and median Steam owner's (SteamSpy). */
+    /** Lifetime minutes: the owner's on any platform, and the average and median Steam owner's (SteamSpy). */
     lifetimeMinutes: number | null;
     averageMinutes: number | null;
     medianMinutes: number | null;

@@ -201,7 +201,8 @@ public static class YearReviewBuilder
 
     /// <summary>
     /// Sets each game played in the year against other players: its completion against the average
-    /// player's (every platform), and its lifetime playtime against the average Steam owner's.
+    /// player's (every platform), and its lifetime playtime against the average Steam owner's. Other
+    /// platforms publish no average playtime, so their games only carry the owner's own.
     /// </summary>
     private static CommunitySummary? BuildCommunity(
         List<PlayedGame> games,
@@ -226,9 +227,9 @@ public static class YearReviewBuilder
             var set = setsById.GetValueOrDefault((game.Platform, game.TitleId))
                 ?? setsByName.GetValueOrDefault((game.Platform, TitleNames.ForMatching(game.Title)));
             titles.TryGetValue((game.Platform, game.TitleId), out var title);
-            var hasPlaytime = title?.CommunityAverageMinutes is > 0
-                && community.LifetimeMinutes.TryGetValue((game.Platform, game.TitleId), out var lifetime) && lifetime > 0;
-            if (set == null && !hasPlaytime)
+            int? lifetime = community.LifetimeMinutes.TryGetValue((game.Platform, game.TitleId), out var minutes) && minutes > 0 ? minutes : null;
+            var hasAverage = lifetime != null && title?.CommunityAverageMinutes is > 0;
+            if (set == null && !hasAverage)
                 continue;
 
             var item = new CommunityGame
@@ -237,7 +238,8 @@ public static class YearReviewBuilder
                 TitleId = game.TitleId,
                 Title = game.Title,
                 ImageUrl = game.ImageUrl,
-                ArtUrl = game.ArtUrl
+                ArtUrl = game.ArtUrl,
+                LifetimeMinutes = lifetime
             };
             if (set != null)
             {
@@ -246,9 +248,8 @@ public static class YearReviewBuilder
                 item.Completion = Math.Min(100, 100.0 * set.UnlockedCount!.Value / set.AchievementCount!.Value);
                 item.AverageCompletion = set.AverageCompletion;
             }
-            if (hasPlaytime)
+            if (hasAverage)
             {
-                item.LifetimeMinutes = community.LifetimeMinutes[(game.Platform, game.TitleId)];
                 item.AverageMinutes = title!.CommunityAverageMinutes;
                 item.MedianMinutes = title.CommunityMedianMinutes;
             }
@@ -260,7 +261,7 @@ public static class YearReviewBuilder
             return null;
 
         var withCompletion = compared.Where(game => game.Completion != null).ToList();
-        var withPlaytime = compared.Where(game => game.LifetimeMinutes != null).ToList();
+        var withPlaytime = compared.Where(game => game.AverageMinutes != null).ToList();
         return new CommunitySummary
         {
             Games = compared.Take(CommunityGameCount).ToList(),

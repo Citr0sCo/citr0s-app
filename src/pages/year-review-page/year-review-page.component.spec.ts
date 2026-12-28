@@ -69,7 +69,7 @@ describe('YearReviewPageComponent', () => {
                 {
                     platform: 'psn', titleId: 'NPWR1', title: 'Astro Bot', imageUrl: null, artUrl: null,
                     unlocked: 1, achievementCount: 40, completion: 2.5, averageCompletion: 30,
-                    lifetimeMinutes: null, averageMinutes: null, medianMinutes: null
+                    lifetimeMinutes: 43, averageMinutes: null, medianMinutes: null
                 }
             ],
             completionCompared: 2,
@@ -323,6 +323,9 @@ describe('YearReviewPageComponent', () => {
             expect(hades.textContent).toContain('32 of 50 unlocked');
             expect(hades.textContent).toContain('Half of owners play under 40h');
             expect(charts(astro)).toEqual(['Completion: you 2.5%, the average player 30%']);
+            // Only Steam has an average playtime; the time played shows on every platform.
+            expect(astro.querySelector('.comparison--alone')?.textContent).toContain('43m');
+            expect(astro.querySelector('.comparison--alone')?.textContent).toContain('PlayStation shares no average to compare with');
             expect(astro.querySelector('.compare-list__cover--placeholder')).not.toBeNull();
         });
 

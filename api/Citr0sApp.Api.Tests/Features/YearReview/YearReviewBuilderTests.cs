@@ -210,7 +210,7 @@ public sealed class YearReviewBuilderTests
                 Set(ActivityPlatform.Psn, "NPWR2", "GTA VI", 40, 0, 30),
                 Set(ActivityPlatform.Xbox, "77", "Unplayed", 10, 10, 50)
             },
-            LifetimeMinutes = new Dictionary<(string, string), int> { [(ActivityPlatform.Steam, "20")] = 900 }
+            LifetimeMinutes = new Dictionary<(string, string), int> { [(ActivityPlatform.Steam, "20")] = 900, [(ActivityPlatform.Xbox, "9")] = 43 }
         };
         var hours = new[] { Hour(ActivityPlatform.Steam, "20", Utc(2026, 5, 1, 20), 60), Hour(ActivityPlatform.Xbox, "9", Utc(2026, 5, 2, 20), 30) };
         var unlocks = new[]
@@ -231,7 +231,8 @@ public sealed class YearReviewBuilderTests
             ("GTA VI", 2, 50, 4, 10)
         }));
         Assert.That((result.Games[0].LifetimeMinutes, result.Games[0].AverageMinutes, result.Games[0].MedianMinutes), Is.EqualTo(((int?)900, (int?)600, (int?)300)));
-        Assert.That(result.Games[1].LifetimeMinutes, Is.Null, "Only Steam has community playtime.");
+        Assert.That((result.Games[1].LifetimeMinutes, result.Games[1].AverageMinutes), Is.EqualTo(((int?)43, (int?)null)), "Only Steam has an average, but the owner's time shows anyway.");
+        Assert.That(result.Games[2].LifetimeMinutes, Is.Null, "No total reported.");
         Assert.That((result.CompletionCompared, result.CompletionAboveAverage, result.PlaytimeCompared, result.PlaytimeAboveAverage), Is.EqualTo((3, 1, 1, 1)));
 
         // Only this year's unlocks with a known rate: 5% and 40%.
