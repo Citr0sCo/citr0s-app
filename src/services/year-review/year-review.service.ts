@@ -2,7 +2,7 @@ import {inject, Injectable} from "@angular/core";
 import {HttpClient} from "@angular/common/http";
 import {map, Observable} from "rxjs";
 import {environment} from "../../environments/environment";
-import {ActivityPlatform} from "../activity/types/activity-feed.type";
+import {ActivityPlatform, ITimeToBeat} from "../activity/types/activity-feed.type";
 import {IAchievementSummary, ICommunitySummary, IGameMinutes, IGameSummary, IPlatformMinutes, IPlaytimeSummary, IYearReview, IYearReviewYears, Weekday} from "./types/year-review.type";
 
 /* The API keeps .NET's PascalCase names; these are its shapes, loosely typed and mapped below. */
@@ -51,7 +51,8 @@ export class YearReviewService {
                 averageCompletion: game['AverageCompletion'] ?? null,
                 lifetimeMinutes: game['LifetimeMinutes'] ?? null,
                 averageMinutes: game['AverageMinutes'] ?? null,
-                medianMinutes: game['MedianMinutes'] ?? null
+                medianMinutes: game['MedianMinutes'] ?? null,
+                timeToBeat: YearReviewService.mapTimeToBeat(game['TimeToBeat'])
             })),
             completionCompared: community['CompletionCompared'] ?? 0,
             completionAboveAverage: community['CompletionAboveAverage'] ?? 0,
@@ -62,6 +63,15 @@ export class YearReviewService {
             rareBelowPercent: community['RareBelowPercent'] ?? 10,
             averageUnlockRarity: community['AverageUnlockRarity'] ?? null
         };
+    }
+
+    private static mapTimeToBeat(times: Json | null | undefined): ITimeToBeat | null {
+        return times ? {
+            mainMinutes: times['MainMinutes'] ?? null,
+            extrasMinutes: times['ExtrasMinutes'] ?? null,
+            completionistMinutes: times['CompletionistMinutes'] ?? null,
+            submissions: times['Submissions'] ?? 0
+        } : null;
     }
 
     private static mapGames(games: Json): IGameSummary {

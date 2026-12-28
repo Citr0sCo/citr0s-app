@@ -64,12 +64,12 @@ describe('YearReviewPageComponent', () => {
                 {
                     platform: 'steam', titleId: '1', title: 'Hades II', imageUrl: 'https://img/hades.png', artUrl: null,
                     unlocked: 32, achievementCount: 50, completion: 64, averageCompletion: 18.4,
-                    lifetimeMinutes: 1500, averageMinutes: 6000, medianMinutes: 2400
+                    lifetimeMinutes: 1500, averageMinutes: 6000, medianMinutes: 2400, timeToBeat: null
                 },
                 {
                     platform: 'psn', titleId: 'NPWR1', title: 'Astro Bot', imageUrl: null, artUrl: null,
                     unlocked: 1, achievementCount: 40, completion: 2.5, averageCompletion: 30,
-                    lifetimeMinutes: 43, averageMinutes: null, medianMinutes: null
+                    lifetimeMinutes: 43, averageMinutes: null, medianMinutes: null, timeToBeat: null
                 }
             ],
             completionCompared: 2,
@@ -327,6 +327,22 @@ describe('YearReviewPageComponent', () => {
             expect(astro.querySelector('.comparison--alone')?.textContent).toContain('43m');
             expect(astro.querySelector('.comparison--alone')?.textContent).toContain('PlayStation shares no average to compare with');
             expect(astro.querySelector('.compare-list__cover--placeholder')).not.toBeNull();
+        });
+
+        it('should set games without an average against their time to beat', async () => {
+            const [hades, astro] = review.community!.games;
+            const zelda = {
+                ...astro, platform: 'nintendo' as const, titleId: 'z', title: 'Ocarina of Time', completion: null, averageCompletion: null,
+                lifetimeMinutes: 450, timeToBeat: {mainMinutes: 1800, extrasMinutes: null, completionistMinutes: 2120, submissions: 5}
+            };
+            await create([2026], '/year-in-review', {...review, community: {...review.community!, games: [hades, zelda]}});
+            const chart = rows()[1].querySelector('.comparison') as HTMLElement;
+
+            expect(rows()[1].querySelectorAll('.comparison').length).toBe(1);
+            expect(chart.getAttribute('aria-label')).toBe('Time to beat, main story: you have played 7.5h since tracking began, players take 30h');
+            expect(chart.querySelector('.comparison__detail')?.textContent).toBe('Main story 30h · completionist 35h · 5 IGDB players · yours since tracking began');
+            expect(Array.from(chart.querySelectorAll<HTMLElement>('.comparison__bar')).map((bar) => bar.style.width)).toEqual(['25%', '100%']);
+            expect((harness.routeNativeElement as HTMLElement).querySelector('.compare-legend')?.textContent).toContain('or time to beat');
         });
 
         it('should scale both playtime bars to the longer of the two', async () => {

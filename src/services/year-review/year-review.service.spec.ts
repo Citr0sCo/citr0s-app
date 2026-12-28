@@ -142,7 +142,7 @@ describe('YearReviewService', () => {
                 Community: {
                     Games: [
                         {Platform: 'steam', TitleId: '1', Title: 'Hades II', ImageUrl: 'https://img/h.png', ArtUrl: null, Unlocked: 32, AchievementCount: 50, Completion: 64, AverageCompletion: 18.4, LifetimeMinutes: 1500, AverageMinutes: 6000, MedianMinutes: 2400},
-                        {Platform: 'psn', TitleId: 'NPWR1', Title: 'Astro Bot'}
+                        {Platform: 'psn', TitleId: 'NPWR1', Title: 'Astro Bot', TimeToBeat: {MainMinutes: 700, Submissions: 5}}
                     ],
                     CompletionCompared: 2, CompletionAboveAverage: 1, PlaytimeCompared: 1, PlaytimeAboveAverage: 0,
                     UnlocksWithRarity: 13, RareUnlocks: 4, RareBelowPercent: 10, AverageUnlockRarity: 21.37
@@ -152,8 +152,8 @@ describe('YearReviewService', () => {
 
         expect(review?.community).toEqual({
             games: [
-                {platform: 'steam', titleId: '1', title: 'Hades II', imageUrl: 'https://img/h.png', artUrl: null, unlocked: 32, achievementCount: 50, completion: 64, averageCompletion: 18.4, lifetimeMinutes: 1500, averageMinutes: 6000, medianMinutes: 2400},
-                {platform: 'psn', titleId: 'NPWR1', title: 'Astro Bot', imageUrl: null, artUrl: null, unlocked: null, achievementCount: null, completion: null, averageCompletion: null, lifetimeMinutes: null, averageMinutes: null, medianMinutes: null}
+                {platform: 'steam', titleId: '1', title: 'Hades II', imageUrl: 'https://img/h.png', artUrl: null, unlocked: 32, achievementCount: 50, completion: 64, averageCompletion: 18.4, lifetimeMinutes: 1500, averageMinutes: 6000, medianMinutes: 2400, timeToBeat: null},
+                {platform: 'psn', titleId: 'NPWR1', title: 'Astro Bot', imageUrl: null, artUrl: null, unlocked: null, achievementCount: null, completion: null, averageCompletion: null, lifetimeMinutes: null, averageMinutes: null, medianMinutes: null, timeToBeat: {mainMinutes: 700, extrasMinutes: null, completionistMinutes: null, submissions: 5}}
             ],
             completionCompared: 2, completionAboveAverage: 1, playtimeCompared: 1, playtimeAboveAverage: 0,
             unlocksWithRarity: 13, rareUnlocks: 4, rareBelowPercent: 10, averageUnlockRarity: 21.37

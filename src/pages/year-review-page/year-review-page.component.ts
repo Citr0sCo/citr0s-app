@@ -5,6 +5,7 @@ import {YearReviewService} from "../../services/year-review/year-review.service"
 import {formatPlaytime} from "../../services/year-review/format-playtime";
 import {ICommunityGame, IGameMinutes, IPlatformMinutes, IPlayedGame, IYearReview, Weekday} from "../../services/year-review/types/year-review.type";
 import {ActivityPlatform} from "../../services/activity/types/activity-feed.type";
+import {describeTimeToBeat, getTimeToBeatTarget, ITimeToBeatTarget, summariseTimeToBeat} from "../../services/activity/time-to-beat";
 import {IChartDatum, IChartPart} from "../../core/charts/chart.types";
 import {ArtPaletteService, FALLBACK_ART_COLOUR} from "../../core/game-art/art-palette.service";
 
@@ -139,9 +140,26 @@ export class YearReviewPageComponent implements OnInit, OnDestroy {
         return `Lifetime playtime: you ${this.formatMinutes(game.lifetimeMinutes ?? 0)}, the average owner ${this.formatMinutes(game.averageMinutes ?? 0)}`;
     }
 
+    public hasAnyTimeToBeat(): boolean {
+        return (this.review?.community?.games ?? []).some((game) => this.getTimeToBeatTarget(game) !== null);
+    }
+
+    public getTimeToBeatTarget(game: ICommunityGame): ITimeToBeatTarget | null {
+        return getTimeToBeatTarget(game.timeToBeat, game.lifetimeMinutes);
+    }
+
+    /** Nintendo reports no lifetime total: its playtime is what the dashboard has tracked. */
+    public getTimeToBeatSummary(game: ICommunityGame, target: ITimeToBeatTarget): string {
+        return summariseTimeToBeat(game.lifetimeMinutes ?? 0, target, game.platform === 'nintendo');
+    }
+
+    public getTimeToBeatDetail(game: ICommunityGame): string {
+        return `${describeTimeToBeat(game.timeToBeat!)}${game.platform === 'nintendo' ? ' · yours since tracking began' : ''}`;
+    }
+
     /** Both playtime bars share one scale: the longer of the two fills the row. */
-    public getPlaytimeWidth(game: ICommunityGame, minutes: number): number {
-        const longest = Math.max(game.lifetimeMinutes ?? 0, game.averageMinutes ?? 0);
+    public getPlaytimeWidth(game: ICommunityGame, minutes: number, other: number | null = game.averageMinutes): number {
+        const longest = Math.max(game.lifetimeMinutes ?? 0, other ?? 0);
         return longest > 0 ? minutes / longest * 100 : 0;
     }
 

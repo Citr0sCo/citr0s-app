@@ -1,4 +1,4 @@
-import {ActivityPlatform} from "../../activity/types/activity-feed.type";
+import {ActivityPlatform, ITimeToBeat} from "../../activity/types/activity-feed.type";
 
 /** Monday first, as the API sends them. JavaScript's 0 = Sunday numbering. */
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -115,6 +115,8 @@ export interface ICommunityGame {
     lifetimeMinutes: number | null;
     averageMinutes: number | null;
     medianMinutes: number | null;
+    /** IGDB's time to beat, for games with lifetime minutes but no average. */
+    timeToBeat: ITimeToBeat | null;
 }
 
 export interface ICommunitySummary {

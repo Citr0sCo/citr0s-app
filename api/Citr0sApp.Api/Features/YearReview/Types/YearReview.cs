@@ -1,3 +1,5 @@
+using Citr0sApp.Api.Features.Activity.Types;
+
 namespace Citr0sApp.Api.Features.YearReview.Types;
 
 /// <summary>
@@ -78,6 +80,8 @@ public class CommunityGame
     public int? AverageMinutes { get; set; }
     /// <summary>The median Steam owner's lifetime minutes, when known.</summary>
     public int? MedianMinutes { get; set; }
+    /// <summary>How long IGDB's players take to beat it, for a game with lifetime minutes but no average to set them against.</summary>
+    public TimeToBeat? TimeToBeat { get; set; }
 }
 
 public class GameSummary

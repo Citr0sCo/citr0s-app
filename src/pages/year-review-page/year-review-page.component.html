@@ -325,10 +325,10 @@
             @if (community.games.length > 0) {
                 <section class="review-card" aria-labelledby="community-heading">
                     <h2 class="review-card__title" id="community-heading">You vs the average player</h2>
-                    <p class="review-card__lead">How much of each game you've completed, from each platform's global unlock rates, and how long you've played it. Only Steam games have an average playtime, from SteamSpy's estimates.</p>
+                    <p class="review-card__lead">How much of each game you've completed, from each platform's global unlock rates, and how long you've played it. Only Steam games have an average playtime, from SteamSpy's estimates; other games are set against how long IGDB's players take to beat them, when known.</p>
                     <div class="compare-legend" aria-hidden="true">
                         <span class="compare-legend__key compare-legend__key--you">You</span>
-                        <span class="compare-legend__key compare-legend__key--average">Average player</span>
+                        <span class="compare-legend__key compare-legend__key--average">Average player{{ hasAnyTimeToBeat() ? ', or time to beat' : '' }}</span>
                     </div>
                     <ul class="compare-list">
                         @for (game of community.games; track game.platform + game.titleId) {
@@ -373,6 +373,19 @@
                                             @if (game.medianMinutes !== null) {
                                                 <small class="comparison__detail">Half of owners play under {{ formatMinutes(game.medianMinutes) }}</small>
                                             }
+                                        </div>
+                                    } @else if (getTimeToBeatTarget(game); as target) {
+                                        <div class="comparison comparison--time-to-beat" role="img" [attr.aria-label]="getTimeToBeatSummary(game, target)">
+                                            <small class="comparison__label">Time to beat · {{ target.label }}</small>
+                                            <span class="comparison__row">
+                                                <span class="comparison__track"><span class="comparison__bar comparison__bar--you" [style.width.%]="getPlaytimeWidth(game, game.lifetimeMinutes ?? 0, target.minutes)"></span></span>
+                                                <span class="comparison__value">{{ formatMinutes(game.lifetimeMinutes ?? 0) }}</span>
+                                            </span>
+                                            <span class="comparison__row">
+                                                <span class="comparison__track"><span class="comparison__bar comparison__bar--average" [style.width.%]="getPlaytimeWidth(game, target.minutes, target.minutes)"></span></span>
+                                                <span class="comparison__value">{{ formatMinutes(target.minutes) }}</span>
+                                            </span>
+                                            <small class="comparison__detail">{{ getTimeToBeatDetail(game) }}</small>
                                         </div>
                                     } @else if (game.lifetimeMinutes !== null) {
                                         <div class="comparison comparison--alone">

@@ -654,6 +654,8 @@ $compare-average: rgba(255, 255, 255, 0.3);
 
 .compare-list {
     display: grid;
+    // As in the game list: long titles shorten instead of widening the rows past the card.
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
     margin: 0;
     padding: 0;
@@ -724,13 +726,9 @@ $compare-average: rgba(255, 255, 255, 0.3);
 
 .comparison {
     display: grid;
+    align-content: start;
     gap: 4px;
     min-width: 0;
-
-    // Your own time with no average beside it: just the figure, at the top of its column.
-    &--alone {
-        align-content: start;
-    }
 
     &__label,
     &__detail {

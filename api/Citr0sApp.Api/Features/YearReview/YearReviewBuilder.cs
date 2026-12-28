@@ -1,5 +1,6 @@
 using Citr0sApp.Api.Data.Records;
 using Citr0sApp.Api.Features.Activity;
+using Citr0sApp.Api.Features.Activity.Types;
 using Citr0sApp.Api.Features.YearReview.Types;
 
 namespace Citr0sApp.Api.Features.YearReview;
@@ -202,7 +203,7 @@ public static class YearReviewBuilder
     /// <summary>
     /// Sets each game played in the year against other players: its completion against the average
     /// player's (every platform), and its lifetime playtime against the average Steam owner's. Other
-    /// platforms publish no average playtime, so their games only carry the owner's own.
+    /// platforms publish no average playtime, so their games get IGDB's time to beat instead, when known.
     /// </summary>
     private static CommunitySummary? BuildCommunity(
         List<PlayedGame> games,
@@ -229,7 +230,8 @@ public static class YearReviewBuilder
             titles.TryGetValue((game.Platform, game.TitleId), out var title);
             int? lifetime = community.LifetimeMinutes.TryGetValue((game.Platform, game.TitleId), out var minutes) && minutes > 0 ? minutes : null;
             var hasAverage = lifetime != null && title?.CommunityAverageMinutes is > 0;
-            if (set == null && !hasAverage)
+            var timeToBeat = lifetime != null && !hasAverage ? TimeToBeat.From(title) : null;
+            if (set == null && !hasAverage && timeToBeat == null)
                 continue;
 
             var item = new CommunityGame
@@ -239,7 +241,8 @@ public static class YearReviewBuilder
                 Title = game.Title,
                 ImageUrl = game.ImageUrl,
                 ArtUrl = game.ArtUrl,
-                LifetimeMinutes = lifetime
+                LifetimeMinutes = lifetime,
+                TimeToBeat = timeToBeat
             };
             if (set != null)
             {

@@ -240,6 +240,38 @@ public sealed class YearReviewBuilderTests
     }
 
     [Test]
+    public void ComparesWithTheTimeToBeatOnlyWithoutAnAveragePlaytime()
+    {
+        var titles = new Dictionary<(string, string), GameTitleRecord>
+        {
+            [(ActivityPlatform.Steam, "20")] = Title(ActivityPlatform.Steam, "20", "Dirt Town", null),
+            [(ActivityPlatform.Nintendo, "zelda")] = Title(ActivityPlatform.Nintendo, "zelda", "Ocarina of Time", null),
+            [(ActivityPlatform.Nintendo, "untimed")] = Title(ActivityPlatform.Nintendo, "untimed", "Untimed", null)
+        };
+        titles[(ActivityPlatform.Steam, "20")].CommunityAverageMinutes = 600;
+        titles[(ActivityPlatform.Steam, "20")].TimeToBeatMainMinutes = 300;
+        titles[(ActivityPlatform.Nintendo, "zelda")].TimeToBeatMainMinutes = 1800;
+        titles[(ActivityPlatform.Nintendo, "zelda")].TimeToBeatSubmissions = 5;
+        var community = new CommunityData { LifetimeMinutes = titles.Keys.ToDictionary(key => key, _ => 75) };
+        var hours = new[]
+        {
+            Hour(ActivityPlatform.Steam, "20", Utc(2026, 5, 1, 20), 50),
+            Hour(ActivityPlatform.Nintendo, "zelda", Utc(2026, 5, 2, 20), 40),
+            Hour(ActivityPlatform.Nintendo, "untimed", Utc(2026, 5, 3, 20), 30)
+        };
+
+        var result = YearReviewBuilder.Build(2026, London, hours, titles, Array.Empty<AchievementUnlockRecord>(), Now, null, community).Community!;
+
+        // The untimed game has neither achievements, an average nor a time to beat: nothing to compare.
+        Assert.That(result.Games.Select(game => (game.Title, game.LifetimeMinutes, game.AverageMinutes, game.TimeToBeat?.MainMinutes, game.TimeToBeat?.Submissions)), Is.EqualTo(new[]
+        {
+            ("Dirt Town", (int?)75, (int?)600, (int?)null, (int?)null),
+            ("Ocarina of Time", 75, null, 1800, 5)
+        }));
+        Assert.That((result.PlaytimeCompared, result.PlaytimeAboveAverage), Is.EqualTo((1, 0)), "A time to beat is not an average.");
+    }
+
+    [Test]
     public void HasNoCommunitySectionWithoutAnythingToCompare()
     {
         var titles = new Dictionary<(string, string), GameTitleRecord>(Titles);
