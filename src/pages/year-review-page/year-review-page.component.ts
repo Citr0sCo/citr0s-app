@@ -30,6 +30,12 @@ export interface IPlatformShare {
     valueLabel: string;
 }
 
+export interface IMonthTopPlatform {
+    month: string;
+    platform: ActivityPlatform;
+    share: number;
+}
+
 @Component({
     selector: 'year-review-page',
     templateUrl: './year-review-page.component.html',
@@ -263,6 +269,18 @@ export class YearReviewPageComponent implements OnInit, OnDestroy {
         return (this.review?.playtime?.months ?? [])
             .filter((month) => month.topGame !== null)
             .map((month) => ({month: MONTHS[month.month - 1], game: month.topGame as IGameMinutes}));
+    }
+
+    /** The platform with the most playtime each month, as a share of that month's platform time. */
+    public getMonthTopPlatforms(): IMonthTopPlatform[] {
+        return (this.review?.playtime?.months ?? [])
+            .map((month) => {
+                const platforms = month.platforms.filter((platform) => platform.minutes > 0);
+                const total = platforms.reduce((sum, platform) => sum + platform.minutes, 0);
+                const top = platforms.reduce<IPlatformMinutes | null>((best, platform) => !best || platform.minutes > best.minutes ? platform : best, null);
+                return top && total > 0 ? {month: MONTHS[month.month - 1], platform: top.platform, share: top.minutes / total} : null;
+            })
+            .filter((item): item is IMonthTopPlatform => item !== null);
     }
 
     public getWeekdayPlaytime(): IChartDatum[] {

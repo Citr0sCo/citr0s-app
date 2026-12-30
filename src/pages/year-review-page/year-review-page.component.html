@@ -202,6 +202,23 @@
                         }
                     </ul>
                 }
+                @if (getMonthTopPlatforms().length > 0) {
+                    <h3 class="review-card__subtitle">Top platform each month</h3>
+                    <ul class="month-platforms">
+                        @for (item of getMonthTopPlatforms(); track item.month) {
+                            <li class="month-platforms__item month-platforms__item--{{ item.platform }}">
+                                <small class="month-platforms__month">{{ item.month }}</small>
+                                <span class="month-platforms__body">
+                                    <span class="month-platforms__logo"><i [class]="getPlatformIcon(item.platform)" aria-hidden="true"></i></span>
+                                    <span class="month-platforms__text">
+                                        <strong class="month-platforms__name">{{ getPlatformName(item.platform) }}</strong>
+                                        <small class="month-platforms__share">{{ formatShare(item.share) }} of playtime</small>
+                                    </span>
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                }
             </section>
 
             <div class="card-pair">

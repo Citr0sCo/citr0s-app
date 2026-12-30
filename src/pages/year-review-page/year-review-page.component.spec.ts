@@ -170,6 +170,19 @@ describe('YearReviewPageComponent', () => {
         expect(tiles[0].querySelector('.month-games__icon')?.classList).toContain('fa-steam-symbol');
     });
 
+    it('should show each month\'s top platform, with its logo, colour and share', async () => {
+        await create();
+        const tiles = (harness.routeNativeElement as HTMLElement).querySelectorAll('.month-platforms__item');
+
+        expect(component.getMonthTopPlatforms()).toEqual([{month: 'December', platform: 'steam', share: 0.75}]);
+        expect(tiles.length).toBe(1);
+        expect(tiles[0].classList).toContain('month-platforms__item--steam');
+        expect(tiles[0].querySelector('.month-platforms__month')?.textContent?.trim()).toBe('December');
+        expect(tiles[0].querySelector('.month-platforms__name')?.textContent?.trim()).toBe('Steam');
+        expect(tiles[0].querySelector('.month-platforms__share')?.textContent?.trim()).toBe('75% of playtime');
+        expect(tiles[0].querySelector('.month-platforms__logo i')?.classList).toContain('fa-steam-symbol');
+    });
+
     it('should colour each game from its art', async () => {
         await create();
         await harness.fixture.whenStable();
