@@ -639,10 +639,11 @@ $platforms: (
     &__item {
         --platform-colour: #{$accent};
 
+        position: relative;
         display: grid;
         gap: 8px;
         min-width: 0;
-        padding: 10px 12px 12px;
+        padding: 34px 12px 12px;
         background: linear-gradient(135deg, color-mix(in srgb, var(--platform-colour) 28%, #17151f), #17151f);
         border: 1px solid color-mix(in srgb, var(--platform-colour) 30%, transparent);
         border-bottom: 3px solid var(--platform-colour);
@@ -656,9 +657,16 @@ $platforms: (
     }
 
     &__month {
-        color: $text-label;
+        position: absolute;
+        top: 8px;
+        left: 8px;
+        z-index: 1;
+        padding: 2px 7px;
+        color: $text;
         font-size: 0.66rem;
         font-weight: 600;
+        background: rgba(10, 9, 14, 0.78);
+        border-radius: 6px;
     }
 
     &__body {
