@@ -275,10 +275,16 @@ export class YearReviewPageComponent implements OnInit, OnDestroy {
     public getMonthTopPlatforms(): IMonthTopPlatform[] {
         return (this.review?.playtime?.months ?? [])
             .map((month) => {
-                const platforms = month.platforms.filter((platform) => platform.minutes > 0);
-                const total = platforms.reduce((sum, platform) => sum + platform.minutes, 0);
-                const top = platforms.reduce<IPlatformMinutes | null>((best, platform) => !best || platform.minutes > best.minutes ? platform : best, null);
-                return top && total > 0 ? {month: MONTHS[month.month - 1], platform: top.platform, share: top.minutes / total} : null;
+                let top: IPlatformMinutes | null = null;
+                let total = 0;
+                for (const platform of month.platforms) {
+                    if (platform.minutes <= 0)
+                        continue;
+                    total += platform.minutes;
+                    if (!top || platform.minutes > top.minutes)
+                        top = platform;
+                }
+                return top ? {month: MONTHS[month.month - 1], platform: top.platform, share: top.minutes / total} : null;
             })
             .filter((item): item is IMonthTopPlatform => item !== null);
     }
