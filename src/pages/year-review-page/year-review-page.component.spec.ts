@@ -170,6 +170,35 @@ describe('YearReviewPageComponent', () => {
         expect(tiles[0].querySelector('.month-games__icon')?.classList).toContain('fa-steam-symbol');
     });
 
+    it('should show each month\'s top platform, with its logo, colour and share', async () => {
+        await create();
+        const tiles = (harness.routeNativeElement as HTMLElement).querySelectorAll('.month-platforms__item');
+
+        expect(component.getMonthTopPlatforms()).toEqual([{month: 'December', platform: 'steam', share: 0.75}]);
+        expect(tiles.length).toBe(1);
+        expect(tiles[0].classList).toContain('month-platforms__item--steam');
+        expect(tiles[0].querySelector('.month-platforms__month')?.textContent?.trim()).toBe('December');
+        expect(tiles[0].querySelector('.month-platforms__name')?.textContent?.trim()).toBe('Steam');
+        expect(tiles[0].querySelector('.month-platforms__share')?.textContent?.trim()).toBe('75% of playtime');
+        expect(tiles[0].querySelector('.month-platforms__logo i')?.classList).toContain('fa-steam-symbol');
+    });
+
+    it('should pick the platform with the most time and ignore months without playtime', async () => {
+        const months = [
+            {month: 1, minutes: 0, gamesPlayed: 0, topGame: null, platforms: []},
+            {month: 2, minutes: 1000, gamesPlayed: 3, topGame: null, platforms: [
+                {platform: 'psn' as const, minutes: 200, gamesPlayed: 1},
+                {platform: 'xbox' as const, minutes: 0, gamesPlayed: 0},
+                {platform: 'steam' as const, minutes: 600, gamesPlayed: 1},
+                {platform: 'nintendo' as const, minutes: 200, gamesPlayed: 1}
+            ]},
+            {month: 3, minutes: 0, gamesPlayed: 0, topGame: null, platforms: [{platform: 'xbox' as const, minutes: 0, gamesPlayed: 0}]}
+        ];
+        await create([2026], '/year-in-review', {...review, playtime: {...review.playtime!, months}});
+
+        expect(component.getMonthTopPlatforms()).toEqual([{month: 'February', platform: 'steam', share: 0.6}]);
+    });
+
     it('should colour each game from its art', async () => {
         await create();
         await harness.fixture.whenStable();
