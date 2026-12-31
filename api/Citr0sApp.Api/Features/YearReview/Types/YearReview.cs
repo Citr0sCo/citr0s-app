@@ -223,6 +223,20 @@ public class MonthPlaytime
 
     /// <summary>The month's minutes per platform, most played first.</summary>
     public List<PlatformMinutes> Platforms { get; set; } = new();
+
+    /// <summary>Every day of the month, with the day's minutes per platform.</summary>
+    public List<MonthDayMinutes> Days { get; set; } = new();
+}
+
+public class MonthDayMinutes
+{
+    /// <summary>Day of the month, 1-based.</summary>
+    public int Day { get; set; }
+
+    public int Minutes { get; set; }
+
+    /// <summary>The day's minutes per platform, most played first.</summary>
+    public List<PlatformMinutes> Platforms { get; set; } = new();
 }
 
 public class WeekdayMinutes

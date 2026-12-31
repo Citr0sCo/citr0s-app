@@ -31,7 +31,17 @@ describe('YearReviewPageComponent', () => {
             busiestDay: {date: '2026-12-21', minutes: 400},
             platforms: [{platform: 'steam', minutes: 600, gamesPlayed: 1}, {platform: 'psn', minutes: 200, gamesPlayed: 1}],
             topGames: [game],
-            months: [{month: 11, minutes: 0, gamesPlayed: 0, topGame: null, platforms: []}, {month: 12, minutes: 800, gamesPlayed: 2, topGame: game, platforms: [{platform: 'psn', minutes: 200, gamesPlayed: 1}, {platform: 'steam', minutes: 600, gamesPlayed: 1}]}],
+            months: [
+                {month: 11, minutes: 0, gamesPlayed: 0, topGame: null, platforms: [], days: []},
+                {
+                    month: 12, minutes: 800, gamesPlayed: 2, topGame: game,
+                    platforms: [{platform: 'psn', minutes: 200, gamesPlayed: 1}, {platform: 'steam', minutes: 600, gamesPlayed: 1}],
+                    days: [
+                        {day: 20, minutes: 200, platforms: [{platform: 'psn', minutes: 200, gamesPlayed: 1}]},
+                        {day: 21, minutes: 600, platforms: [{platform: 'steam', minutes: 600, gamesPlayed: 1}]}
+                    ]
+                }
+            ],
             weekdays: [{day: 1, minutes: 100, platforms: [{platform: 'steam', minutes: 100, gamesPlayed: 1}]}, {day: 6, minutes: 700, platforms: [{platform: 'steam', minutes: 500, gamesPlayed: 1}, {platform: 'psn', minutes: 200, gamesPlayed: 1}]}],
             timesOfDay: [{label: 'Evening', fromHour: 18, toHour: 24, minutes: 800, platforms: [{platform: 'steam', minutes: 600, gamesPlayed: 1}, {platform: 'psn', minutes: 200, gamesPlayed: 1}]}],
             genres: [{genre: 'Action', minutes: 300, share: 0.5}]
@@ -157,46 +167,59 @@ describe('YearReviewPageComponent', () => {
         expect(component.getWeekdayPlaytime().map(parts)).toEqual([['steam 1.7h'], ['steam 8.3h', 'psn 3.3h']]);
         expect(component.getTimeOfDayPlaytime().map(parts)).toEqual([['steam 10h', 'psn 3.3h']]);
         const legends = Array.from(page.querySelectorAll('[aria-label="Platform colours"]'));
-        expect(legends.map((legend) => Array.from(legend.children).map((item) => item.textContent?.trim()))).toEqual(Array(3).fill(['Steam', 'PlayStation']));
+        expect(legends.map((legend) => Array.from(legend.children).map((item) => item.textContent?.trim()))).toEqual(Array(4).fill(['Steam', 'PlayStation']));
     });
 
-    it('should show each month\'s top game over its art, with its platform', async () => {
+    it('should group each month with its daily chart, top game and top platform', async () => {
         await create();
-        const tiles = (harness.routeNativeElement as HTMLElement).querySelectorAll('.month-games__item');
+        const page = harness.routeNativeElement as HTMLElement;
+        const sections = page.querySelectorAll('.month-section');
 
-        expect(tiles.length).toBe(1);
-        expect(tiles[0].querySelector('img')?.getAttribute('src')).toBe('https://img/hades-hero.jpg');
-        expect(tiles[0].querySelector('.month-games__detail')?.textContent?.trim()).toBe('Steam · 10h');
-        expect(tiles[0].querySelector('.month-games__icon')?.classList).toContain('fa-steam-symbol');
-    });
+        const [section] = component.getMonthSections();
+        expect(section.month).toBe('December');
+        expect(section.topGame).toEqual(game);
+        expect(section.topPlatform).toEqual({platform: 'steam', share: 0.75});
+        expect(section.platforms).toEqual(['steam', 'psn']);
+        expect(section.days.map((day) => [day.label, day.valueLabel, (day.parts ?? []).map((part) => part.key)])).toEqual([
+            ['20', '3.3h', ['psn']],
+            ['21', '10h', ['steam']]
+        ]);
 
-    it('should show each month\'s top platform, with its logo, colour and share', async () => {
-        await create();
-        const tiles = (harness.routeNativeElement as HTMLElement).querySelectorAll('.month-platforms__item');
+        expect(sections.length).toBe(1);
+        expect(sections[0].querySelector('.month-section__title')?.textContent?.trim()).toBe('December');
+        expect(sections[0].querySelectorAll('.month-section__chart .column-chart__column').length).toBe(2);
+        expect(Array.from(sections[0].querySelectorAll('.month-section__chart .platform-legend__item')).map((item) => item.textContent?.trim())).toEqual(['Steam', 'PlayStation']);
 
-        expect(component.getMonthTopPlatforms()).toEqual([{month: 'December', platform: 'steam', share: 0.75}]);
-        expect(tiles.length).toBe(1);
-        expect(tiles[0].classList).toContain('month-platforms__item--steam');
-        expect(tiles[0].querySelector('.month-platforms__month')?.textContent?.trim()).toBe('December');
-        expect(tiles[0].querySelector('.month-platforms__name')?.textContent?.trim()).toBe('Steam');
-        expect(tiles[0].querySelector('.month-platforms__share')?.textContent?.trim()).toBe('75% of playtime');
-        expect(tiles[0].querySelector('.month-platforms__logo i')?.classList).toContain('fa-steam-symbol');
+        const gameTile = sections[0].querySelector('.month-games__item') as HTMLElement;
+        expect(gameTile.querySelector('.month-games__month')).toBeNull();
+        expect(gameTile.querySelector('img')?.getAttribute('src')).toBe('https://img/hades-hero.jpg');
+        expect(gameTile.querySelector('.month-games__detail')?.textContent?.trim()).toBe('Steam · 10h');
+        expect(gameTile.querySelector('.month-games__icon')?.classList).toContain('fa-steam-symbol');
+
+        const platformTile = sections[0].querySelector('.month-platforms__item') as HTMLElement;
+        expect(platformTile.classList).toContain('month-platforms__item--steam');
+        expect(platformTile.querySelector('.month-platforms__month')).toBeNull();
+        expect(platformTile.querySelector('.month-platforms__name')?.textContent?.trim()).toBe('Steam');
+        expect(platformTile.querySelector('.month-platforms__share')?.textContent?.trim()).toBe('75% of playtime');
+        expect(platformTile.querySelector('.month-platforms__logo i')?.classList).toContain('fa-steam-symbol');
     });
 
     it('should pick the platform with the most time and ignore months without playtime', async () => {
         const months = [
-            {month: 1, minutes: 0, gamesPlayed: 0, topGame: null, platforms: []},
+            {month: 1, minutes: 0, gamesPlayed: 0, topGame: null, platforms: [], days: []},
             {month: 2, minutes: 1000, gamesPlayed: 3, topGame: null, platforms: [
                 {platform: 'psn' as const, minutes: 200, gamesPlayed: 1},
                 {platform: 'xbox' as const, minutes: 0, gamesPlayed: 0},
                 {platform: 'steam' as const, minutes: 600, gamesPlayed: 1},
                 {platform: 'nintendo' as const, minutes: 200, gamesPlayed: 1}
-            ]},
-            {month: 3, minutes: 0, gamesPlayed: 0, topGame: null, platforms: [{platform: 'xbox' as const, minutes: 0, gamesPlayed: 0}]}
+            ], days: []},
+            {month: 3, minutes: 0, gamesPlayed: 0, topGame: null, platforms: [{platform: 'xbox' as const, minutes: 0, gamesPlayed: 0}], days: []}
         ];
         await create([2026], '/year-in-review', {...review, playtime: {...review.playtime!, months}});
 
-        expect(component.getMonthTopPlatforms()).toEqual([{month: 'February', platform: 'steam', share: 0.6}]);
+        expect(component.getMonthSections().map((section) => [section.month, section.topPlatform])).toEqual([
+            ['February', {platform: 'steam', share: 0.6}]
+        ]);
     });
 
     it('should colour each game from its art', async () => {
@@ -256,7 +279,7 @@ describe('YearReviewPageComponent', () => {
 
         expect(component.getBusiestWeekday()).toBe('Saturday');
         expect(component.getPlatformShares().map((share) => [share.platform, share.share])).toEqual([['steam', 0.75], ['psn', 0.25]]);
-        expect(component.getMonthTopGames()).toEqual([{month: 'December', game}]);
+        expect(component.getMonthSections().map((month) => [month.month, month.topGame])).toEqual([['December', game]]);
         expect(component.getPlatformUnlocks()).toBe('PlayStation 10 · Xbox 2');
         expect(text()).toContain('1 platinum · 2 gold · 3 silver · 4 bronze');
         expect(text()).toContain('Speedrunner');

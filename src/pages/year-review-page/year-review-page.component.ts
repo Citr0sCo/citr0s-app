@@ -30,10 +30,17 @@ export interface IPlatformShare {
     valueLabel: string;
 }
 
-export interface IMonthTopPlatform {
-    month: string;
+export interface IMonthPlatformShare {
     platform: ActivityPlatform;
     share: number;
+}
+
+export interface IMonthSection {
+    month: string;
+    days: IChartDatum[];
+    topGame: IGameMinutes | null;
+    topPlatform: IMonthPlatformShare | null;
+    platforms: ActivityPlatform[];
 }
 
 @Component({
@@ -265,28 +272,23 @@ export class YearReviewPageComponent implements OnInit, OnDestroy {
         }));
     }
 
-    public getMonthTopGames(): { month: string, game: IGameMinutes }[] {
+    /** Each month with playtime, its daily chart and its top game and platform. */
+    public getMonthSections(): IMonthSection[] {
         return (this.review?.playtime?.months ?? [])
-            .filter((month) => month.topGame !== null)
-            .map((month) => ({month: MONTHS[month.month - 1], game: month.topGame as IGameMinutes}));
-    }
-
-    /** The platform with the most playtime each month, as a share of that month's platform time. */
-    public getMonthTopPlatforms(): IMonthTopPlatform[] {
-        return (this.review?.playtime?.months ?? [])
-            .map((month) => {
-                let top: IPlatformMinutes | null = null;
-                let total = 0;
-                for (const platform of month.platforms) {
-                    if (platform.minutes <= 0)
-                        continue;
-                    total += platform.minutes;
-                    if (!top || platform.minutes > top.minutes)
-                        top = platform;
-                }
-                return top ? {month: MONTHS[month.month - 1], platform: top.platform, share: top.minutes / total} : null;
-            })
-            .filter((item): item is IMonthTopPlatform => item !== null);
+            .filter((month) => month.topGame !== null || month.platforms.some((platform) => platform.minutes > 0) || month.days.some((day) => day.minutes > 0))
+            .map((month) => ({
+                month: MONTHS[month.month - 1],
+                days: month.days.map((day) => ({
+                    key: String(day.day),
+                    label: String(day.day),
+                    value: day.minutes,
+                    valueLabel: this.formatMinutes(day.minutes),
+                    parts: this.splitByPlatform(day.platforms)
+                })),
+                topGame: month.topGame,
+                topPlatform: this.getTopPlatform(month.platforms),
+                platforms: PLATFORM_ORDER.filter((platform) => month.platforms.some((item) => item.platform === platform && item.minutes > 0))
+            }));
     }
 
     public getWeekdayPlaytime(): IChartDatum[] {
@@ -363,6 +365,19 @@ export class YearReviewPageComponent implements OnInit, OnDestroy {
                 this._changes.markForCheck();
             });
         });
+    }
+
+    private getTopPlatform(platforms: IPlatformMinutes[]): IMonthPlatformShare | null {
+        let top: IPlatformMinutes | null = null;
+        let total = 0;
+        for (const platform of platforms) {
+            if (platform.minutes <= 0)
+                continue;
+            total += platform.minutes;
+            if (!top || platform.minutes > top.minutes)
+                top = platform;
+        }
+        return top ? {platform: top.platform, share: top.minutes / total} : null;
     }
 
     private splitByPlatform(platforms: IPlatformMinutes[]): IChartPart[] {
