@@ -17,6 +17,8 @@ export class ColumnChartComponent {
     @Input() public data: IChartDatum[] = [];
     @Input() public label: string = '';
     @Input() public valueHeading: string = 'Value';
+    /** On mobile, keeps each column readable and lets the row scroll sideways. */
+    @Input() public scrollable: boolean = false;
 
     public getHeight(datum: IChartDatum): number {
         const max = this.getMax();

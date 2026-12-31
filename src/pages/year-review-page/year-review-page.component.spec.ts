@@ -188,6 +188,7 @@ describe('YearReviewPageComponent', () => {
         expect(sections.length).toBe(1);
         expect(sections[0].querySelector('.month-section__title')?.textContent?.trim()).toBe('December');
         expect(sections[0].querySelectorAll('.month-section__chart .column-chart__column').length).toBe(2);
+        expect(sections[0].querySelector('.month-section__chart .column-chart__scroll--scrollable')).not.toBeNull();
         expect(Array.from(sections[0].querySelectorAll('.month-section__chart .platform-legend__item')).map((item) => item.textContent?.trim())).toEqual(['Steam', 'PlayStation']);
 
         const gameTile = sections[0].querySelector('.month-games__item') as HTMLElement;

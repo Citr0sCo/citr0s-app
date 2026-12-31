@@ -1,6 +1,8 @@
 // Column chart: vertical columns on a shared baseline, in one colour or stacked by part.
 // Only the tallest column is labelled; the others show their value in a tooltip.
 
+@use "../../styles/utility/variables" as *;
+
 $plot-height: 150px;
 $column-width: 24px;
 $text: #f4f2f8;
@@ -12,10 +14,36 @@ $focus-ring: rgba(182, 151, 255, 0.6);
 
 :host {
     display: block;
+    min-width: 0;
     --column-chart-plot-height: #{$plot-height};
 }
 
 .column-chart {
+    &__scroll {
+        @media (max-width: $mobile-width) {
+            // Room for the tooltip above and labels below, so scrolling clips neither.
+            &--scrollable {
+                margin: -96px 0 -20px;
+                padding: 96px 0 20px;
+                overflow-x: auto;
+                overscroll-behavior-x: contain;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: thin;
+                scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+            }
+
+            &--scrollable .column-chart__columns {
+                display: flex;
+                width: max-content;
+                min-width: 100%;
+            }
+
+            &--scrollable .column-chart__column {
+                flex: 1 0 var(--column-chart-min-column-width, 28px);
+            }
+        }
+    }
+
     // The row of columns, sitting on the baseline.
     &__columns {
         display: grid;
