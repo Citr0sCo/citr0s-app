@@ -185,39 +185,55 @@
                 <column-chart [data]="getMonthPlaytime()" label="Month" valueHeading="Playtime">
                     <ng-container [ngTemplateOutlet]="chartLegend"></ng-container>
                 </column-chart>
-                @if (getMonthTopGames().length > 0) {
-                    <h3 class="review-card__subtitle">Top game each month</h3>
-                    <ul class="month-games">
-                        @for (item of getMonthTopGames(); track item.month) {
-                            <li class="month-games__item">
-                                @if (item.game.artUrl ?? item.game.imageUrl; as artUrl) {
-                                    <img class="month-games__art" [src]="artUrl" alt="" loading="lazy" (error)="onArtError($event, item.game)">
+                @if (getMonthSections().length > 0) {
+                    <div class="month-sections">
+                        @for (section of getMonthSections(); track section.month) {
+                            <section class="month-section" [attr.aria-labelledby]="'month-' + section.month">
+                                <h3 class="month-section__title" [id]="'month-' + section.month">{{ section.month }}</h3>
+                                @if (section.days.length > 0) {
+                                    <column-chart class="month-section__chart" [data]="section.days" label="Day" valueHeading="Playtime">
+                                        @if (section.platforms.length > 0) {
+                                            <ul class="platform-legend" aria-label="Platform colours">
+                                                @for (platform of section.platforms; track platform) {
+                                                    <li class="platform-legend__item">
+                                                        <span class="platform-legend__swatch platform-legend__swatch--{{ platform }}"></span>
+                                                        <i [class]="getPlatformIcon(platform)" aria-hidden="true"></i>
+                                                        {{ getPlatformName(platform) }}
+                                                    </li>
+                                                }
+                                            </ul>
+                                        }
+                                    </column-chart>
                                 }
-                                <small class="month-games__month">{{ item.month }}</small>
-                                <span class="month-games__text">
-                                    <strong class="month-games__title" [attr.title]="item.game.title">{{ item.game.title }}</strong>
-                                    <small class="month-games__detail"><i class="month-games__icon" [class]="getPlatformIcon(item.game.platform)" aria-hidden="true"></i>{{ getPlatformName(item.game.platform) }} · {{ formatMinutes(item.game.minutes) }}</small>
-                                </span>
-                            </li>
+                                @if (section.topGame || section.topPlatform) {
+                                    <div class="month-section__tiles">
+                                        @if (section.topGame; as game) {
+                                            <div class="month-games__item">
+                                                @if (game.artUrl ?? game.imageUrl; as artUrl) {
+                                                    <img class="month-games__art" [src]="artUrl" alt="" loading="lazy" (error)="onArtError($event, game)">
+                                                }
+                                                <span class="month-games__text">
+                                                    <strong class="month-games__title" [attr.title]="game.title">{{ game.title }}</strong>
+                                                    <small class="month-games__detail"><i class="month-games__icon" [class]="getPlatformIcon(game.platform)" aria-hidden="true"></i>{{ getPlatformName(game.platform) }} · {{ formatMinutes(game.minutes) }}</small>
+                                                </span>
+                                            </div>
+                                        }
+                                        @if (section.topPlatform; as platform) {
+                                            <div class="month-platforms__item month-platforms__item--{{ platform.platform }}">
+                                                <span class="month-platforms__body">
+                                                    <span class="month-platforms__logo"><i [class]="getPlatformIcon(platform.platform)" aria-hidden="true"></i></span>
+                                                    <span class="month-platforms__text">
+                                                        <strong class="month-platforms__name">{{ getPlatformName(platform.platform) }}</strong>
+                                                        <small class="month-platforms__share">{{ formatShare(platform.share) }} of playtime</small>
+                                                    </span>
+                                                </span>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            </section>
                         }
-                    </ul>
-                }
-                @if (getMonthTopPlatforms().length > 0) {
-                    <h3 class="review-card__subtitle">Top platform each month</h3>
-                    <ul class="month-platforms">
-                        @for (item of getMonthTopPlatforms(); track item.month) {
-                            <li class="month-platforms__item month-platforms__item--{{ item.platform }}">
-                                <small class="month-platforms__month">{{ item.month }}</small>
-                                <span class="month-platforms__body">
-                                    <span class="month-platforms__logo"><i [class]="getPlatformIcon(item.platform)" aria-hidden="true"></i></span>
-                                    <span class="month-platforms__text">
-                                        <strong class="month-platforms__name">{{ getPlatformName(item.platform) }}</strong>
-                                        <small class="month-platforms__share">{{ formatShare(item.share) }} of playtime</small>
-                                    </span>
-                                </span>
-                            </li>
-                        }
-                    </ul>
+                    </div>
                 }
             </section>
 

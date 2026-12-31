@@ -146,7 +146,12 @@ export class YearReviewService {
                 minutes: month['Minutes'],
                 gamesPlayed: month['GamesPlayed'],
                 topGame: month['TopGame'] ? YearReviewService.mapGame(month['TopGame']) : null,
-                platforms: YearReviewService.mapPlatforms(month)
+                platforms: YearReviewService.mapPlatforms(month),
+                days: (month['Days'] ?? []).map((day: Json) => ({
+                    day: day['Day'],
+                    minutes: day['Minutes'],
+                    platforms: YearReviewService.mapPlatforms(day)
+                }))
             })),
             weekdays: (playtime['Weekdays'] ?? []).map((day: Json) => ({day: day['Day'] as Weekday, minutes: day['Minutes'], platforms: YearReviewService.mapPlatforms(day)})),
             timesOfDay: (playtime['TimesOfDay'] ?? []).map((slot: Json) => ({

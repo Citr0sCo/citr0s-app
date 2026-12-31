@@ -12,6 +12,7 @@ $focus-ring: rgba(182, 151, 255, 0.6);
 
 :host {
     display: block;
+    --column-chart-plot-height: #{$plot-height};
 }
 
 .column-chart {
@@ -62,7 +63,7 @@ $focus-ring: rgba(182, 151, 255, 0.6);
         align-items: flex-end;
         justify-content: center;
         width: 100%;
-        height: $plot-height;
+        height: var(--column-chart-plot-height);
     }
 
     // Rounded at the top, square where it meets the baseline.

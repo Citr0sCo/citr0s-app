@@ -59,6 +59,16 @@ public sealed class YearReviewBuilderTests
         Assert.That(Split(playtime.Months[6].Platforms), Is.EqualTo(new[] { (ActivityPlatform.Steam, 80), (ActivityPlatform.Psn, 40) }));
         Assert.That(Split(playtime.Months[7].Platforms), Is.EqualTo(new[] { (ActivityPlatform.Xbox, 20) }));
         Assert.That(playtime.Months[8].Platforms, Is.Empty);
+
+        var julyDays = playtime.Months[6].Days;
+        Assert.That(julyDays, Has.Count.EqualTo(31));
+        Assert.That((julyDays[0].Day, julyDays[0].Minutes), Is.EqualTo((1, 0)));
+        Assert.That(julyDays[0].Platforms, Is.Empty);
+        Assert.That((julyDays[2].Day, julyDays[2].Minutes), Is.EqualTo((3, 70)));
+        Assert.That(Split(julyDays[2].Platforms), Is.EqualTo(new[] { (ActivityPlatform.Psn, 40), (ActivityPlatform.Steam, 30) }));
+        Assert.That((julyDays[3].Day, julyDays[3].Minutes), Is.EqualTo((4, 50)));
+        Assert.That(Split(julyDays[3].Platforms), Is.EqualTo(new[] { (ActivityPlatform.Steam, 50) }));
+        Assert.That(Split(playtime.Months[7].Days[6].Platforms), Is.EqualTo(new[] { (ActivityPlatform.Xbox, 20) }));
         Assert.That(Split(playtime.Weekdays.Single(day => day.Day == DayOfWeek.Friday).Platforms),
             Is.EqualTo(new[] { (ActivityPlatform.Psn, 40), (ActivityPlatform.Steam, 30), (ActivityPlatform.Xbox, 20) }));
         Assert.That(Split(playtime.TimesOfDay.Single(slot => slot.Label == "Afternoon").Platforms), Is.EqualTo(new[] { (ActivityPlatform.Steam, 50) }));

@@ -538,21 +538,49 @@ $platforms: (
 }
 
 // ---------------------------------------------------------------------------
-// Top game each month
+// Month sections: each month's daily playtime, top game and top platform
 // ---------------------------------------------------------------------------
 
-.month-games {
+.month-sections {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 10px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
+    gap: 16px;
+    margin-top: 26px;
+}
 
-    @media (max-width: $mobile-width) {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+.month-section {
+    display: grid;
+    gap: 14px;
+    padding: 18px;
+    background: $surface-raised;
+    border: 1px solid $border;
+    border-radius: 12px;
+
+    &__title {
+        margin: 0;
+        color: $text-strong;
+        font-size: 0.95rem;
     }
 
+    &__chart {
+        --column-chart-plot-height: 110px;
+    }
+
+    &__tiles {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+
+        @media (max-width: $mobile-width) {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
+    .month-games__item {
+        aspect-ratio: 16 / 6;
+    }
+}
+
+.month-games {
     &__item {
         position: relative;
         display: flex;
@@ -586,20 +614,6 @@ $platforms: (
         padding: 10px 12px;
     }
 
-    // A label in the corner, readable whatever the art behind it.
-    &__month {
-        position: absolute;
-        top: 8px;
-        left: 8px;
-        z-index: 1;
-        padding: 2px 7px;
-        color: $text;
-        font-size: 0.66rem;
-        font-weight: 600;
-        background: rgba(10, 9, 14, 0.78);
-        border-radius: 6px;
-    }
-
     &__title {
         @include single-line;
 
@@ -620,30 +634,14 @@ $platforms: (
     }
 }
 
-// ---------------------------------------------------------------------------
-// Top platform each month: platform logo and tint in its own colour
-// ---------------------------------------------------------------------------
-
 .month-platforms {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 10px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-
-    @media (max-width: $mobile-width) {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
     &__item {
         --platform-colour: #{$accent};
 
-        position: relative;
         display: grid;
-        gap: 8px;
+        place-items: center;
         min-width: 0;
-        padding: 34px 12px 12px;
+        padding: 18px;
         background: linear-gradient(135deg, color-mix(in srgb, var(--platform-colour) 28%, #17151f), #17151f);
         border: 1px solid color-mix(in srgb, var(--platform-colour) 30%, transparent);
         border-bottom: 3px solid var(--platform-colour);
@@ -656,23 +654,10 @@ $platforms: (
         }
     }
 
-    &__month {
-        position: absolute;
-        top: 8px;
-        left: 8px;
-        z-index: 1;
-        padding: 2px 7px;
-        color: $text;
-        font-size: 0.66rem;
-        font-weight: 600;
-        background: rgba(10, 9, 14, 0.78);
-        border-radius: 6px;
-    }
-
     &__body {
         display: flex;
         align-items: center;
-        gap: 9px;
+        gap: 12px;
         min-width: 0;
     }
 
@@ -680,12 +665,12 @@ $platforms: (
         display: grid;
         flex: 0 0 auto;
         place-items: center;
-        width: 30px;
-        height: 30px;
+        width: 42px;
+        height: 42px;
         color: var(--platform-colour);
-        font-size: 1.25rem;
+        font-size: 1.7rem;
         background: rgba(10, 9, 14, 0.4);
-        border-radius: 8px;
+        border-radius: 10px;
     }
 
     &__text {
@@ -696,14 +681,14 @@ $platforms: (
         @include single-line;
 
         color: $text-strong;
-        font-size: 0.78rem;
+        font-size: 0.92rem;
     }
 
     &__share {
         @include single-line;
 
         color: $text-label;
-        font-size: 0.66rem;
+        font-size: 0.74rem;
     }
 }
 

@@ -60,6 +60,12 @@ export interface IPlatformMinutes {
     gamesPlayed: number;
 }
 
+export interface IMonthDayMinutes {
+    day: number;
+    minutes: number;
+    platforms: IPlatformMinutes[];
+}
+
 export interface IPlaytimeSummary {
     trackedFrom: string;
     totalMinutes: number;
@@ -69,7 +75,7 @@ export interface IPlaytimeSummary {
     busiestDay: { date: string, minutes: number } | null;
     platforms: IPlatformMinutes[];
     topGames: IGameMinutes[];
-    months: { month: number, minutes: number, gamesPlayed: number, topGame: IGameMinutes | null, platforms: IPlatformMinutes[] }[];
+    months: { month: number, minutes: number, gamesPlayed: number, topGame: IGameMinutes | null, platforms: IPlatformMinutes[], days: IMonthDayMinutes[] }[];
     weekdays: { day: Weekday, minutes: number, platforms: IPlatformMinutes[] }[];
     timesOfDay: { label: string, fromHour: number, toHour: number, minutes: number, platforms: IPlatformMinutes[] }[];
     genres: { genre: string, minutes: number, share: number }[];

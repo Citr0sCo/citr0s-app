@@ -60,7 +60,7 @@ public static class YearReviewBuilder
         var localPlays = (playYears ?? Enumerable.Empty<TitlePlayYearRecord>())
             .Where(row => row.Year == year)
             .ToList();
-        var playtime = localHours.Count == 0 ? null : BuildPlaytime(localHours, titles);
+        var playtime = localHours.Count == 0 ? null : BuildPlaytime(year, localHours, titles);
         var games = BuildGames(year, localHours.Select(item => item.Hour), localUnlocks.Select(item => item.Unlock), localPlays, titles);
 
         return new Types.YearReview
@@ -279,7 +279,7 @@ public static class YearReviewBuilder
         };
     }
 
-    private static PlaytimeSummary BuildPlaytime(List<(PlaytimeHourRecord Hour, DateTime Local)> hours, IReadOnlyDictionary<(string, string), GameTitleRecord> titles)
+    private static PlaytimeSummary BuildPlaytime(int year, List<(PlaytimeHourRecord Hour, DateTime Local)> hours, IReadOnlyDictionary<(string, string), GameTitleRecord> titles)
     {
         var total = hours.Sum(item => item.Hour.Minutes);
         var games = Games(hours.Select(item => item.Hour), titles, total);
@@ -304,7 +304,8 @@ public static class YearReviewBuilder
             TopGames = games.Take(TopGameCount).ToList(),
             Months = Enumerable.Range(1, 12).Select(month =>
             {
-                var inMonth = hours.Where(item => item.Local.Month == month).Select(item => item.Hour).ToList();
+                var monthHours = hours.Where(item => item.Local.Month == month).ToList();
+                var inMonth = monthHours.Select(item => item.Hour).ToList();
                 var monthTotal = inMonth.Sum(hour => hour.Minutes);
                 var monthGames = Games(inMonth, titles, monthTotal);
                 return new MonthPlaytime
@@ -313,7 +314,17 @@ public static class YearReviewBuilder
                     Minutes = Round(monthTotal),
                     GamesPlayed = monthGames.Count,
                     TopGame = monthGames.FirstOrDefault(),
-                    Platforms = PlatformTotals(inMonth)
+                    Platforms = PlatformTotals(inMonth),
+                    Days = Enumerable.Range(1, DateTime.DaysInMonth(year, month)).Select(day =>
+                    {
+                        var onDay = monthHours.Where(item => item.Local.Day == day).Select(item => item.Hour).ToList();
+                        return new MonthDayMinutes
+                        {
+                            Day = day,
+                            Minutes = Round(onDay.Sum(hour => hour.Minutes)),
+                            Platforms = PlatformTotals(onDay)
+                        };
+                    }).ToList()
                 };
             }).ToList(),
             Weekdays = Week.Select(day =>
