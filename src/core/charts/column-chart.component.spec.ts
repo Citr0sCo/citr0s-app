@@ -42,6 +42,17 @@ describe('Charts', () => {
             expect(element.querySelectorAll('tbody tr').length).toBe(4);
             expect(element.querySelector('thead')?.textContent).toContain('Top game');
         });
+
+        it('should mark the chart as scrollable only when asked', () => {
+            const element = fixture.nativeElement as HTMLElement;
+            expect(element.querySelector('.column-chart__scroll')?.classList).not.toContain('column-chart__scroll--scrollable');
+
+            const scrollable = TestBed.createComponent(ColumnChartComponent);
+            scrollable.componentInstance.data = data;
+            scrollable.componentInstance.scrollable = true;
+            scrollable.detectChanges();
+            expect((scrollable.nativeElement as HTMLElement).querySelector('.column-chart__scroll')?.classList).toContain('column-chart__scroll--scrollable');
+        });
     });
 
     it('should stack a value\'s parts, in their colours and to scale', () => {

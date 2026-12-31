@@ -191,7 +191,7 @@
                             <section class="month-section" [attr.aria-labelledby]="'month-' + section.month">
                                 <h3 class="month-section__title" [id]="'month-' + section.month">{{ section.month }}</h3>
                                 @if (section.days.length > 0) {
-                                    <column-chart class="month-section__chart" [data]="section.days" label="Day" valueHeading="Playtime">
+                                    <column-chart class="month-section__chart" [data]="section.days" label="Day" valueHeading="Playtime" [scrollable]="true">
                                         @if (section.platforms.length > 0) {
                                             <ul class="platform-legend" aria-label="Platform colours">
                                                 @for (platform of section.platforms; track platform) {
